@@ -31,6 +31,8 @@ interface PlateViewProps {
   peakText: string;
   /** Photos for pins, by photo id. */
   markerPhotos?: Map<string, ImageBitmap>;
+  /** Tags along the route, at plate points on the surface. */
+  routeTags?: { point: [number, number, number]; text: string; accent?: string }[];
   label: string;
   onInteract?: () => void;
   /** Called when the view is moved off centre, or brought back. */
@@ -51,6 +53,7 @@ const PlateView = forwardRef<PlateViewHandle, PlateViewProps>(function PlateView
     extras,
     peakText,
     markerPhotos,
+    routeTags,
     label,
     onInteract,
     onPan,
@@ -100,6 +103,10 @@ const PlateView = forwardRef<PlateViewHandle, PlateViewProps>(function PlateView
   }, [scene, extras, peakText, markerPhotos]);
 
   useEffect(() => {
+    scene?.setRouteTags(routeTags ?? []);
+  }, [scene, routeTags]);
+
+  useEffect(() => {
     scene?.setOverlay(overlay);
   }, [scene, overlay]);
 
@@ -135,6 +142,7 @@ const PlateView = forwardRef<PlateViewHandle, PlateViewProps>(function PlateView
       <canvas
         ref={canvasRef}
         className="plate-canvas"
+        data-route-tags={routeTags?.length || undefined}
         role="img"
         aria-label={`${label} ${t("plate.a11y.keys")}`}
         // Arrow keys turn and tilt the plate, + and − zoom.

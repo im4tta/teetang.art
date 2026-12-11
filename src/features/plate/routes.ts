@@ -1,6 +1,5 @@
 /**
- * Routes and markers on the plate: importing a track (GPX, GeoJSON, KML),
- * keeping it short enough for a share link, drawing it on the terrain,
+ * Routes and markers on the plate: keeping a track short enough for a share link, drawing it on the terrain,
  * raising it in the print and working out its elevation profile.
  */
 import type { HeightGrid } from "./elevationCore";
@@ -20,65 +19,7 @@ export const MAX_MARKERS = 12;
 /** Points kept after simplifying, so a route fits in a share link. */
 const MAX_ROUTE_POINTS = 400;
 
-// ── Reading tracks ──
-
-/** Reads a GPX, KML or GeoJSON file into one list of points. */
-export function parseTrack(text: string): { name: string; points: LatLon[] } {
-  const trimmed = text.trim();
-  if (trimmed.startsWith("{")) return parseGeoJson(JSON.parse(trimmed));
-  const doc = new DOMParser().parseFromString(trimmed, "application/xml");
-  if (doc.querySelector("parsererror")) throw new Error("Not a GPX, KML or GeoJSON file");
-  const name =
-    doc
-      .querySelector("trk > name, rte > name, metadata > name, Document > name, Placemark > name")
-      ?.textContent?.trim() ?? "";
-  // GPX: track points, then route points, then waypoints.
-  for (const selector of ["trkpt", "rtept", "wpt"]) {
-    const nodes = [...doc.getElementsByTagName(selector)];
-    if (nodes.length > 1) {
-      const points = nodes
-        .map(
-          (node) => [Number(node.getAttribute("lat")), Number(node.getAttribute("lon"))] as LatLon,
-        )
-        .filter(isLatLon);
-      if (points.length > 1) return { name, points };
-    }
-  }
-  // KML: "lon,lat[,alt]" tuples in <coordinates>.
-  const points: LatLon[] = [];
-  for (const node of doc.getElementsByTagName("coordinates")) {
-    for (const tuple of (node.textContent ?? "").trim().split(/\s+/)) {
-      const [lon, lat] = tuple.split(",").map(Number);
-      if (isLatLon([lat, lon])) points.push([lat, lon]);
-    }
-  }
-  if (points.length > 1) return { name, points };
-  throw new Error("No track found in this file");
-}
-
-function parseGeoJson(json: unknown): { name: string; points: LatLon[] } {
-  const points: LatLon[] = [];
-  let name = "";
-  const visit = (node: Record<string, unknown> | null | undefined) => {
-    if (!node || typeof node !== "object") return;
-    if (node.type === "FeatureCollection")
-      (node.features as Record<string, unknown>[]).forEach(visit);
-    else if (node.type === "Feature") {
-      name ||= String((node.properties as Record<string, unknown> | null)?.name ?? "");
-      visit(node.geometry as Record<string, unknown>);
-    } else if (node.type === "LineString") {
-      for (const [lon, lat] of node.coordinates as number[][]) points.push([lat, lon]);
-    } else if (node.type === "MultiLineString") {
-      for (const line of node.coordinates as number[][][]) {
-        for (const [lon, lat] of line) points.push([lat, lon]);
-      }
-    }
-  };
-  visit(json as Record<string, unknown>);
-  const valid = points.filter(isLatLon);
-  if (valid.length < 2) throw new Error("No line found in this GeoJSON");
-  return { name, points: valid };
-}
+// Reading files lives in trackFiles.ts.
 
 const isLatLon = ([lat, lon]: LatLon) =>
   Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 85 && Math.abs(lon) <= 180;
@@ -603,4 +544,79 @@ function tintMask(mask: HTMLCanvasElement, color: string): HTMLCanvasElement {
   }
   ctx.putImageData(image, 0, 0);
   return canvas;
+}
+
+// ── Information along the route ──
+
+export interface RouteInfoTag {
+  /** Plate texture coordinates, 0..1, north at v = 0. */
+  u: number;
+  v: number;
+  kind: "start" | "day" | "distance" | "finish";
+  /** Distance from the start of the trip, in metres. */
+  distance: number;
+  /** For "day": which day (2, 3, …). */
+  day?: number;
+}
+
+/** A round step giving about `count` distance marks over `length` metres. */
+export function distanceStep(length: number, count = 6): number {
+  const raw = length / count;
+  const steps = [100, 200, 250, 500, 1000, 2000, 2500, 5000, 10_000, 20_000, 25_000, 50_000];
+  return steps.find((step) => step >= raw) ?? 100_000;
+}
+
+/** "800 m", "2 km", "12.5 km". */
+export function formatDistance(metres: number): string {
+  if (metres < 1000) return `${Math.round(metres)} m`;
+  const km = metres / 1000;
+  return `${Number.isInteger(Math.round(km * 10) / 10) ? Math.round(km) : km.toFixed(1)} km`;
+}
+
+/**
+ * Where to put information along a trip: its start, the start of each later
+ * day, a mark every round distance, and its finish. Points off the plate are
+ * left out. Distances run on across days.
+ */
+export function routeInfoTags(tracks: LatLon[][], bounds: PlateBounds): RouteInfoTag[] {
+  const days = tracks.filter((track) => track.length > 1);
+  if (!days.length) return [];
+  const lengths = days.map((track) =>
+    track.slice(1).reduce((sum, point, k) => sum + distanceMetres(track[k], point), 0),
+  );
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const step = distanceStep(total);
+  const tags: RouteInfoTag[] = [];
+  const add = (point: LatLon, tag: Omit<RouteInfoTag, "u" | "v">) => {
+    if (!onPlate(bounds, point)) return;
+    const [u, v] = toPlateUv(bounds, point);
+    tags.push({ u, v, ...tag });
+  };
+
+  let travelled = 0;
+  let next = step;
+  days.forEach((track, index) => {
+    add(
+      track[0],
+      index ? { kind: "day", day: index + 1, distance: travelled } : { kind: "start", distance: 0 },
+    );
+    for (let k = 1; k < track.length; k++) {
+      const leg = distanceMetres(track[k - 1], track[k]);
+      // Marks too close to the finish would sit on top of it.
+      while (next <= travelled + leg && next < total - step * 0.35) {
+        const t = (next - travelled) / leg;
+        const a = track[k - 1];
+        const b = track[k];
+        add([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], {
+          kind: "distance",
+          distance: next,
+        });
+        next += step;
+      }
+      travelled += leg;
+    }
+  });
+  const last = days[days.length - 1];
+  add(last[last.length - 1], { kind: "finish", distance: total });
+  return tags;
 }

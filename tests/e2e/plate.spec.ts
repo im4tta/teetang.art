@@ -774,6 +774,88 @@ test.describe("3D plate on a computer", () => {
     await expect(page.getByRole("button", { name: "Satellite" })).toBeInViewport({ ratio: 0.9 });
   });
 
+  test("a Garmin KML and a KMZ import as one clean track, with info along it", async ({ page }) => {
+    // Garmin's export: every vertex repeated as an unnamed point, then the line.
+    const vertices = Array.from({ length: 60 }, (_, k) => {
+      const t = k / 59;
+      return `${(104.14 + t * 0.026).toFixed(6)},${(12.005 + t * 0.028).toFixed(6)}`;
+    });
+    const kml = `<?xml version="1.0" encoding="utf-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Folder><name>Tracks</name><Folder><name>Points</name>${vertices
+      .map((c) => `<Placemark><Point><coordinates>${c}</coordinates></Point></Placemark>`)
+      .join(
+        "",
+      )}</Folder><Placemark><name>Ridge walk</name><MultiGeometry><LineString><coordinates>${vertices.join(
+      " ",
+    )}</coordinates></LineString></MultiGeometry></Placemark></Folder></Document></kml>`;
+    await openPlate(page);
+    await page.getByRole("button", { name: "Route & pins" }).click();
+    const file = page.locator(".plate-sheet input[type=file][accept^='.gpx']");
+    await file.setInputFiles({
+      name: "garmin.kml",
+      mimeType: "application/vnd.google-earth.kml+xml",
+      buffer: Buffer.from(kml),
+    });
+    await expect(page.locator(".app-toast--success").first()).toContainText("Track added");
+    await expect(page.locator(".plate-days li")).toHaveCount(1);
+    // About 4.2 km: the unnamed copies must not double the line or jump back to the start.
+    const km = async () =>
+      Number((await page.locator(".plate-profile svg").textContent())!.match(/([\d.]+) km ·/)![1]);
+    await expect.poll(km).toBeGreaterThan(3.6);
+    expect(await km()).toBeLessThan(4.8);
+    // The old place's name does not stay on the new plate (lookups are offline in tests).
+    await expect(page.locator(".plate-place__name")).not.toHaveText("Phnom Aural");
+
+    // Info along the path: start, distance marks and finish.
+    await page.getByLabel("Show distance and height along the route").check();
+    await expect(page.locator(".plate-canvas")).toHaveAttribute("data-route-tags", /^[3-9]$/);
+
+    // The same file zipped as a KMZ, with a named point that becomes a pin.
+    const zipped = await page.evaluate(async (text) => {
+      const named = text.replace(
+        "</Document>",
+        "<Placemark><name>Camp ភ្នំ</name><Point><coordinates>104.152,12.018</coordinates></Point></Placemark></Document>",
+      );
+      const data = new TextEncoder().encode(named);
+      const deflated = new Uint8Array(
+        await new Response(
+          new Blob([data]).stream().pipeThrough(new CompressionStream("deflate-raw")),
+        ).arrayBuffer(),
+      );
+      const name = new TextEncoder().encode("doc.kml");
+      const out = new Uint8Array(30 + name.length + deflated.length + 46 + name.length + 22);
+      const view = new DataView(out.buffer);
+      view.setUint32(0, 0x04034b50, true);
+      view.setUint16(8, 8, true);
+      view.setUint32(18, deflated.length, true);
+      view.setUint32(22, data.length, true);
+      view.setUint16(26, name.length, true);
+      out.set(name, 30);
+      out.set(deflated, 30 + name.length);
+      const central = 30 + name.length + deflated.length;
+      view.setUint32(central, 0x02014b50, true);
+      view.setUint16(central + 10, 8, true);
+      view.setUint32(central + 20, deflated.length, true);
+      view.setUint32(central + 24, data.length, true);
+      view.setUint16(central + 28, name.length, true);
+      out.set(name, central + 46);
+      const end = central + 46 + name.length;
+      view.setUint32(end, 0x06054b50, true);
+      view.setUint16(end + 8, 1, true);
+      view.setUint16(end + 10, 1, true);
+      view.setUint32(end + 12, 46 + name.length, true);
+      view.setUint32(end + 16, central, true);
+      return Array.from(out);
+    }, kml);
+    await page.getByRole("button", { name: "Replace the track" }).click();
+    await file.setInputFiles({
+      name: "trip.kmz",
+      mimeType: "application/vnd.google-earth.kmz",
+      buffer: Buffer.from(zipped),
+    });
+    await expect(page.locator(".plate-marker-row input[type=text]")).toHaveValue("Camp ភ្នំ");
+    await expect(page.locator(".plate-days li")).toHaveCount(1);
+  });
+
   test("a GPX track, a pin and a measured profile", async ({ page }) => {
     const points = Array.from({ length: 60 }, (_, k) => {
       const t = k / 59;

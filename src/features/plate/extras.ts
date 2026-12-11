@@ -16,6 +16,7 @@ export const LABEL_FONTS = ["grotesk", "mono", "serif", "display"] as const;
 export type LabelFont = (typeof LABEL_FONTS)[number];
 
 const KHMER = '"Kantumruy Pro", "Noto Sans Khmer"';
+const KHMER_TEXT = /[\u1780-\u17ff\u19e0-\u19ff]/;
 const FONTS: Record<LabelFont, { title: string; body: string; spacing: number }> = {
   grotesk: {
     title: `700 {px}px "Space Grotesk", ${KHMER}, system-ui, sans-serif`,
@@ -149,7 +150,9 @@ function drawLabel(
   const columnWidth = layout.width - PAD * 2 - layout.left - layout.right;
   const centre = u(columnLeft + columnWidth / 2);
 
-  const fitText = (text: string, template: string, size: number, spacing: number) => {
+  const fitText = (text: string, template: string, size: number, letterSpacing: number) => {
+    // Spacing pulls Khmer letters out of their clusters: Khmer text gets none.
+    const spacing = KHMER_TEXT.test(text) ? 0 : letterSpacing;
     let px = u(size);
     ctx.font = font(template, px);
     ctx.letterSpacing = `${px * spacing}px`;
@@ -221,12 +224,21 @@ async function loadFonts(content: LabelContent) {
   if (typeof document === "undefined" || !document.fonts) return;
   const style = FONTS[content.font];
   const sample = `${content.title}${content.lines.join("")}N`;
+  const khmer = KHMER_TEXT.test(sample);
   const wait = Promise.all([
     document.fonts.load(font(style.title, 40), sample),
     document.fonts.load(font(style.body, 20), sample),
     document.fonts.load(font(FONTS.grotesk.title, 20), "N"),
+    // Ask for the Khmer face by name too: a stack only loads the faces it reaches.
+    ...(khmer
+      ? [
+          document.fonts.load('700 40px "Kantumruy Pro"', sample),
+          document.fonts.load('600 20px "Kantumruy Pro"', sample),
+        ]
+      : []),
   ]).catch(() => undefined);
-  await Promise.race([wait, new Promise((resolve) => setTimeout(resolve, 1500))]);
+  // Khmer waits longer: without its font the clusters are drawn from a fallback.
+  await Promise.race([wait, new Promise((resolve) => setTimeout(resolve, khmer ? 4000 : 1500))]);
 }
 
 function canvasOf(width: number, height: number) {
@@ -376,7 +388,8 @@ function buildPin(geometry: PlateGeometry, widthMm: number): PinSolid {
 }
 
 /** Height of the surface at a point, from the nearest surface vertex. */
-function surfaceHeightAt(
+/** Nearest surface vertex to texture point (u, v): its plate height and elevation. */
+export function surfaceHeightAt(
   geometry: PlateGeometry,
   u: number,
   v: number,

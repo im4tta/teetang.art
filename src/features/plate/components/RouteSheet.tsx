@@ -24,12 +24,12 @@ import {
   pointsPerTrack,
   trackColor,
   fitRoute,
-  parseTrack,
   profileSvg,
   simplifyRoute,
   type Profile,
 } from "../routes";
 import { VIEW_EYES, type PlateSettings } from "../plateSettings";
+import { parseTrackFile } from "../trackFiles";
 import PlateSheet from "./PlateSheet";
 
 /** A pin index after pin `removed` is deleted: cleared if it was that pin, shifted if after it. */
@@ -60,6 +60,8 @@ interface RouteSheetProps {
     snapped: boolean;
   } | null;
   onChange: (patch: Partial<PlateSettings>) => void;
+  /** After an import moved the plate: look up the place there, keeping the track's name. */
+  onImported: (center: { lat: number; lon: number }, trackName: string) => void;
   /** Close the sheet and wait for a tap on the plate. */
   onPick: (kind: "marker" | "line") => void;
   onClose: () => void;
@@ -74,6 +76,7 @@ export default function RouteSheet({
   view,
   rain,
   onChange,
+  onImported,
   onPick,
   onClose,
 }: RouteSheetProps) {
@@ -88,16 +91,33 @@ export default function RouteSheet({
   const importTrack = async (file: File) => {
     setBusy(true);
     try {
-      const { name, points } = parseTrack(await file.text());
-      const raw = appendRef.current ? [...days, points] : [points];
+      const { name, tracks, waypoints } = await parseTrackFile(file);
+      const append = appendRef.current;
+      let raw = append ? [...days, ...tracks] : tracks;
+      // More paths than days: the extra ones join the last day.
+      if (raw.length > MAX_DAYS)
+        raw = [...raw.slice(0, MAX_DAYS - 1), raw.slice(MAX_DAYS - 1).flat()];
       // Each day gets a share of the points, so the whole trip still fits a link.
       const trip = raw.map((track) => simplifyRoute(track, pointsPerTrack(raw.length)));
+      const fit = fitRoute(trip.flat());
+      const keptMarkers = append ? plate.markers : [];
+      const markers = [
+        ...keptMarkers,
+        ...waypoints.map(({ lat, lon, label }) => ({ lat, lon, label: label.slice(0, 40) })),
+      ].slice(0, MAX_MARKERS);
       onChange({
         route: encodeTracks(trip),
-        ...fitRoute(trip.flat()),
-        ...(name && !plate.name.trim() ? { name: name.slice(0, 80) } : {}),
+        ...fit,
+        ...(append && !waypoints.length ? {} : { markers, viewFrom: -1, rainFrom: -1 }),
       });
-      notify(t("plate.route.imported"), { tone: "success" });
+      // A new trip is a new place: its name, region and Khmer name follow the route.
+      if (!append) onImported(fit, name);
+      notify(
+        waypoints.length
+          ? `${t("plate.route.imported")} · ${tracks.length} ${t("plate.route.paths")} · ${Math.min(waypoints.length, MAX_MARKERS)} ${t("plate.markers.title")}`
+          : t("plate.route.imported"),
+        { tone: "success" },
+      );
     } catch {
       notify(t("plate.route.importFailed"), { tone: "error" });
       reportProblem("track-import");
@@ -122,7 +142,7 @@ export default function RouteSheet({
         <input
           ref={fileRef}
           type="file"
-          accept=".gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/geo+json"
+          accept=".gpx,.kml,.kmz,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json"
           hidden
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -204,6 +224,14 @@ export default function RouteSheet({
                 onChange={(event) => onChange({ routeRaise: event.target.checked })}
               />
               <span>{t("plate.route.raise")}</span>
+            </label>
+            <label className="plate-switch">
+              <input
+                type="checkbox"
+                checked={plate.routeInfo}
+                onChange={(event) => onChange({ routeInfo: event.target.checked })}
+              />
+              <span>{t("plate.route.info")}</span>
             </label>
             <button
               type="button"
