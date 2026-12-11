@@ -104,6 +104,7 @@ export class PlateScene {
   private readonly pin = new Mesh(new BufferGeometry());
   private readonly markerPins = new Mesh(new BufferGeometry());
   private markerTags: Sprite[] = [];
+  private routeTags: Sprite[] = [];
   private readonly peakTag = new Sprite(
     new SpriteMaterial({ depthTest: false, transparent: true }),
   );
@@ -542,6 +543,32 @@ export class PlateScene {
   /** The sun's direction for the photo render, or null for the studio light. */
   get sunDirection(): Vector3 | null {
     return this.sunHour ? this.light.clone() : null;
+  }
+
+  /**
+   * Tags along a route (distances, start and finish), at plate points
+   * (x, y, z) on the surface; an empty list removes them.
+   */
+  setRouteTags(tags: { point: [number, number, number]; text: string; accent?: string }[]) {
+    for (const tag of this.routeTags) {
+      this.scene.remove(tag);
+      tag.material.map?.dispose();
+      tag.material.dispose();
+    }
+    this.routeTags = tags.map(({ point, text, accent }) => {
+      const canvas = tagCanvas(text, accent);
+      const map = new CanvasTexture(canvas);
+      map.colorSpace = NoColorSpace;
+      const tag = new Sprite(new SpriteMaterial({ map, depthTest: false, transparent: true }));
+      tag.renderOrder = 9;
+      tag.center.set(0.5, 0);
+      const height = 0.034;
+      tag.scale.set((height * canvas.width) / canvas.height, height, 1);
+      tag.position.set(point[0], point[1] + 0.006, point[2]);
+      this.scene.add(tag);
+      return tag;
+    });
+    this.wake(0);
   }
 
   /** The nameplate and summit pin; null removes them. `peakText` labels the pin. */
@@ -1067,6 +1094,7 @@ export class PlateScene {
   }
 
   dispose() {
+    this.setRouteTags([]);
     if (this.sunTimer) clearTimeout(this.sunTimer);
     this.disposed = true;
     cancelAnimationFrame(this.frame);
@@ -1109,11 +1137,12 @@ export class PlateScene {
 }
 
 /** A small dark pill with white text, for the summit's height. */
-function tagCanvas(text: string): HTMLCanvasElement {
+function tagCanvas(text: string, accent?: string): HTMLCanvasElement {
   const scale = 4;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
-  const fontCss = `600 ${13 * scale}px "JetBrains Mono", ui-monospace, monospace`;
+  // Khmer names fall through to a Khmer face rather than the system's.
+  const fontCss = `600 ${13 * scale}px "JetBrains Mono", "Kantumruy Pro", "Noto Sans Khmer", ui-monospace, monospace`;
   ctx.font = fontCss;
   const width = Math.ceil(ctx.measureText(text).width + 22 * scale);
   canvas.width = width;
@@ -1123,6 +1152,14 @@ function tagCanvas(text: string): HTMLCanvasElement {
   ctx.beginPath();
   ctx.roundRect(0, 0, width, 24 * scale, 12 * scale);
   ctx.fill();
+  if (accent) {
+    // A coloured edge ties route tags to their line.
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.5 * scale;
+    ctx.beginPath();
+    ctx.roundRect(1.25 * scale, 1.25 * scale, width - 2.5 * scale, 21.5 * scale, 10.75 * scale);
+    ctx.stroke();
+  }
   ctx.fillStyle = "#fbfaf7";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

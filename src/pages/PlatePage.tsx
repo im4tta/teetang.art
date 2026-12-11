@@ -38,6 +38,8 @@ import {
   decodeTracks,
   drawOverlay,
   elevationProfile,
+  formatDistance,
+  routeInfoTags,
   routeMask,
   toPlateUv,
   type LatLon,
@@ -78,7 +80,7 @@ import {
   maskToGrid,
 } from "@/features/plate/drape";
 import { recentDay, resolveBasemap, type Basemap } from "@/features/plate/basemaps";
-import { buildPlateExtras, type PlateExtras } from "@/features/plate/extras";
+import { buildPlateExtras, surfaceHeightAt, type PlateExtras } from "@/features/plate/extras";
 import { loadPhoto } from "@/features/plate/photos";
 import type { PhotoInput } from "@/features/plate/photo";
 import type { ArMode } from "@/features/plate/ar";
@@ -256,6 +258,17 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
   // Whether the plate has been moved off the middle of the stage (two-finger drag).
   const [panned, setPanned] = useState(false);
   const [extras, setExtras] = useState<PlateExtras | null>(null);
+  // Bumped whenever web fonts finish loading. The nameplate and tags are drawn
+  // on canvases, which keep whatever font was ready; this redraws them once the
+  // Khmer (or any other) face has arrived.
+  const [fontEpoch, setFontEpoch] = useState(0);
+  useEffect(() => {
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    if (!fonts) return;
+    const bump = () => setFontEpoch((n) => n + 1);
+    fonts.addEventListener("loadingdone", bump);
+    return () => fonts.removeEventListener("loadingdone", bump);
+  }, []);
   const [fullDetail, setFullDetail] = useState(false);
   const [photo, setPhoto] = useState<PhotoInput | null>(null);
   const [arMode, setArMode] = useState<ArMode | null>(null);
@@ -593,6 +606,40 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
   const [profileDay, setProfileDay] = useState(-1);
   const dayTrack = profileDay >= 0 ? tracks[profileDay] : undefined;
   const profileLine = measure ?? dayTrack ?? (route.length > 1 ? route : null);
+  // Information along the route: start, round distances with heights, finish with totals.
+  const routeTags = useMemo(() => {
+    if (!deferred.routeInfo || !geometry || !grid || !tracks.length) return [];
+    let ascent = 0;
+    let descent = 0;
+    for (const track of tracks) {
+      const climb = elevationProfile(grid, bounds, track);
+      ascent += climb?.ascent ?? 0;
+      descent += climb?.descent ?? 0;
+    }
+    const metres = (value: number) => `${Math.round(value).toLocaleString("en-US")} m`;
+    return routeInfoTags(tracks, bounds).map((tag) => {
+      const { y, metres: height } = surfaceHeightAt(geometry, tag.u, tag.v);
+      const text =
+        tag.kind === "start"
+          ? `${t("plate.route.start")} · ${metres(height)}`
+          : tag.kind === "day"
+            ? `${t("plate.route.day")} ${tag.day} · ${metres(height)}`
+            : tag.kind === "finish"
+              ? `${t("plate.route.finish")} · ${formatDistance(tag.distance)} · ↑${metres(ascent)} ↓${metres(descent)}`
+              : `${formatDistance(tag.distance)} · ${metres(height)}`;
+      return {
+        point: [tag.u - 0.5, y, tag.v - 0.5] as [number, number, number],
+        text,
+        accent:
+          tag.kind === "distance"
+            ? deferred.routeColor
+            : tag.kind === "finish"
+              ? "#c92a2a"
+              : "#2f9e44",
+      };
+    });
+  }, [deferred.routeInfo, deferred.routeColor, geometry, grid, tracks, bounds, t]);
+
   const profile = useMemo(
     () => (grid && profileLine ? elevationProfile(grid, bounds, profileLine) : null),
     [grid, bounds, profileLine],
@@ -770,7 +817,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [geometry, labelKey, deferred.labelRelief, deferred.pin, markerSpots]);
+  }, [geometry, labelKey, deferred.labelRelief, deferred.pin, markerSpots, fontEpoch]);
 
   useEffect(() => {
     try {
@@ -814,18 +861,25 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
     update({ lat: area.lat, lon: area.lon, sizeKm: area.sizeKm });
     setArea(null);
     if (!moved) return;
+    await relabel(area.lat, area.lon);
+  };
+
+  /** Names the plate after the place at (lat, lon): title, Khmer name, region, country. */
+  const relabel = async (lat: number, lon: number, fallbackName = "") => {
+    // Clear the old place at once, so its name never shows on the new plate.
+    update({ name: fallbackName, region: "", country: "", countryCode: "", nameKm: "" });
     try {
       const { reverseGeocodeCoordinates } = await import("@/services/container");
-      const place = await reverseGeocodeCoordinates(area.lat, area.lon);
+      const place = await reverseGeocodeCoordinates(lat, lon);
       update({
-        name: place.shortLabel,
+        name: place.shortLabel || fallbackName,
         region: place.city && place.city !== place.shortLabel ? place.city : "",
         country: place.country,
         countryCode: place.countryCode ?? "",
         nameKm: place.nameKm ?? "",
       });
     } catch {
-      update({ name: "", region: "", country: "", countryCode: "", nameKm: "" });
+      // Offline: the track's own name, if it has one, stays as the title.
     }
   };
 
@@ -996,6 +1050,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
                 extras={extras}
                 peakText={geometry && plate.pin ? `▲ ${highest}` : ""}
                 markerPhotos={markerPhotos}
+                routeTags={routeTags}
                 label={geometry ? describePlate(t, title, geometry) : `${title} ${subtitle}`}
                 onInteract={() => setTouched(true)}
                 onPan={setPanned}
@@ -1458,6 +1513,11 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
                 : null
             }
             onChange={update}
+            onImported={(center, trackName) => {
+              // The track's own name goes on the plate's note line, the place on the title.
+              if (trackName && !plate.note.trim()) update({ note: trackName.slice(0, 80) });
+              void relabel(center.lat, center.lon, trackName.slice(0, 80));
+            }}
             onPick={(kind) => {
               setSheet(null);
               setPicking(kind === "marker" ? { kind } : { kind, first: null });
