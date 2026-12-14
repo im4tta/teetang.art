@@ -1049,3 +1049,83 @@ test.describe("the sun sweep", () => {
     expect(Number(await clock(page))).toBe(18);
   });
 });
+
+test.describe("room for the plate", () => {
+  const stageHeight = (page: Page) =>
+    page.locator(".plate-stage").evaluate((el) => el.getBoundingClientRect().height);
+
+  test("the controls fit one screen and the plate gets the rest", async ({ page }) => {
+    await openPlate(page);
+    const view = page.viewportSize()!;
+    // Nothing to scroll to: the plate takes what the controls leave.
+    const scrolls = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    expect(scrolls).toBeLessThanOrEqual(1);
+    // Download is on the screen without scrolling.
+    const download = await page
+      .getByRole("button", { name: "Download", exact: true })
+      .boundingBox();
+    expect(download!.y + download!.height).toBeLessThanOrEqual(view.height);
+    // And the plate has a good share of it.
+    expect(await stageHeight(page)).toBeGreaterThan(view.height * 0.3);
+  });
+
+  test("folding the controls gives the plate their room, and the choice is kept", async ({
+    page,
+  }) => {
+    await openPlate(page);
+    const open = await stageHeight(page);
+    await expect(page.getByRole("button", { name: "Adjust" })).toBeVisible();
+
+    const fold = page.getByRole("button", { name: "Hide the controls" });
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await fold.click();
+    await expect(page.getByRole("button", { name: "Show the controls" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    // The style bar, search and four buttons are gone; the title and Download stay.
+    await expect(page.getByRole("button", { name: "Adjust" })).toBeHidden();
+    await expect(page.getByRole("searchbox")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Download", exact: true })).toBeVisible();
+    await expect(page.locator(".plate-place__name")).toBeVisible();
+    await expect.poll(() => stageHeight(page)).toBeGreaterThan(open + 150);
+
+    // Still folded after a reload.
+    await page.reload();
+    await expect(page.locator(".plate-canvas")).toHaveAttribute("data-ready", "true", {
+      timeout: 20_000,
+    });
+    await expect(page.getByRole("button", { name: "Show the controls" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Adjust" })).toBeHidden();
+
+    // And it opens again.
+    await page.getByRole("button", { name: "Show the controls" }).click();
+    await expect(page.getByRole("button", { name: "Adjust" })).toBeVisible();
+    await expect.poll(() => stageHeight(page)).toBeLessThan(open + 20);
+  });
+
+  test("a very short screen starts with the controls folded", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 560 });
+    await openPlate(page);
+    await expect(page.getByRole("button", { name: "Show the controls" })).toBeVisible();
+    // A visitor's own choice wins: open them and a reload keeps them open.
+    await page.getByRole("button", { name: "Show the controls" }).click();
+    await page.reload();
+    await expect(page.locator(".plate-canvas")).toHaveAttribute("data-ready", "true", {
+      timeout: 20_000,
+    });
+    await expect(page.getByRole("button", { name: "Hide the controls" })).toBeVisible();
+  });
+
+  test("the poster link is an icon beside the title", async ({ page }) => {
+    await openPlate(page);
+    const link = page.getByRole("link", { name: "Make a poster of this place" });
+    await expect(link).toBeVisible();
+    const box = await link.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await expect(link).toHaveAttribute("href", /\/create/);
+  });
+});

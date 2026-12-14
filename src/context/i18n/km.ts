@@ -420,6 +420,8 @@ export const km: TranslationDict = {
   "plate.adj.sunPlay": "ចាក់ព្រះអាទិត្យឆ្លងកាត់ថ្ងៃ",
   "plate.adj.sunPause": "ផ្អាកព្រះអាទិត្យ",
   "plate.dragHintMouse": "អូសដើម្បីបង្វិល · រមូរដើម្បីពង្រីក · អូសដោយចុចខាងស្តាំដើម្បីផ្លាស់ទី",
+  "plate.panel.hide": "លាក់ឧបករណ៍គ្រប់គ្រង",
+  "plate.panel.show": "បង្ហាញឧបករណ៍គ្រប់គ្រង",
   "plate.dem.title": "ទិន្នន័យកម្ពស់",
   "plate.dem.using": "កំពុងប្រើ",
   "plate.dem.needsKey": "ត្រូវការកូដឥតគិតថ្លៃ",
