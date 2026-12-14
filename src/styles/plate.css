@@ -116,8 +116,9 @@
 .plate-stage {
   position: relative;
   overflow: hidden;
-  height: clamp(280px, calc(100dvh - 430px), 720px);
-  flex: none;
+  /* All the room the controls leave, so folding or slimming them gives it to the plate. */
+  flex: 1 1 0;
+  min-height: 240px;
 }
 
 .plate-canvas {
@@ -371,10 +372,44 @@
   padding: 8px 16px calc(env(safe-area-inset-bottom) + 20px);
 }
 
+.plate-place {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.plate-place__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.plate-place .plate-icon-btn {
+  flex: none;
+}
+
+.plate-fold svg {
+  transition: transform 0.2s;
+}
+
+.plate-fold[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+
+/* The style bar, search and the four buttons: folded away, they leave title and Download. */
+.plate-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.plate-panel[data-folded] .plate-controls {
+  display: none;
+}
+
 .plate-place__name {
   margin: 0;
   font-family: var(--plate-mono);
-  font-size: clamp(22px, 6.4vw, 32px);
+  font-size: clamp(20px, 5.6vw, 28px);
   font-weight: 500;
   letter-spacing: 0.18em;
   line-height: 1.2;
@@ -625,16 +660,6 @@
   display: flex;
   gap: 10px;
   align-items: center;
-}
-
-.plate-poster-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  font-size: 14px;
-  color: var(--plate-muted) !important;
 }
 
 /* ── Sheets ── */
@@ -1727,4 +1752,69 @@
 
 .plate-slope-key .plate-note {
   margin-left: 34px;
+}
+
+/* ── Phones: slimmer controls, so the plate gets the room ── */
+
+@media (max-width: 899px) {
+  .plate-header {
+    padding-top: calc(env(safe-area-inset-top) + 4px);
+    padding-bottom: 4px;
+  }
+
+  .plate-btn--primary {
+    min-height: 52px;
+  }
+
+  .plate-icon-btn--large {
+    width: 52px;
+    height: 52px;
+  }
+
+  .plate-panel {
+    gap: 8px;
+    padding: 4px 16px calc(env(safe-area-inset-bottom) + 10px);
+  }
+
+  .plate-controls {
+    gap: 8px;
+  }
+
+  .plate-place__name {
+    font-size: clamp(20px, 5.6vw, 28px);
+    line-height: 1.15;
+  }
+
+  .plate-place__meta {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+
+  .plate-bar {
+    padding: 3px;
+  }
+
+  .plate-search {
+    padding: 3px 3px 3px 14px;
+  }
+
+  .plate-search__go {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* The four buttons in one row, icon above its label. */
+  .plate-panel .plate-actions:has(> :nth-child(4)) {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .plate-panel .plate-actions .plate-btn {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 60px;
+    padding: 6px 2px;
+    font-size: 12px;
+    line-height: 1.15;
+  }
 }

@@ -23,6 +23,7 @@ import {
   Share2,
   SlidersHorizontal,
   MapPinned,
+  ChevronDown,
 } from "lucide-react";
 import { I18nProvider, useI18n } from "@/context/i18n/context";
 import type { TranslationKey } from "@/context/i18n/types";
@@ -255,6 +256,8 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
   // Kept on this device only; never part of a share link or a saved draft.
   const [openTopoKey, setOpenTopoKey] = useState(readOpenTopoKey);
   const [touched, setTouched] = useState(false);
+  // Folding the controls away leaves the title and Download, and the plate the rest of the screen.
+  const [folded, setFolded] = useState(readPanelFolded);
   // Whether the plate has been moved off the middle of the stage (two-finger drag).
   const [panned, setPanned] = useState(false);
   const [extras, setExtras] = useState<PlateExtras | null>(null);
@@ -1230,151 +1233,190 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
         </section>
 
         {!embed && (
-          <section className="plate-panel">
+          <section
+            className="plate-panel"
+            data-folded={folded && mode === "plate" ? "true" : undefined}
+          >
             <div className="plate-place">
-              <h1
-                className="plate-place__name"
-                data-script={/[\u1780-\u17ff]/.test(title) ? "khmer" : undefined}
-              >
-                {title}
-              </h1>
-              {plate.nameKm && plate.nameKm !== title && (
-                <p className="plate-place__khmer" lang="km">
-                  {plate.nameKm}
+              <div className="plate-place__text">
+                <h1
+                  className="plate-place__name"
+                  data-script={/[\u1780-\u17ff]/.test(title) ? "khmer" : undefined}
+                >
+                  {title}
+                </h1>
+                {plate.nameKm && plate.nameKm !== title && (
+                  <p className="plate-place__khmer" lang="km">
+                    {plate.nameKm}
+                  </p>
+                )}
+                <p className="plate-place__meta">
+                  {plate.countryCode && (
+                    <span aria-hidden="true">{flagEmoji(plate.countryCode)} </span>
+                  )}
+                  {subtitle}
+                  {subtitle && highest ? " · " : ""}
+                  {highest && (
+                    <span title={t("plate.highest")}>
+                      {highest} <small>{t("plate.highest")}</small>
+                    </span>
+                  )}
                 </p>
+              </div>
+              <Link
+                to={posterLink}
+                className="plate-icon-btn"
+                aria-label={t("plate.makePoster")}
+                title={t("plate.makePoster")}
+              >
+                <MapPinned size={20} aria-hidden="true" />
+              </Link>
+              {mode === "plate" && (
+                <button
+                  type="button"
+                  className="plate-icon-btn plate-fold"
+                  aria-expanded={!folded}
+                  aria-controls="plate-controls"
+                  aria-label={folded ? t("plate.panel.show") : t("plate.panel.hide")}
+                  title={folded ? t("plate.panel.show") : t("plate.panel.hide")}
+                  onClick={() => {
+                    tapFeedback();
+                    setFolded(!folded);
+                    savePanelFolded(!folded);
+                  }}
+                >
+                  <ChevronDown size={20} aria-hidden="true" />
+                </button>
               )}
-              <p className="plate-place__meta">
-                {plate.countryCode && (
-                  <span aria-hidden="true">{flagEmoji(plate.countryCode)} </span>
-                )}
-                {subtitle}
-                {subtitle && highest ? " · " : ""}
-                {highest && (
-                  <span title={t("plate.highest")}>
-                    {highest} <small>{t("plate.highest")}</small>
-                  </span>
-                )}
-              </p>
             </div>
 
-            {mode === "move" ? (
-              <>
-                <div className="plate-bar">
-                  <label className="plate-size">
-                    <span className="visually-hidden">{t("plate.areaSize")}</span>
+            <div id="plate-controls" className="plate-controls">
+              {mode === "move" ? (
+                <>
+                  <div className="plate-bar">
+                    <label className="plate-size">
+                      <span className="visually-hidden">{t("plate.areaSize")}</span>
+                      <input
+                        type="range"
+                        className="plate-range"
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        value={sizeToSlider(pickerArea.sizeKm)}
+                        onChange={(event) =>
+                          setArea({
+                            ...pickerArea,
+                            sizeKm: sliderToSize(Number(event.target.value)),
+                          })
+                        }
+                      />
+                      <output>{pickerArea.sizeKm} km</output>
+                    </label>
+                    <button
+                      type="button"
+                      className="plate-btn plate-btn--light"
+                      onClick={showPlate}
+                    >
+                      {t("plate.showPlate")}
+                    </button>
+                  </div>
+                  <div className="plate-chips" role="group" aria-label={t("plate.areaSize")}>
+                    {SIZE_PRESETS.map((km) => (
+                      <button
+                        key={km}
+                        type="button"
+                        className="plate-chip"
+                        aria-pressed={pickerArea.sizeKm === km}
+                        onClick={() => setArea({ ...pickerArea, sizeKm: km })}
+                      >
+                        {km} km
+                      </button>
+                    ))}
+                  </div>
+                  <label className="plate-dim">
+                    <span>{t("plate.dim")}</span>
                     <input
                       type="range"
                       className="plate-range"
                       min={0}
-                      max={100}
-                      step={0.5}
-                      value={sizeToSlider(pickerArea.sizeKm)}
+                      max={0.8}
+                      step={0.05}
+                      value={picker.dim}
                       onChange={(event) =>
-                        setArea({ ...pickerArea, sizeKm: sliderToSize(Number(event.target.value)) })
+                        setPicker((current) => ({ ...current, dim: Number(event.target.value) }))
                       }
                     />
-                    <output>{pickerArea.sizeKm} km</output>
+                    <output>{Math.round(picker.dim * 100)}%</output>
                   </label>
-                  <button type="button" className="plate-btn plate-btn--light" onClick={showPlate}>
-                    {t("plate.showPlate")}
+                </>
+              ) : (
+                <div className="plate-bar" role="toolbar" aria-label={t("plate.styles")}>
+                  <button type="button" className="plate-move" onClick={() => setMode("move")}>
+                    <Move size={20} aria-hidden="true" />
+                    <span>{t("plate.move")}</span>
                   </button>
+                  <div
+                    ref={stylesRef}
+                    className="plate-segmented"
+                    role="group"
+                    aria-label={t("plate.styles")}
+                  >
+                    {PLATE_STYLES.map((style) => (
+                      <button
+                        key={style}
+                        type="button"
+                        aria-pressed={plate.style === style}
+                        onClick={() => {
+                          tapFeedback();
+                          update({ style });
+                        }}
+                      >
+                        {t(`plate.style.${style}` as TranslationKey)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="plate-chips" role="group" aria-label={t("plate.areaSize")}>
-                  {SIZE_PRESETS.map((km) => (
-                    <button
-                      key={km}
-                      type="button"
-                      className="plate-chip"
-                      aria-pressed={pickerArea.sizeKm === km}
-                      onClick={() => setArea({ ...pickerArea, sizeKm: km })}
-                    >
-                      {km} km
-                    </button>
-                  ))}
-                </div>
-                <label className="plate-dim">
-                  <span>{t("plate.dim")}</span>
-                  <input
-                    type="range"
-                    className="plate-range"
-                    min={0}
-                    max={0.8}
-                    step={0.05}
-                    value={picker.dim}
-                    onChange={(event) =>
-                      setPicker((current) => ({ ...current, dim: Number(event.target.value) }))
-                    }
-                  />
-                  <output>{Math.round(picker.dim * 100)}%</output>
-                </label>
-              </>
-            ) : (
-              <div className="plate-bar" role="toolbar" aria-label={t("plate.styles")}>
-                <button type="button" className="plate-move" onClick={() => setMode("move")}>
-                  <Move size={20} aria-hidden="true" />
-                  <span>{t("plate.move")}</span>
-                </button>
-                <div
-                  ref={stylesRef}
-                  className="plate-segmented"
-                  role="group"
-                  aria-label={t("plate.styles")}
+              )}
+
+              <PlaceSearch onSelect={handleSearch} />
+
+              <div className="plate-actions">
+                <button
+                  type="button"
+                  className="plate-btn plate-btn--soft"
+                  onClick={() => {
+                    const { sizeKm, ...place } = pickSurprise(plate.name);
+                    goTo({ ...place, sizeKm });
+                  }}
                 >
-                  {PLATE_STYLES.map((style) => (
-                    <button
-                      key={style}
-                      type="button"
-                      aria-pressed={plate.style === style}
-                      onClick={() => {
-                        tapFeedback();
-                        update({ style });
-                      }}
-                    >
-                      {t(`plate.style.${style}` as TranslationKey)}
-                    </button>
-                  ))}
-                </div>
+                  <Dices size={20} aria-hidden="true" />
+                  {t("plate.surprise")}
+                </button>
+                <button
+                  type="button"
+                  className="plate-btn plate-btn--soft"
+                  onClick={() => setSheet("adjust")}
+                >
+                  <SlidersHorizontal size={20} aria-hidden="true" />
+                  {t("plate.adjust")}
+                </button>
+                <button
+                  type="button"
+                  className="plate-btn plate-btn--soft"
+                  onClick={() => setSheet("route")}
+                >
+                  <Route size={20} aria-hidden="true" />
+                  {t("plate.route.button")}
+                </button>
+                <button
+                  type="button"
+                  className="plate-btn plate-btn--soft"
+                  onClick={() => download("studio")}
+                >
+                  <Box size={20} aria-hidden="true" />
+                  {t("plate.studio")}
+                </button>
               </div>
-            )}
-
-            <PlaceSearch onSelect={handleSearch} />
-
-            <div className="plate-actions">
-              <button
-                type="button"
-                className="plate-btn plate-btn--soft"
-                onClick={() => {
-                  const { sizeKm, ...place } = pickSurprise(plate.name);
-                  goTo({ ...place, sizeKm });
-                }}
-              >
-                <Dices size={20} aria-hidden="true" />
-                {t("plate.surprise")}
-              </button>
-              <button
-                type="button"
-                className="plate-btn plate-btn--soft"
-                onClick={() => setSheet("adjust")}
-              >
-                <SlidersHorizontal size={20} aria-hidden="true" />
-                {t("plate.adjust")}
-              </button>
-              <button
-                type="button"
-                className="plate-btn plate-btn--soft"
-                onClick={() => setSheet("route")}
-              >
-                <Route size={20} aria-hidden="true" />
-                {t("plate.route.button")}
-              </button>
-              <button
-                type="button"
-                className="plate-btn plate-btn--soft"
-                onClick={() => download("studio")}
-              >
-                <Box size={20} aria-hidden="true" />
-                {t("plate.studio")}
-              </button>
             </div>
 
             <div className="plate-cta">
@@ -1396,11 +1438,6 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
                 <Share2 size={22} />
               </button>
             </div>
-
-            <Link to={posterLink} className="plate-poster-link">
-              <MapPinned size={18} aria-hidden="true" />
-              {t("plate.makePoster")}
-            </Link>
           </section>
         )}
       </main>
@@ -1617,6 +1654,28 @@ async function composePoster(
       "image/png",
     ),
   );
+}
+
+const PANEL_FOLD_KEY = "teetangart.plate.panelFolded";
+
+function readPanelFolded(): boolean {
+  try {
+    const saved = window.localStorage.getItem(PANEL_FOLD_KEY);
+    if (saved !== null) return saved === "1";
+  } catch {
+    // No saved choice; fall through to the screen's size.
+  }
+  // A very short screen (an iPhone SE in Safari) leaves the plate too little room with the
+  // controls out, so they start folded there until the visitor chooses otherwise.
+  return window.innerHeight < 600;
+}
+
+function savePanelFolded(folded: boolean) {
+  try {
+    window.localStorage.setItem(PANEL_FOLD_KEY, folded ? "1" : "0");
+  } catch {
+    // The controls still fold; they just open again next visit.
+  }
 }
 
 export default function PlatePage({ embed = false }: { embed?: boolean }) {

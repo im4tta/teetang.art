@@ -422,6 +422,8 @@ export const en = {
   "plate.adj.sunPlay": "Play the sun across the day",
   "plate.adj.sunPause": "Pause the sun",
   "plate.dragHintMouse": "Drag to turn · scroll to zoom · right-drag to move",
+  "plate.panel.hide": "Hide the controls",
+  "plate.panel.show": "Show the controls",
   "plate.dem.title": "Elevation data",
   "plate.dem.using": "Using",
   "plate.dem.needsKey": "free key",
