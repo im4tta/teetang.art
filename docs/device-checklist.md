@@ -35,6 +35,18 @@ network, so these need a real phone and the live site. Tick each on one iPhone
 - [ ] In the US, choose USGS 3DEP lidar; with an OpenTopography key, choose ALOS World 3D. (Neither server could be
       reached when these were built; both fall back safely.)
 
+## Hiking view
+
+- [ ] Route & pins: import a GPX or KML of a real hike, switch on Hiking view. The route turns green, yellow,
+      orange and red by steepness; a pill under the Photo button shows the distance and climb.
+- [ ] Tap the pill: the Trail details sheet shows Distance (up, down, flat and the walking time), Elevation gain
+      by section, and Route points. Compare the totals with your watch or Strava; they should agree within
+      about 10% (the elevation data is about 30 m between samples).
+- [ ] The labelled points on the plate (Start, Steep ground, Stream, Exposed ridge, Finish) sit where you remember
+      them. Streams are channels from the terrain, not surveyed water sources.
+- [ ] In Cambodia the sheet warns about landmines and unexploded ordnance and about rainy-season streams.
+- [ ] Explore → Mountains to hike lists Phnom Aural, Phnom Samkos, Bokor and Kulen; each opens on its summit.
+
 ## Offline and sharing
 
 - [ ] Explore → Save this plate for offline use. Turn on airplane mode, reopen the site

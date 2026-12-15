@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { CloudDownload, Columns2, GraduationCap, Trash2, X } from "lucide-react";
 import { useI18n } from "@/context/i18n/context";
-import { EXPLORE_CAMBODIA, EXPLORE_WORLD, type ExplorePlace, type SavedPlate } from "../explore";
+import {
+  EXPLORE_CAMBODIA,
+  EXPLORE_HIKES,
+  EXPLORE_WORLD,
+  HIKE_IDS,
+  type ExplorePlace,
+  type SavedPlate,
+} from "../explore";
 import PlateSheet from "./PlateSheet";
 import { LESSONS } from "../lessons";
 import type { TranslationKey } from "@/context/i18n/types";
@@ -138,9 +145,13 @@ export default function ExploreSheet({
         )}
       </section>
 
+      <section className="plate-field" aria-label={t("plate.explore.hikes")}>
+        <h3 className="plate-field__label">{t("plate.explore.hikes")}</h3>
+        {EXPLORE_HIKES.map(card)}
+      </section>
       <section className="plate-field" aria-label={t("plate.explore.cambodia")}>
         <h3 className="plate-field__label">{t("plate.explore.cambodia")}</h3>
-        {EXPLORE_CAMBODIA.map(card)}
+        {EXPLORE_CAMBODIA.filter((place) => !HIKE_IDS.includes(place.id)).map(card)}
       </section>
       <section className="plate-field" aria-label={t("plate.explore.world")}>
         <h3 className="plate-field__label">{t("plate.explore.world")}</h3>

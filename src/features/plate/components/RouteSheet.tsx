@@ -233,6 +233,17 @@ export default function RouteSheet({
               />
               <span>{t("plate.route.info")}</span>
             </label>
+            <label className="plate-switch">
+              <input
+                type="checkbox"
+                checked={plate.trail}
+                onChange={(event) => onChange({ trail: event.target.checked })}
+              />
+              <span>
+                {t("plate.trail.view")}
+                <small className="plate-switch__note">{t("plate.trail.viewHint")}</small>
+              </span>
+            </label>
             <button
               type="button"
               className="plate-btn plate-btn--soft"

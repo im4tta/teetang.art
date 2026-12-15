@@ -39,6 +39,22 @@ export const EXPLORE_CAMBODIA: ExplorePlace[] = [
     },
   },
   {
+    id: "samkos",
+    nameKm: "ភ្នំសំកុស",
+    name: "Phnom Samkos",
+    region: "Pursat",
+    ...KH,
+    // The highest ground in the elevation data near the mountain.
+    lat: 12.1771,
+    lon: 102.9115,
+    sizeKm: 16,
+    look: { style: "elevation", palette: "tropical", pin: true },
+    story: {
+      en: "The second-highest summit of the Cardamoms, deep in a wildlife sanctuary. Remote: go with a ranger or a local guide.",
+      km: "កំពូលខ្ពស់ទីពីរក្នុងជួរភ្នំក្រវាញ នៅក្នុងដែនជម្រកសត្វព្រៃ។ ដាច់ស្រយាល៖ សូមទៅជាមួយរ៉ង់ហ្គឺរ ឬមគ្គុទ្ទេសក៍ក្នុងស្រុក។",
+    },
+  },
+  {
     id: "kulen",
     nameKm: "ភ្នំគូលែន",
     name: "Phnom Kulen",
@@ -144,6 +160,12 @@ export const EXPLORE_CAMBODIA: ExplorePlace[] = [
     },
   },
 ];
+
+/** Cambodia's mountains for walkers, highest first. */
+export const HIKE_IDS = ["aural", "samkos", "bokor", "kulen"];
+export const EXPLORE_HIKES = HIKE_IDS.map((id) =>
+  EXPLORE_CAMBODIA.find((place) => place.id === id)!,
+);
 
 export const EXPLORE_WORLD: ExplorePlace[] = [
   {

@@ -79,6 +79,8 @@ export interface PlateSettings extends PlatePlace {
   routeRaise: boolean;
   /** Tags along the route: start, distance marks with heights, finish with totals. */
   routeInfo: boolean;
+  /** Hiking view: the route coloured by steepness, with its summit, steep ground and streams marked. */
+  trail: boolean;
   /** Lakes and rivers from OpenStreetMap, painted and carved into the print. */
   lakes: boolean;
   /** The place's Khmer name, printed on the nameplate under the title. */
@@ -199,6 +201,7 @@ export const DEFAULT_PLATE: PlateSettings = {
   routeColor: "#e4572e",
   routeRaise: true,
   routeInfo: false,
+  trail: false,
   lakes: false,
   nameKm: "ភ្នំឱរ៉ាល់",
   sunHour: 0,
@@ -228,6 +231,7 @@ const BOOLEAN_FIELDS = [
   "strata",
   "routeRaise",
   "routeInfo",
+  "trail",
   "lakes",
   "buildings",
   "roads",
@@ -272,6 +276,7 @@ const LINK = {
   routeColor: "rc",
   routeRaise: "rr",
   routeInfo: "ri",
+  trail: "tr",
   lakes: "lakes",
   nameKm: "nk",
   sunHour: "sun",
