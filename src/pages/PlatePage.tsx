@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
   MapPinned,
   ChevronDown,
+  Mountain,
 } from "lucide-react";
 import { I18nProvider, useI18n } from "@/context/i18n/context";
 import type { TranslationKey } from "@/context/i18n/types";
@@ -50,6 +51,8 @@ import { elevationCredit } from "@/features/plate/elevationBuild";
 import { computeViewshed } from "@/features/plate/viewshed";
 import { computeSlope } from "@/features/plate/slope";
 import { computeDrainage } from "@/features/plate/drainage";
+import { analyseTrail } from "@/features/plate/trail";
+import { POINT_STYLE } from "@/features/plate/trailStyle";
 import { readOpenTopoKey, sourceById } from "@/features/plate/elevationSources";
 import type { HeightGrid } from "@/features/plate/elevationCore";
 import { autoExaggeration, buildPlateGeometry, contourInterval } from "@/features/plate/geometry";
@@ -109,6 +112,11 @@ const AdjustSheet = lazy(() => import("@/features/plate/components/AdjustSheet")
 const DownloadSheet = lazy(() => import("@/features/plate/components/DownloadSheet"));
 const PhotoView = lazy(() => import("@/features/plate/components/PhotoView"));
 const RouteSheet = lazy(() => import("@/features/plate/components/RouteSheet"));
+const TrailSheet = lazy(() => import("@/features/plate/components/TrailSheet"));
+const TrailCards = lazy(() => import("@/features/plate/components/TrailCards"));
+const TrailDock = lazy(() =>
+  import("@/features/plate/components/TrailCards").then((m) => ({ default: m.TrailDock })),
+);
 const ExploreSheet = lazy(() => import("@/features/plate/components/ExploreSheet"));
 
 // Low-end phones and slow or data-saver connections get a lighter terrain grid.
@@ -235,7 +243,9 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
   const [mode, setMode] = useState<"plate" | "move">("plate");
   const [area, setArea] = useState<AreaChange | null>(null);
   const [picker, setPicker] = useState<PickerPrefs>(readPickerPrefs);
-  const [sheet, setSheet] = useState<"adjust" | "download" | "route" | "explore" | null>(null);
+  const [sheet, setSheet] = useState<"adjust" | "download" | "route" | "explore" | "trail" | null>(
+    null,
+  );
   const [saved, setSaved] = useState<SavedPlate[]>(readSaved);
   /** A second place shown beside this one, at the same scale. */
   const [comparePlace, setComparePlace] = useState<ExplorePlace | null>(null);
@@ -573,6 +583,12 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
     return computeViewshed(grid, bounds.sizeMeters, u, v, deferred.viewEye);
   }, [grid, bounds, viewPin, deferred.viewEye]);
 
+  // The hike worked out from the elevation: climbs, steepness, and the places along it.
+  const trail = useMemo(
+    () => (deferred.trail && grid && tracks.length ? analyseTrail(grid, bounds, tracks) : null),
+    [deferred.trail, grid, bounds, tracks],
+  );
+
   // Route, markers and measuring line, drawn on the surface.
   const overlay = useMemo(
     () =>
@@ -581,6 +597,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
             rain,
             hidden: view,
             slope,
+            grades: trail?.segments ?? null,
             tracks,
             markers: deferred.markers,
             color: deferred.routeColor,
@@ -602,6 +619,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
       view,
       slope,
       rain,
+      trail,
     ],
   );
 
@@ -611,6 +629,21 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
   const profileLine = measure ?? dayTrack ?? (route.length > 1 ? route : null);
   // Information along the route: start, round distances with heights, finish with totals.
   const routeTags = useMemo(() => {
+    if (trail && geometry) {
+      const distance = (metres: number) => `${(metres / 1000).toFixed(1)} km`;
+      return trail.points.map((point) => {
+        const { y } = surfaceHeightAt(geometry, point.u, point.v);
+        return {
+          point: [point.u - 0.5, y, point.v - 0.5] as [number, number, number],
+          // Just the name on the plate (the list has the distances), but the finish tells the total.
+          text:
+            point.kind === "finish"
+              ? `${t("plate.trail.point.finish")} · ${distance(point.distance)}`
+              : t(`plate.trail.point.${point.kind}` as TranslationKey),
+          accent: POINT_STYLE[point.kind].color,
+        };
+      });
+    }
     if (!deferred.routeInfo || !geometry || !grid || !tracks.length) return [];
     let ascent = 0;
     let descent = 0;
@@ -641,7 +674,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
               : "#2f9e44",
       };
     });
-  }, [deferred.routeInfo, deferred.routeColor, geometry, grid, tracks, bounds, t]);
+  }, [trail, deferred.routeInfo, deferred.routeColor, geometry, grid, tracks, bounds, t]);
 
   const profile = useMemo(
     () => (grid && profileLine ? elevationProfile(grid, bounds, profileLine) : null),
@@ -1097,6 +1130,23 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
                   {t("plate.recenter")}
                 </button>
               )}
+              {trail && !photo && (
+                <>
+                  <button
+                    type="button"
+                    className="plate-stage__trail"
+                    aria-label={t("plate.trail.open")}
+                    onClick={() => setSheet("trail")}
+                  >
+                    <Mountain size={16} aria-hidden="true" />
+                    {(trail.length / 1000).toFixed(1)} km · +
+                    {Math.round(trail.ascent).toLocaleString("en-US")} m
+                  </button>
+                  <Suspense fallback={null}>
+                    <TrailDock summary={trail} countryCode={plate.countryCode} />
+                  </Suspense>
+                </>
+              )}
               {lesson && lessonPlan && (
                 <div className="plate-lesson" role="dialog" aria-label={lessonTitle(t, lesson.id)}>
                   <p className="plate-lesson__step">
@@ -1525,6 +1575,11 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
             }}
             onClose={() => setSheet(null)}
           />
+        )}
+        {sheet === "trail" && trail && (
+          <TrailSheet onClose={() => setSheet(null)}>
+            <TrailCards summary={trail} countryCode={plate.countryCode} />
+          </TrailSheet>
         )}
         {sheet === "route" && (
           <RouteSheet

@@ -1818,3 +1818,317 @@
     line-height: 1.15;
   }
 }
+
+/* ── Hiking view: trail cards ── */
+
+.trail-cards {
+  --card-bg: var(--plate-surface);
+  --card-ink: var(--plate-ink);
+  --card-muted: var(--plate-muted);
+  --card-line: var(--plate-line);
+  --card-bar: color-mix(in srgb, var(--plate-ink) 38%, transparent);
+
+  display: grid;
+  gap: 10px;
+}
+
+.trail-card {
+  padding: 12px 14px;
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
+  background: var(--card-bg);
+  color: var(--card-ink);
+}
+
+.trail-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trail-card h3 {
+  margin: 0;
+  font: 500 12px/1.2 var(--plate-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--card-muted);
+}
+
+.trail-card:lang(km) h3,
+.plate-page:lang(km) .trail-card h3 {
+  letter-spacing: normal;
+  text-transform: none;
+  font-family: "Kantumruy Pro", "Noto Sans Khmer", var(--plate-mono);
+}
+
+.trail-card header strong {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.trail-bars {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  height: 112px;
+  margin-top: 10px;
+}
+
+.trail-bar {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 4px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.trail-bars--sections .trail-bar {
+  grid-template-rows: 1fr auto;
+}
+
+.trail-bar__label,
+.trail-bar__value {
+  color: var(--card-muted);
+  white-space: nowrap;
+}
+
+.trail-bar__cell {
+  display: flex;
+  align-items: flex-end;
+  min-height: 0;
+}
+
+.trail-bar__fill {
+  display: block;
+  width: 100%;
+  min-height: 3px;
+  border-top: 2px solid var(--card-ink);
+  border-radius: 3px 3px 0 0;
+  background: repeating-linear-gradient(0deg, var(--card-bar) 0 3px, transparent 3px 5px);
+}
+
+.trail-time {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--card-muted);
+}
+
+.trail-time strong {
+  color: var(--card-ink);
+  font-weight: 600;
+}
+
+.trail-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #1971c2 28%, transparent);
+  color: var(--card-ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.trail-points {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trail-points li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+}
+
+/* A thin line joins the points, like the path itself. */
+.trail-points li + li::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 15px;
+  height: 16px;
+  border-left: 2px solid var(--card-line);
+}
+
+.trail-points__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--card-bg) 70%, transparent);
+}
+
+.trail-points__name {
+  display: grid;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.trail-points__name small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--card-muted);
+}
+
+.trail-points__km,
+.trail-points__height {
+  min-width: 52px;
+  text-align: right;
+  font: 12px var(--plate-mono);
+  color: var(--card-muted);
+}
+
+.trail-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--card-muted);
+}
+
+.trail-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trail-legend i {
+  width: 18px;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.trail-notes {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--card-muted);
+}
+
+.trail-notes p {
+  margin: 0;
+}
+
+.trail-notes__warn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #f08c00 20%, transparent);
+  color: var(--card-ink);
+}
+
+/* The summary on the stage; on a wide screen the dock below replaces it. */
+.plate-stage__trail {
+  position: absolute;
+  top: 60px;
+  left: 12px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(22 21 19 / 62%);
+  backdrop-filter: blur(10px);
+  color: #f4f1e8;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.trail-dock {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .plate-stage__trail {
+    display: none;
+  }
+
+  /* The overlay takes the bottom of the stage; the hint would sit on top of it. */
+  .plate-stage:has(.trail-dock) .plate-stage__hint {
+    display: none;
+  }
+
+  .trail-dock {
+    --card-bg: rgb(22 21 19 / 64%);
+    --card-ink: #f4f1e8;
+    --card-muted: rgb(244 241 232 / 68%);
+    --card-line: rgb(255 255 255 / 16%);
+    --card-bar: rgb(244 241 232 / 48%);
+
+    position: absolute;
+    right: 12px;
+    bottom: calc(var(--plate-credit-h, 20px) + 12px);
+    left: 12px;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    max-height: calc(100% - 70px);
+    pointer-events: none;
+  }
+
+  .trail-dock > * {
+    pointer-events: auto;
+  }
+
+  .trail-dock .trail-card {
+    backdrop-filter: blur(14px);
+  }
+
+  .trail-dock__stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 260px));
+    gap: 10px;
+    align-items: end;
+  }
+
+  .trail-dock .trail-card {
+    padding: 10px 12px;
+  }
+
+  .trail-dock .trail-bars {
+    height: 78px;
+  }
+
+  .trail-dock__legend {
+    grid-column: 1 / -1;
+    width: fit-content;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgb(22 21 19 / 55%);
+    color: var(--card-muted);
+  }
+
+  .trail-dock__points {
+    display: grid;
+    gap: 8px;
+    width: 300px;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .trail-dock .trail-notes {
+    padding: 10px 12px;
+    border: 1px solid var(--card-line);
+    border-radius: 14px;
+    background: var(--card-bg);
+    backdrop-filter: blur(14px);
+  }
+}

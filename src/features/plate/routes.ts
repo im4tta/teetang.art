@@ -172,6 +172,9 @@ export function onPlate(bounds: PlateBounds, point: LatLon): boolean {
   return u >= 0 && u <= 1 && v >= 0 && v <= 1;
 }
 
+/** Route colours by steepness: gentle, moderate, steep, very steep. */
+export const TRAIL_COLORS = ["#2f9e44", "#f2b705", "#f76707", "#e03131"] as const;
+
 export interface OverlayOptions {
   /** Each day of a trip; the first takes `color`, the rest their own colours. */
   tracks: LatLon[][];
@@ -182,6 +185,8 @@ export interface OverlayOptions {
   paper: string;
   /** A measuring line, drawn dashed. */
   line?: LatLon[];
+  /** The route coloured by steepness: each short stretch with its level (0..3), positions 0..1. */
+  grades?: { from: [number, number]; to: [number, number]; level: number }[] | null;
   /** Roads: white on black over the plate's square, drawn first in the ink colour. */
   roads?: HTMLCanvasElement | null;
   /** Ground coloured by slope band (0 gentle … 4 extreme); `size × size`, row 0 north. */
@@ -214,15 +219,36 @@ export function drawOverlay(bounds: PlateBounds, options: OverlayOptions): HTMLC
   }
   const at = (point: LatLon) =>
     toPlateUv(bounds, point).map((value) => value * size) as [number, number];
+  const graded = Boolean(options.grades?.length);
+  if (options.grades?.length) {
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    // The casing first, in one go, so neighbouring stretches do not overlap their colours.
+    for (const [color, width, byLevel] of [
+      [options.paper, size * 0.009, false],
+      ["", size * 0.0055, true],
+    ] as const) {
+      ctx.lineWidth = width;
+      for (const g of options.grades) {
+        ctx.strokeStyle = byLevel ? TRAIL_COLORS[Math.min(3, Math.max(0, g.level))] : color;
+        ctx.beginPath();
+        ctx.moveTo(g.from[0] * size, g.from[1] * size);
+        ctx.lineTo(g.to[0] * size, g.to[1] * size);
+        ctx.stroke();
+      }
+    }
+  }
   options.tracks.forEach((track, index) => {
     if (track.length < 2) return;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     // A pale casing keeps the line readable on dark imagery.
-    for (const [color, width] of [
-      [options.paper, size * 0.009],
-      [trackColor(index, options.color), size * 0.0055],
-    ] as const) {
+    for (const [color, width] of graded
+      ? []
+      : ([
+          [options.paper, size * 0.009],
+          [trackColor(index, options.color), size * 0.0055],
+        ] as const)) {
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.beginPath();
@@ -352,7 +378,7 @@ export interface Profile {
   max: number;
 }
 
-function sampleGrid(grid: HeightGrid, u: number, v: number): number {
+export function sampleGrid(grid: HeightGrid, u: number, v: number): number {
   const last = grid.size - 1;
   const fx = Math.min(last, Math.max(0, u * last));
   const fy = Math.min(last, Math.max(0, v * last));
