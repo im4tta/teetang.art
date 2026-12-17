@@ -14,6 +14,11 @@ import { contourInterval, type PlateGeometry } from "./geometry";
 
 /** The grid is thinned to about this many cells a side: sheets stay light, and flat tops need no more. */
 const MAX_CELLS = 128;
+/**
+ * How far the terrain is blurred before it is cut, in grid steps of the thinned grid. Real
+ * elevation data is full of small bumps; cut as it is, every contour frays into jagged specks.
+ */
+const SMOOTH = 1.75;
 /** A fully open gap between two sheets, in sheet thicknesses. */
 const GAP = 2;
 /** About how many sheets a plate is cut into. */
@@ -44,6 +49,40 @@ interface Corner {
   crossing: boolean;
   /** The cell edge it lies on: 0 north, 1 east, 2 south, 3 west. */
   edge: number;
+  /** For a crossing: which way is downhill there, a unit vector that makes the wall shade smoothly. */
+  nx: number;
+  nz: number;
+}
+
+/** A box blur along one axis, the edges held in place. */
+function blurAxis(
+  src: Float32Array,
+  dst: Float32Array,
+  size: number,
+  radius: number,
+  rows: boolean,
+) {
+  const span = 2 * radius + 1;
+  for (let a = 0; a < size; a++) {
+    const at = (b: number) => (rows ? a * size + b : b * size + a);
+    let sum = 0;
+    for (let b = -radius; b <= radius; b++) sum += src[at(Math.min(size - 1, Math.max(0, b)))];
+    for (let b = 0; b < size; b++) {
+      dst[at(b)] = sum / span;
+      sum += src[at(Math.min(size - 1, b + radius + 1))] - src[at(Math.max(0, b - radius))];
+    }
+  }
+}
+
+/** The grid softened by three box blurs, which add up to a smooth bell. The heights stay within the original range. */
+function softened(grid: Float32Array, size: number, radius: number): Float32Array {
+  const a = Float32Array.from(grid);
+  const b = new Float32Array(grid.length);
+  for (let pass = 0; pass < 3; pass++) {
+    blurAxis(a, b, size, radius, true);
+    blurAxis(b, a, size, radius, false);
+  }
+  return a;
 }
 
 /** Which cell edge the segment u→v runs along, or -1 when it cuts across the cell (a contour). */
@@ -72,6 +111,31 @@ export function buildLayerStack(geometry: PlateGeometry): LayerStack {
   lines.push(size - 1);
   const n = lines.length;
 
+  // The terrain on the kept lines, softened so the contours flow instead of fraying.
+  const blurred = softened(elevations, size, Math.max(1, Math.round(SMOOTH * stride - 0.5)));
+  const field = new Float32Array(n * n);
+  for (let q = 0; q < n; q++) {
+    for (let p = 0; p < n; p++) field[q * n + p] = blurred[lines[q] * size + lines[p]];
+  }
+  // Which way is downhill at every kept point, in plate units, for the walls' shading.
+  const slopeX = new Float32Array(n * n);
+  const slopeZ = new Float32Array(n * n);
+  for (let q = 0; q < n; q++) {
+    for (let p = 0; p < n; p++) {
+      const west = lines[Math.max(0, p - 1)] + lines[q] * size;
+      const east = lines[Math.min(n - 1, p + 1)] + lines[q] * size;
+      const north = lines[p] + lines[Math.max(0, q - 1)] * size;
+      const south = lines[p] + lines[Math.min(n - 1, q + 1)] * size;
+      const run = surface[east * 3] - surface[west * 3] || 1e-6;
+      const drop = surface[south * 3 + 2] - surface[north * 3 + 2] || 1e-6;
+      const k = q * n + p;
+      slopeX[k] =
+        -(field[q * n + Math.min(n - 1, p + 1)] - field[q * n + Math.max(0, p - 1)]) / run;
+      slopeZ[k] =
+        -(field[Math.min(n - 1, q + 1) * n + p] - field[Math.max(0, q - 1) * n + p]) / drop;
+    }
+  }
+
   const levels = sheetLevels(min, max);
   const relief = Math.max(0, max - min) * verticalScale;
   const thickness = Math.max(0.006, relief / levels.length);
@@ -84,11 +148,13 @@ export function buildLayerStack(geometry: PlateGeometry): LayerStack {
   for (const level of levels) {
     const tops: number[] = [];
     const walls: number[] = [];
+    const wallNormals: number[] = [];
 
     for (let q = 0; q < n - 1; q++) {
       for (let p = 0; p < n - 1; p++) {
         const ids = [at(p, q), at(p + 1, q), at(p + 1, q + 1), at(p, q + 1)];
-        const heights = ids.map((id) => elevations[id]);
+        const slots = [q * n + p, q * n + p + 1, (q + 1) * n + p + 1, (q + 1) * n + p];
+        const heights = slots.map((slot) => field[slot]);
         const inside = heights.map((h) => h >= level);
         if (!inside[0] && !inside[1] && !inside[2] && !inside[3]) continue;
 
@@ -99,15 +165,27 @@ export function buildLayerStack(geometry: PlateGeometry): LayerStack {
           const from = ids[s] * 3;
           const to = ids[t] * 3;
           if (inside[s]) {
-            polygon.push({ x: surface[from], z: surface[from + 2], crossing: false, edge: s });
+            polygon.push({
+              x: surface[from],
+              z: surface[from + 2],
+              crossing: false,
+              edge: s,
+              nx: 0,
+              nz: 0,
+            });
           }
           if (inside[s] !== inside[t]) {
             const f = (level - heights[s]) / (heights[t] - heights[s]);
+            const gx = slopeX[slots[s]] + (slopeX[slots[t]] - slopeX[slots[s]]) * f;
+            const gz = slopeZ[slots[s]] + (slopeZ[slots[t]] - slopeZ[slots[s]]) * f;
+            const length = Math.hypot(gx, gz);
             polygon.push({
               x: surface[from] + (surface[to] - surface[from]) * f,
               z: surface[from + 2] + (surface[to + 2] - surface[from + 2]) * f,
               crossing: true,
               edge: s,
+              nx: length > 1e-9 ? gx / length : 0,
+              nz: length > 1e-9 ? gz / length : 0,
             });
           }
         }
@@ -141,7 +219,7 @@ export function buildLayerStack(geometry: PlateGeometry): LayerStack {
           // Two triangles from the top edge down to the foot of the sheet.
           walls.push(u.x, 0, u.z, v.x, 0, v.z, v.x, -thickness, v.z);
           walls.push(u.x, 0, u.z, v.x, -thickness, v.z, u.x, -thickness, u.z);
-          // Remember which way is out, from the middle of the cell.
+          // Which way is out, from the middle of the cell.
           const dx = v.x - u.x;
           const dz = v.z - u.z;
           let nx = dz;
@@ -151,27 +229,32 @@ export function buildLayerStack(geometry: PlateGeometry): LayerStack {
             nz = -nz;
           }
           const length = Math.hypot(nx, nz) || 1;
-          walls.push(nx / length, nz / length);
+          nx /= length;
+          nz /= length;
+          // A contour wall leans each end toward the slope there, so neighbouring
+          // pieces shade as one smooth curve; the plate's own edge stays flat.
+          const smooth = edge === -1 && u.nx * nx + u.nz * nz > 0.2 && v.nx * nx + v.nz * nz > 0.2;
+          const [ux, uz] = smooth ? [u.nx, u.nz] : [nx, nz];
+          const [vx, vz] = smooth ? [v.nx, v.nz] : [nx, nz];
+          for (const [x, z] of [
+            [ux, uz],
+            [vx, vz],
+            [vx, vz],
+            [ux, uz],
+            [vx, vz],
+            [ux, uz],
+          ]) {
+            wallNormals.push(x, 0, z);
+          }
         }
       }
     }
     if (!tops.length) continue;
 
-    // Walls were pushed with one outward direction per quad at the end of its
-    // six corners; unpack them into per-vertex normals.
-    const wallVertices: number[] = [];
-    const wallNormals: number[] = [];
-    for (let k = 0; k < walls.length; k += 20) {
-      const nx = walls[k + 18];
-      const nz = walls[k + 19];
-      for (let c = 0; c < 18; c++) wallVertices.push(walls[k + c]);
-      for (let c = 0; c < 6; c++) wallNormals.push(nx, 0, nz);
-    }
-
     const topVertices = tops.length / 3;
-    const position = new Float32Array(tops.length + wallVertices.length);
+    const position = new Float32Array(tops.length + walls.length);
     position.set(tops, 0);
-    position.set(wallVertices, tops.length);
+    position.set(walls, tops.length);
     const normal = new Float32Array(position.length);
     for (let k = 0; k < topVertices; k++) normal[k * 3 + 1] = 1;
     normal.set(wallNormals, tops.length);
