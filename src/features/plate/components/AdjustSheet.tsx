@@ -610,7 +610,7 @@ export default function AdjustSheet({
         </div>
       </fieldset>
 
-      {(["water", "strata"] as const).map((key) => (
+      {(["water", "strata", "layers"] as const).map((key) => (
         <label key={key} className="plate-switch">
           <input
             type="checkbox"

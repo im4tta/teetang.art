@@ -9,7 +9,12 @@ import {
   Color,
   ColorManagement,
   DataTexture,
+  DirectionalLight,
   DoubleSide,
+  HemisphereLight,
+  MeshLambertMaterial,
+  Object3D,
+  PCFSoftShadowMap,
   LinearSRGBColorSpace,
   Line,
   LineBasicMaterial,
@@ -36,6 +41,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { contourInterval, sunAt, sunlight, sunlightFast, type PlateGeometry } from "./geometry";
 import type { PlateExtras } from "./extras";
 import { paletteRamp, type ReliefPalette } from "./palettes";
+import { buildLayerStack, explodedRise, sheetHeight, type LayerStack } from "./layers";
 import {
   STYLE_CODE,
   labelFragment,
@@ -72,6 +78,20 @@ export interface PlateLook {
   snow: number;
   /** Water up to this many metres above the plate's lowest point; 0 means none. */
   flood: number;
+  /** Show the plate as stacked sheets, one for each contour band, that can be pulled apart. */
+  layers: boolean;
+}
+
+/** A sheet lifted by a tap rises this many sheet thicknesses above the rest. */
+const LIFT = 2.4;
+/** The pull-apart spring: how fast it moves, and how much it overshoots (1 would not). */
+const SPRING = { speed: 6.2, damping: 0.66 };
+
+interface SheetObject {
+  group: Group;
+  mesh: Mesh;
+  top: MeshLambertMaterial;
+  wall: MeshLambertMaterial;
 }
 
 const LIGHT = new Vector3(-0.55, 0.75, -0.35).normalize();
@@ -123,6 +143,24 @@ export class PlateScene {
     null;
   private compareShift = 0;
   private look: PlateLook | null = null;
+  // Layers view: the plate as sheets that spring apart.
+  private readonly layerGroup = new Group();
+  private readonly sunLight = new DirectionalLight(0xffffff, 2);
+  private readonly skyLight = new HemisphereLight(0xffffff, 0xcfc8bc, 1.5);
+  private sheets: SheetObject[] = [];
+  private stack: LayerStack | null = null;
+  private stackFor: PlateGeometry | null = null;
+  private layersOn = false;
+  private layerRise = 0;
+  private explode = 0;
+  private explodeTarget = 0;
+  private explodeSpeed = 0;
+  /** The sheet picked up by a tap (and everything above it), how high it is, and the one to pick up next. */
+  private lifted = -1;
+  private liftWanted = -1;
+  private liftAmount = 0;
+  private layerClock = 0;
+  private pressedAt: [number, number] | null = null;
   private drape: CanvasTexture | null = null;
   private frame = 0;
   private activeUntil = 0;
@@ -150,6 +188,9 @@ export class PlateScene {
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     const lowEnd = (navigator.hardwareConcurrency ?? 8) <= 4;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 2));
+    // Shadows between the sheets only cost anything while the layers view is on.
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
 
     this.surfaceMaterial = new ShaderMaterial({
       vertexShader: surfaceVertex,
@@ -240,6 +281,26 @@ export class PlateScene {
       this.peakTag,
     );
 
+    const shadowCamera = this.sunLight.shadow.camera;
+    Object.assign(shadowCamera, {
+      left: -1.2,
+      right: 1.2,
+      top: 1.2,
+      bottom: -1.2,
+      near: 0.1,
+      far: 12,
+    });
+    this.sunLight.shadow.mapSize.set(lowEnd ? 1024 : 2048, lowEnd ? 1024 : 2048);
+    // Flat faces shade themselves speckled without a little bias; too much lifts the shadows off the sheets.
+    this.sunLight.shadow.bias = -0.0006;
+    this.sunLight.shadow.normalBias = 0.006;
+    this.sunLight.shadow.radius = 3;
+    this.sunLight.castShadow = true;
+    for (const light of [this.sunLight, this.skyLight, this.layerGroup]) light.visible = false;
+    this.scene.add(this.layerGroup, this.sunLight, this.skyLight);
+    canvas.addEventListener("pointerdown", this.handlePress);
+    canvas.addEventListener("pointerup", this.handleRelease);
+
     this.camera.position.setFromSphericalCoords(3.4, (52 * Math.PI) / 180, (-28 * Math.PI) / 180);
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, {
@@ -296,9 +357,10 @@ export class PlateScene {
       this.controls.autoRotate = false;
     }
     if (this.recentering) this.glideHome();
+    if (this.layersOn) this.stepLayers();
     this.controls.update();
     this.limitPan();
-    this.renderer.render(this.scene, this.camera);
+    this.draw(this.scene, this.camera);
     const spinning = this.controls.autoRotate && !document.hidden;
     // controls.update() may already have queued the next frame through wake().
     if (!this.frame && (spinning || performance.now() < this.activeUntil)) {
@@ -387,11 +449,9 @@ export class PlateScene {
   /** Distance that keeps the whole plate and its shadow in view for this aspect ratio. */
   private fitCamera() {
     // Half the diagonal, plus room for the shadow, the relief, the nameplate and a second plate.
+    const height = this.plateHeight + (this.layersOn ? this.layerRise : 0);
     const radius =
-      0.76 +
-      this.plateHeight * 0.3 +
-      Math.max(0, this.reach - 0.5) * 0.7 +
-      this.compareShift * 0.55;
+      0.76 + height * 0.3 + Math.max(0, this.reach - 0.5) * 0.7 + this.compareShift * 0.55;
     const vertical = ((FOV / 2) * Math.PI) / 180;
     const horizontal = Math.atan(Math.tan(vertical) * this.camera.aspect);
     const distance = radius / Math.sin(Math.min(vertical, horizontal));
@@ -401,7 +461,7 @@ export class PlateScene {
     const moved = this.controls.target.clone().sub(this.homeTarget);
     this.homeTarget.set(
       0.04 + this.compareShift / 2,
-      (this.plateHeight - this.baseDepth) / 2,
+      (height - this.baseDepth) / 2,
       0.04 + Math.max(0, this.reach - 0.5) / 2,
     );
     this.controls.target.copy(this.homeTarget).add(moved);
@@ -460,6 +520,7 @@ export class PlateScene {
 
     this.elevationRange = [geometry.min, geometry.max];
     this.geometry = geometry;
+    if (this.layersOn) this.buildLayers();
     this.applySun();
     const u = this.surfaceMaterial.uniforms;
     u.uMin.value = geometry.min;
@@ -499,7 +560,199 @@ export class PlateScene {
     this.shadowMaterial.uniforms.uInk.value.set(look.side);
     this.rimMaterial.color.set(look.ink);
     this.shadow.visible = look.shadow;
+    if (look.layers !== this.layersOn) this.setLayersOn(look.layers);
+    if (this.layersOn) this.paintLayers();
     this.wake(0);
+  }
+
+  /** How far apart the sheets are pulled, from 0 (stacked) to 1 (fully apart); they spring there. */
+  setExplode(amount: number) {
+    this.explodeTarget = Math.min(1, Math.max(0, amount));
+    this.layerClock = 0;
+    this.wake(IDLE_SPIN_MS);
+  }
+
+  private setLayersOn(on: boolean) {
+    this.layersOn = on;
+    for (const object of [this.layerGroup, this.sunLight, this.skyLight]) object.visible = on;
+    this.lifted = this.liftWanted = -1;
+    this.liftAmount = 0;
+    if (on) {
+      // Start stacked, and open from there.
+      this.explode = 0;
+      this.explodeSpeed = 0;
+      if (this.geometry && this.stackFor !== this.geometry) this.buildLayers();
+      this.placeSheets();
+    }
+    this.fitCamera();
+    this.wake(IDLE_SPIN_MS);
+  }
+
+  /** Cuts the plate into sheets. Called when the layers view opens, and again when the terrain changes. */
+  private buildLayers() {
+    if (!this.geometry) return;
+    this.clearLayers();
+    this.stack = buildLayerStack(this.geometry);
+    this.stackFor = this.geometry;
+    this.layerRise = explodedRise(this.stack.sheets.length, this.stack.thickness);
+    this.stack.sheets.forEach((sheet, index) => {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new BufferAttribute(sheet.position, 3));
+      geometry.setAttribute("normal", new BufferAttribute(sheet.normal, 3));
+      geometry.addGroup(0, sheet.topVertices, 0);
+      geometry.addGroup(sheet.topVertices, sheet.position.length / 3 - sheet.topVertices, 1);
+      const top = new MeshLambertMaterial({ side: DoubleSide });
+      const wall = new MeshLambertMaterial({ side: DoubleSide });
+      const mesh = new Mesh(geometry, [top, wall]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.index = index;
+      const group = new Group();
+      group.add(mesh);
+      this.layerGroup.add(group);
+      this.sheets.push({ group, mesh, top, wall });
+    });
+    this.paintLayers();
+    this.placeSheets();
+  }
+
+  private clearLayers() {
+    for (const sheet of this.sheets) {
+      this.layerGroup.remove(sheet.group);
+      sheet.mesh.geometry.dispose();
+      sheet.top.dispose();
+      sheet.wall.dispose();
+    }
+    this.sheets = [];
+    this.stack = null;
+    this.stackFor = null;
+  }
+
+  /** Colours the sheets for the current look: the elevation colours, or the paper with the box's side colour on the cut edges. */
+  private paintLayers() {
+    const look = this.look;
+    if (!look || !this.stack) return;
+    const ramp = paletteRamp(look.palette);
+    const byHeight =
+      look.style === "elevation" || look.style === "topo" || look.style === "satellite";
+    const paper = new Color(look.paper);
+    const side = new Color(look.side);
+    this.stack.sheets.forEach((sheet, index) => {
+      const target = this.sheets[index];
+      if (!target) return;
+      if (byHeight) {
+        const at = Math.round(sheet.fraction * 255) * 4;
+        target.top.color.setRGB(ramp[at] / 255, ramp[at + 1] / 255, ramp[at + 2] / 255);
+      } else {
+        // Higher sheets a touch lighter, so the steps read even in one colour.
+        target.top.color.copy(paper).multiplyScalar(0.86 + 0.14 * sheet.fraction);
+      }
+      target.wall.color.copy(target.top.color).lerp(side, byHeight ? 0.18 : 0.45);
+    });
+    this.skyLight.groundColor.copy(paper).multiplyScalar(0.8);
+  }
+
+  /** Puts every sheet at its height for the current pull and lift. */
+  private placeSheets() {
+    if (!this.stack) return;
+    const count = this.sheets.length;
+    this.sheets.forEach((sheet, index) => {
+      const lift =
+        index >= this.lifted && this.lifted >= 0
+          ? this.liftAmount * LIFT * this.stack!.thickness
+          : 0;
+      sheet.group.position.y = sheetHeight(index, count, this.stack!.thickness, this.explode, lift);
+    });
+    // The stack rests on the same ground as the box would.
+    this.layerGroup.position.y = -this.baseDepth;
+  }
+
+  /** One frame of the springs; keeps the loop awake until they settle. */
+  private stepLayers() {
+    const now = performance.now();
+    const dt = this.layerClock ? Math.min(0.05, (now - this.layerClock) / 1000) : 1 / 60;
+    this.layerClock = now;
+    let moving = false;
+
+    const away = this.explode - this.explodeTarget;
+    if (Math.abs(away) > 5e-4 || Math.abs(this.explodeSpeed) > 2e-3) {
+      const { speed, damping } = SPRING;
+      this.explodeSpeed += (-2 * damping * speed * this.explodeSpeed - speed * speed * away) * dt;
+      this.explode += this.explodeSpeed * dt;
+      moving = true;
+    } else {
+      this.explode = this.explodeTarget;
+      this.explodeSpeed = 0;
+    }
+
+    // A tapped sheet goes up; tapping another puts the first down before the next goes up.
+    const goal = this.liftWanted === this.lifted ? 1 : 0;
+    if (this.lifted !== this.liftWanted && this.liftAmount < 0.02) {
+      this.lifted = this.liftWanted;
+      this.liftAmount = 0;
+    }
+    const target = this.lifted >= 0 ? goal : 0;
+    if (Math.abs(target - this.liftAmount) > 0.004) {
+      this.liftAmount += (target - this.liftAmount) * (1 - Math.exp(-dt * 9));
+      moving = true;
+    } else {
+      this.liftAmount = target;
+    }
+    if (this.lifted !== this.liftWanted) moving = true;
+    if (!moving) this.layerClock = 0;
+    this.placeSheets();
+    if (moving) this.wake(60);
+  }
+
+  private handlePress = (event: PointerEvent) => {
+    this.pressedAt = [event.clientX, event.clientY];
+  };
+
+  /** A tap (not a drag) on a sheet picks it up, with everything above it; tapping it again puts it down. */
+  private handleRelease = (event: PointerEvent) => {
+    const start = this.pressedAt;
+    this.pressedAt = null;
+    if (
+      !this.layersOn ||
+      !start ||
+      Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 6
+    ) {
+      return;
+    }
+    const rect = this.canvas.getBoundingClientRect();
+    const pointer = new Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    const raycaster = new Raycaster();
+    raycaster.setFromCamera(pointer, this.camera);
+    const hit = raycaster.intersectObjects(
+      this.sheets.map((sheet) => sheet.mesh),
+      false,
+    )[0];
+    const index = hit ? (hit.object.userData.index as number) : -1;
+    // The lowest sheet is the table the rest sit on: lifting it would lift everything.
+    this.liftWanted = index > 0 && index !== this.liftWanted ? index : -1;
+    this.layerClock = 0;
+    this.wake(IDLE_SPIN_MS);
+  };
+
+  /**
+   * Draws the scene. In the layers view only the sheets, the ground shadow and
+   * the lights are drawn: the smooth terrain, box, pins and tags belong to the
+   * other view and would sit at the wrong height among the sheets.
+   */
+  private draw(scene: Scene, camera: PerspectiveCamera) {
+    if (!this.layersOn) {
+      this.renderer.render(scene, camera);
+      return;
+    }
+    const keep = new Set<Object3D>([this.layerGroup, this.shadow, this.sunLight, this.skyLight]);
+    const hidden = scene.children.filter((child) => !keep.has(child) && child.visible);
+    for (const child of hidden) child.visible = false;
+    this.sunLight.position.copy(this.light).multiplyScalar(5);
+    this.renderer.render(scene, camera);
+    for (const child of hidden) child.visible = true;
   }
 
   /** Points the light at the sun for the current hour and recomputes the terrain's cast shadows. */
@@ -894,7 +1147,7 @@ export class PlateScene {
         // Keep the controls in step, so a stray frame of the idle loop agrees with this one.
         this.controls.target.copy(target);
         this.camera.lookAt(target);
-        this.renderer.render(this.scene, this.camera);
+        this.draw(this.scene, this.camera);
       },
       groundAt: (u, v) => {
         down.set(new Vector3(u - 0.5, 50, v - 0.5), downward);
@@ -1068,7 +1321,7 @@ export class PlateScene {
     this.renderer.setRenderTarget(target);
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.clear();
-    this.renderer.render(this.scene, camera);
+    this.draw(this.scene, camera);
     const pixels = new Uint8Array(edge * edge * 4);
     this.renderer.readRenderTargetPixels(target, 0, 0, edge, edge, pixels);
     this.renderer.setRenderTarget(null);
@@ -1101,6 +1354,10 @@ export class PlateScene {
     this.resizeObserver.disconnect();
     document.removeEventListener("visibilitychange", this.handleVisibility);
     this.controls.dispose();
+    this.canvas.removeEventListener("pointerdown", this.handlePress);
+    this.canvas.removeEventListener("pointerup", this.handleRelease);
+    this.clearLayers();
+    this.sunLight.shadow.dispose();
     this.drape?.dispose();
     this.labelTexture?.dispose();
     this.peakTag.material.map?.dispose();
