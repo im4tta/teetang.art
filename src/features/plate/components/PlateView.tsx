@@ -22,6 +22,8 @@ interface PlateViewProps {
   waterMask?: HTMLCanvasElement | null;
   /** 0 flattens the relief into a contour map, 1 is its real shape. */
   reliefScale?: number;
+  /** In the layers view, how far apart the sheets are pulled: 0 stacked, 1 fully apart. */
+  explode?: number;
   /** A second plate beside this one, at the same scale, with both names. */
   compare?: { geometry: PlateGeometry; names: [string, string] } | null;
   /** While set, a tap on the plate reports the point under it (plate texture coordinates). */
@@ -48,6 +50,7 @@ const PlateView = forwardRef<PlateViewHandle, PlateViewProps>(function PlateView
     overlay = null,
     waterMask = null,
     reliefScale = 1,
+    explode = 0,
     compare = null,
     onPick,
     extras,
@@ -109,6 +112,10 @@ const PlateView = forwardRef<PlateViewHandle, PlateViewProps>(function PlateView
   useEffect(() => {
     scene?.setOverlay(overlay);
   }, [scene, overlay]);
+
+  useEffect(() => {
+    scene?.setExplode(explode);
+  }, [scene, explode]);
 
   useEffect(() => {
     scene?.setReliefScale(reliefScale);

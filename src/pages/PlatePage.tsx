@@ -289,6 +289,8 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
   const arOverlayRef = useRef<HTMLDivElement>(null);
   const [recording, setRecording] = useState<{ progress: number; cancel: () => void } | null>(null);
   const viewRef = useRef<PlateViewHandle>(null);
+  /** In the layers view, how far apart the sheets are pulled. */
+  const [explode, setExplode] = useState(0.75);
   const creditRef = useRef<HTMLParagraphElement>(null);
   // A finger, or a mouse: the hint says which gestures to use.
   const coarsePointer = useMemo(() => window.matchMedia?.("(pointer: coarse)").matches ?? true, []);
@@ -780,6 +782,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
       snow: plate.snow,
       flood: plate.flood,
       sunHour: plate.sunHour,
+      layers: plate.layers,
     }),
     [
       needsDrape,
@@ -796,6 +799,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
       plate.snow,
       plate.flood,
       plate.sunHour,
+      plate.layers,
     ],
   );
 
@@ -1080,6 +1084,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
                 drape={drapeReady}
                 overlay={overlay}
                 reliefScale={reliefScale}
+                explode={explode}
                 compare={compare}
                 waterMask={waterReady}
                 onPick={picking ? handlePick : null}
@@ -1115,7 +1120,23 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
                   {t("plate.loadingImagery")}
                 </div>
               )}
-              {!touched && geometry && !photo && !lesson && (
+              {plate.layers && geometry && !photo && !lesson && (
+                <div className="plate-stage__layers">
+                  <label htmlFor="plate-explode">{t("plate.layers.pull")}</label>
+                  <input
+                    id="plate-explode"
+                    type="range"
+                    className="plate-range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={explode}
+                    onChange={(event) => setExplode(Number(event.target.value))}
+                  />
+                  <p>{t("plate.layers.hint")}</p>
+                </div>
+              )}
+              {!touched && !plate.layers && geometry && !photo && !lesson && (
                 <p className="plate-stage__hint">
                   {t(coarsePointer ? "plate.dragHint" : "plate.dragHintMouse")}
                 </p>

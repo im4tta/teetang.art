@@ -88,6 +88,59 @@ test.describe("3D plate", () => {
     );
   });
 
+  test("layers view stacks the plate into sheets and pulls them apart", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await openPlate(page);
+    const canvas = page.locator(".plate-canvas");
+    const look = async () => {
+      const image = sharp(await canvas.screenshot());
+      const { channels } = await image.stats();
+      return {
+        stdev: channels[0].stdev + channels[1].stdev + channels[2].stdev,
+        png: await image.png().toBuffer(),
+      };
+    };
+    await expect(page.locator(".plate-stage__layers")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Adjust" }).click();
+    await page.getByLabel("Layered sheets you can pull apart").check();
+    await page.locator(".plate-sheet__header button").click();
+    const control = page.locator(".plate-stage__layers");
+    await expect(control).toBeVisible();
+    await expect(control).toContainText("Tap a sheet");
+
+    // Stacked, then fully apart: the sheets spring to rest, and the two pictures differ.
+    const pull = page.getByLabel("Pull apart");
+    await pull.fill("0");
+    await settleAnimations(page);
+    await page.waitForTimeout(1500);
+    const stacked = await look();
+    expect(stacked.stdev).toBeGreaterThan(5);
+    await pull.fill("1");
+    await page.waitForTimeout(2500);
+    const apart = await look();
+    expect(apart.stdev).toBeGreaterThan(5);
+    expect(apart.png.equals(stacked.png)).toBe(false);
+
+    // A tap on the plate lifts a sheet (and a second tap puts it down) without breaking the view.
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(800);
+    await expect(canvas).toHaveAttribute("data-ready", "true");
+
+    // The link remembers the view, and the other views are untouched.
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    await page.locator(".plate-download[data-kind=link]").click();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toContain("lay=1");
+    expect(errors).toEqual([]);
+  });
+
   test("downloads a PNG, contour SVG and a valid STL", async ({ page }) => {
     await openPlate(page);
     await page.getByRole("button", { name: "Download", exact: true }).click();

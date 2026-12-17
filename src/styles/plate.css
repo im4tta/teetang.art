@@ -2132,3 +2132,40 @@
     backdrop-filter: blur(14px);
   }
 }
+
+/* ── Layers view: the pull-apart control ── */
+
+.plate-stage__layers {
+  position: absolute;
+  bottom: calc(var(--plate-credit-h, 20px) + 12px);
+  left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  /* Leaves the Re-centre button its corner. */
+  width: min(340px, calc(100% - 150px));
+  min-width: 200px;
+  padding: 6px 14px 8px;
+  border: 1px solid var(--plate-line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--plate-raised) 92%, transparent);
+  font-size: 13px;
+}
+
+.plate-stage__layers label {
+  font-weight: 600;
+}
+
+.plate-stage__layers .plate-range {
+  flex: 1 1 90px;
+  min-width: 90px;
+}
+
+.plate-stage__layers p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--plate-muted);
+}
