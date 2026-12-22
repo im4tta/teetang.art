@@ -402,7 +402,9 @@ input[type="range"].ref-slider::-webkit-slider-thumb:hover {
 
 /* ── Quick location buttons ── */
 
-label {
+/* Bare elements are styled here for the editor only: its styles load in the
+   background, and must not recolour the light 3D plate, Studio and relief pages. */
+label:where(:not(.plate-page *, .plate-sheet *)) {
   display: block;
   margin-bottom: 8px;
   font-size: 14px;
@@ -837,8 +839,8 @@ button {
   font: inherit;
 }
 
-input:not([type="checkbox"]):not([type="radio"]),
-select {
+input:not([type="checkbox"]):not([type="radio"]):where(:not(.plate-page *, .plate-sheet *)),
+select:where(:not(.plate-page *, .plate-sheet *)) {
   width: 100%;
   margin-top: 4px;
   border: 1px solid rgba(151, 183, 207, 0.26);
@@ -852,12 +854,12 @@ select {
     box-shadow 0.16s ease;
 }
 
-input::placeholder {
+input:where(:not(.plate-page *, .plate-sheet *))::placeholder {
   color: #8ca8bc;
 }
 
-input:not([type="checkbox"]):not([type="radio"]):focus,
-select:focus {
+input:not([type="checkbox"]):not([type="radio"]):focus:where(:not(.plate-page *, .plate-sheet *)),
+select:focus:where(:not(.plate-page *, .plate-sheet *)) {
   border-color: rgba(102, 174, 209, 0.82);
   box-shadow: 0 0 0 3px rgba(75, 149, 186, 0.24);
 }
@@ -2423,7 +2425,7 @@ button.marker-picker__clear-uploaded {
   object-fit: contain;
 }
 
-button {
+button:where(:not(.plate-page *, .plate-sheet *)) {
   border: 1px solid transparent;
   border-radius: 11px;
   padding: 10px 12px;
@@ -2441,7 +2443,7 @@ button.icon-only-btn {
   justify-content: center;
 }
 
-button:not(:disabled):hover {
+button:not(:disabled):hover:where(:not(.plate-page *, .plate-sheet *)) {
   transform: translateY(-1px);
   filter: brightness(1.05);
 }
@@ -2452,12 +2454,12 @@ button.theme-card:focus-visible {
   filter: none;
 }
 
-button:disabled {
+button:disabled:where(:not(.plate-page *, .plate-sheet *)) {
   opacity: 0.52;
   cursor: not-allowed;
 }
 
-button[type="submit"] {
+button[type="submit"]:where(:not(.plate-page *, .plate-sheet *)) {
   background: linear-gradient(135deg, #1a6f8c, #2f8eaf);
   color: #f4fbff;
 }

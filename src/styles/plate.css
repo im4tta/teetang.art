@@ -619,6 +619,7 @@
 }
 
 .plate-btn {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -789,6 +790,11 @@
   padding: 0;
   font-size: 14px;
   font-weight: 600;
+}
+
+/* A legend takes no part in the field's gap. */
+legend.plate-field__label {
+  margin-bottom: 8px;
 }
 
 .plate-field__value {

@@ -7,15 +7,17 @@ import { CITY, HIGH, LAND, SEA, type ReliefMesh, type RegionFields } from "./rel
 export const RELIEF_LOOKS = ["satellite", "green", "desert", "filament"] as const;
 export type ReliefLook = (typeof RELIEF_LOOKS)[number];
 
-/** Filament colours of the multi-colour file: four, to fit a four-slot printer. */
-export const FILAMENTS = {
-  base: "#6f5138",
-  land: "#5f8f45",
-  high: "#6f5138",
-  city: "#c9c3b8",
-  water: "#2674a8",
-  label: "#c9c3b8",
-};
+/** Filaments of the multi-colour file: base, land, city and water, to fit a four-slot printer. */
+export const DEFAULT_COLORS = "6f5138-5f8f45-c9c3b8-2674a8";
+export const isColors = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9a-f]{6}(-[0-9a-f]{6}){3}$/i.test(value);
+
+/** Colour of each part; mountains share the base's filament, and the nameplate the city's. */
+export function filamentsOf(colors: string) {
+  const [base, land, city, water] = colors.split("-").map((hex) => `#${hex}`);
+  return { base, land, high: base, city, water, label: city };
+}
+export type Filaments = ReturnType<typeof filamentsOf>;
 
 const canvasOf = (size: number) =>
   Object.assign(document.createElement("canvas"), { width: size, height: size });
@@ -125,6 +127,8 @@ export interface PaintInput {
   fields: RegionFields;
   heights: HeightGrid;
   bounds: PlateBounds;
+  /** Colours of the "Print colours" look. */
+  filaments: Filaments;
   /** Map imagery and masks over the same square, when they have loaded. */
   satellite?: HTMLCanvasElement | null;
   water?: HTMLCanvasElement | null;
@@ -142,11 +146,11 @@ export function paintSurface(input: PaintInput, size: number): HTMLCanvasElement
     const small = canvasOf(across);
     const image = small.getContext("2d")!.createImageData(across, across);
     const colors: Record<number, Rgb> = {
-      [LAND]: rgb(FILAMENTS.land),
-      [HIGH]: rgb(FILAMENTS.high),
-      [CITY]: rgb(FILAMENTS.city),
-      [SEA]: rgb(FILAMENTS.water),
-      0: rgb(FILAMENTS.base),
+      [LAND]: rgb(input.filaments.land),
+      [HIGH]: rgb(input.filaments.high),
+      [CITY]: rgb(input.filaments.city),
+      [SEA]: rgb(input.filaments.water),
+      0: rgb(input.filaments.base),
     };
     mesh.cells.forEach((kind, k) => image.data.set([...colors[kind], 255], k * 4));
     small.getContext("2d")!.putImageData(image, 0, 0);

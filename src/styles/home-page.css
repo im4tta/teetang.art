@@ -1216,6 +1216,10 @@ html[data-display-mode="standalone"] .home-page {
   padding: 80px 0 40px;
 }
 
+.home-whats-new__release + .home-whats-new__release {
+  margin-top: 72px;
+}
+
 .home-whats-new__card {
   display: grid;
   grid-template-columns: 1.2fr 1fr;

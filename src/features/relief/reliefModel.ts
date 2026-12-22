@@ -32,7 +32,7 @@ export interface RegionFields {
   islands: number;
 }
 
-/** Squared distances to the nearest set point (Felzenszwalb & Huttenlocher). */
+/** Distances, in cells, to the nearest set point (Felzenszwalb & Huttenlocher). */
 function distances(set: Uint8Array, width: number): Float32Array {
   const FAR = 1e10;
   const out = new Float32Array(set.length);
@@ -166,6 +166,9 @@ export interface ReliefInput {
   fields: RegionFields;
   /** Heights over the same square; any size. */
   heights: HeightGrid;
+  /** Shares of the relief cut flat, from the bottom and from the top. */
+  trimLow?: number;
+  trimHigh?: number;
   /** Height of the highest point above the lowest land; 0 chooses. Millimetres. */
   reliefMm: number;
   /** Printed length of the square's side. */
@@ -287,7 +290,17 @@ export function buildReliefMesh(input: ReliefInput): ReliefMesh {
   const at = sampler(input.heights, size);
   const metres = new Float32Array(size * size);
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) metres[j * size + i] = at(i, j);
-  const [min, max] = landRange(metres, land);
+  let [min, max] = landRange(metres, land);
+  if (input.trimLow || input.trimHigh) {
+    // Shares of the land's own relief: the square around it may hold higher peaks or deep sea.
+    const relief = max - min;
+    const floor = min + relief * (input.trimLow ?? 0);
+    const ceiling = Math.max(floor + 1, max - relief * (input.trimHigh ?? 0));
+    for (let k = 0; k < metres.length; k++) {
+      metres[k] = Math.min(ceiling, Math.max(floor, metres[k]));
+    }
+    [min, max] = [floor, ceiling];
+  }
   const range = Math.max(1, max - min);
   const reliefMm = input.reliefMm || autoReliefMm(range, sizeMeters, unitMm);
 
@@ -443,6 +456,22 @@ function prism(
     put(q, bottom(q));
   }
   return soup;
+}
+
+/** Centre and radius, in plate units, of the largest circle inside the model: room to engrave. */
+export function roomiestSpot({ region, size }: RegionFields): { x: number; z: number; r: number } {
+  const gap = distances(
+    Uint8Array.from(region, (value) => (value > 0 ? 0 : 1)),
+    size,
+  );
+  let best = 0;
+  for (let k = 1; k < gap.length; k++) if (gap[k] > gap[best]) best = k;
+  const across = size - 1;
+  return {
+    x: (best % size) / across - 0.5,
+    z: Math.floor(best / size) / across - 0.5,
+    r: Math.min(gap[best], across / 2) / across,
+  };
 }
 
 /** The whole model as one solid, for a single-colour STL. */

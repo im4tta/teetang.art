@@ -18,7 +18,7 @@
 - 🎨 **Custom styles** — full color control over land, water, roads, and labels
 - 📍 **Markers & routes** — annotate your map with custom pins and paths
 - 🖨️ **Print-ready export** — high-resolution output ready for print or framing
-- 🏔️ **3D relief maps** — any country, province or city cut out along its border, as a picture or a 3D print (`/relief`)
+- 🏔️ **3D relief maps** — any country, province or city cut out along its border, as a picture or a 3D print (`/relief`), with its own Studio for colours, smoothing and engraving (`/relief/studio`)
 - 🔗 **Share links** — every design has a `teetang.art/create?…` link (and QR code) that reopens it
 - 💾 **Autosave** — your poster is kept in the browser and restored on your next visit
 - 📱 **PWA** — installable on desktop and mobile, works offline

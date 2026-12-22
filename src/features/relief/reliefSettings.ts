@@ -1,9 +1,10 @@
 /** Choices on the relief-map page, its captions, its share link and saved draft. */
 import { SITE_URL } from "@/services/share/shareSheet";
 import { isCountry, isPlaceId, type ReliefPlace } from "./places";
-import { RELIEF_LOOKS, type ReliefLook } from "./reliefPaint";
+import { DEFAULT_COLORS, RELIEF_LOOKS, isColors, type ReliefLook } from "./reliefPaint";
 
 export type CaptionLang = "en" | "km";
+export type ReliefSplit = "map" | "height";
 
 export interface ReliefSettings {
   place: string;
@@ -15,6 +16,14 @@ export interface ReliefSettings {
   /** Height of the highest point in millimetres; 0 chooses. */
   reliefMm: number;
   cells: number;
+  /** Studio: blur passes, and how much of the lowest and highest ground is cut flat. */
+  smooth: number;
+  trimLow: number;
+  trimHigh: number;
+  /** Studio: filament per kind of ground, or colours stacked by height. */
+  split: ReliefSplit;
+  /** Base, land, city and water filaments as hex without "#", joined by "-". */
+  colors: string;
   water: boolean;
   cities: boolean;
   roads: boolean;
@@ -44,6 +53,11 @@ export const DEFAULT_RELIEF: ReliefSettings = {
   baseMm: 10,
   reliefMm: 0,
   cells: 384,
+  smooth: 0,
+  trimLow: 0,
+  trimHigh: 0,
+  split: "map",
+  colors: DEFAULT_COLORS,
   water: true,
   cities: true,
   roads: true,
@@ -65,6 +79,11 @@ const LINK: Record<keyof ReliefSettings, string> = {
   baseMm: "b",
   reliefMm: "h",
   cells: "d",
+  smooth: "sm",
+  trimLow: "tl",
+  trimHigh: "th",
+  split: "split",
+  colors: "c",
   water: "water",
   cities: "city",
   roads: "road",
@@ -103,6 +122,11 @@ function sanitize(input: Partial<Record<keyof ReliefSettings, unknown>>): Relief
     baseMm: num("baseMm", 3, 30),
     reliefMm: num("reliefMm", 0, RELIEF_MAX_MM),
     cells: RELIEF_CELLS.some((option) => option.cells === cells) ? cells : d.cells,
+    smooth: Math.round(num("smooth", 0, 6)),
+    trimLow: num("trimLow", 0, 0.8),
+    trimHigh: num("trimHigh", 0, 0.5),
+    split: input.split === "height" ? "height" : "map",
+    colors: isColors(input.colors) ? input.colors.toLowerCase() : d.colors,
     water: flag("water"),
     cities: flag("cities"),
     roads: flag("roads"),

@@ -9,6 +9,7 @@ const EditorPage = lazy(loadEditorPage);
 const PlatePage = lazy(loadPlatePage);
 const StudioPage = lazy(() => import("@/pages/StudioPage"));
 const ReliefPage = lazy(() => import("@/pages/ReliefPage"));
+const ReliefStudioPage = lazy(() => import("@/pages/ReliefStudioPage"));
 const TranslationsPage = lazy(() => import("@/pages/TranslationsPage"));
 
 function RouteLoadingFallback({ label = "Opening the editor…" }: { label?: string }) {
@@ -62,6 +63,14 @@ export default function App() {
           element={
             <Suspense fallback={<RouteLoadingFallback label="Opening the relief map…" />}>
               <ReliefPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/relief/studio"
+          element={
+            <Suspense fallback={<RouteLoadingFallback label="Opening the relief Studio…" />}>
+              <ReliefStudioPage />
             </Suspense>
           }
         />

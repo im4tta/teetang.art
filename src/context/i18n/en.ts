@@ -780,7 +780,7 @@ export const en = {
   "relief.printHint":
     "STL is one solid for one colour. 3MF is split into colours for multi-colour printers.",
   "relief.bordersHint":
-    "Built-in borders are Natural Earth's and may be out of date for provinces. For the current border, search the name on OpenStreetMap.",
+    "Cambodia's provinces are current, from OpenStreetMap. Other built-in borders are Natural Earth's and may be out of date; search the name on OpenStreetMap for the current one.",
   "relief.downloadPng": "Picture",
   "relief.download.png": "Download picture (PNG)",
   "relief.download.stl": "Download STL",
@@ -793,5 +793,20 @@ export const en = {
   "relief.part.city": "Cities",
   "relief.part.water": "Water",
   "relief.part.label": "Nameplate",
+  "relief.openStudio": "Edit in the 3D Studio",
+  "relief.studio": "Relief Studio",
+  "relief.backToMap": "Back to the relief map",
+  "relief.split": "Colour by",
+  "relief.split.map": "Map",
+  "relief.split.height": "Height",
+  "relief.splitMapHint": "Land, water, cities and base each print in their own filament (3MF).",
+  "relief.color.base": "Base and mountains",
+  "relief.color.land": "Land",
+  "relief.color.city": "Cities, roads and nameplate",
+  "relief.color.water": "Water",
+  "relief.resetColours": "Reset colours",
+  "relief.qr": "QR code to this map",
+  "relief.undersideHint":
+    "Engraved 0.6 mm into the bottom, at the widest part of the map. It reads the right way when you turn the model over.",
   "relief.titleField": "Title",
 } satisfies Record<string, string>;
