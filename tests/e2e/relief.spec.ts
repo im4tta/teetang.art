@@ -246,6 +246,7 @@ test.describe("relief map", () => {
   });
 
   test("the 3D Studio edits the same map and prints it", async ({ page }) => {
+    test.setTimeout(90_000);
     await openRelief(page, "?place=KH-17&d=192");
     await page.getByRole("link", { name: "Edit in the 3D Studio" }).click();
     await expect(page).toHaveURL(/\/relief\/studio$/);

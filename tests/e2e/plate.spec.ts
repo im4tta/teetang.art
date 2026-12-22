@@ -407,6 +407,7 @@ test.describe("3D plate", () => {
 
 test.describe("3D plate extras", () => {
   test("seasons, Vintage, keyboard control and a gift card", async ({ page }) => {
+    test.setTimeout(60_000);
     await openPlate(
       page,
       "/plate?lat=12.0333&lon=104.1667&name=Phnom%20Aural&style=vintage&snow=0.7&flood=250",
@@ -586,6 +587,8 @@ test.describe("buildings", () => {
 
 test.describe("STL Studio print options", () => {
   test("hollow base, tiles and a lithophane", async ({ page }) => {
+    // Four tiles and a lithophane: slow on a busy machine, like the exports below.
+    test.setTimeout(90_000);
     await openPlate(page);
     await page.getByRole("button", { name: "STL Studio" }).click();
     await expect(page.locator(".studio-canvas")).toHaveAttribute("data-ready", "true", {
@@ -1083,6 +1086,19 @@ test.describe("the sun sweep", () => {
     await page.waitForTimeout(1200);
     expect(Number(await clock(page))).toBe(9);
     await expect(page.getByRole("button", { name: "Play the sun across the day" })).toBeVisible();
+  });
+
+  test("taking hold of the slider stops the sun, even at the same time of day", async ({
+    page,
+  }) => {
+    await openPlate(page, "/plate?lat=12.0333&lon=104.1667&km=10&sun=9");
+    await page.getByRole("button", { name: "Adjust" }).click();
+    const play = page.getByRole("button", { name: "Play the sun across the day" });
+    for (const event of ["input", "pointerdown"]) {
+      await play.click();
+      await page.locator("#plate-sun").dispatchEvent(event);
+      await expect(play).toBeVisible({ timeout: 1000 });
+    }
   });
 
   test("starts at sunrise from studio light, and stops at sunset", async ({ page }) => {

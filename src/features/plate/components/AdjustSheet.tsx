@@ -243,8 +243,11 @@ export default function AdjustSheet({
           max={18}
           step={0.25}
           value={plate.sunHour || 12}
+          // Taking hold of the slider stops the sun, even where the value stays
+          // the same: React reports no change then.
+          onPointerDown={() => setPlaying(false)}
+          onInput={() => setPlaying(false)}
           onChange={(event) => {
-            setPlaying(false);
             onChange({ sunHour: Number(event.target.value) });
           }}
         />
