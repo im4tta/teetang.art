@@ -136,9 +136,16 @@ async function renderVectorMask(
     fadeDuration: 0,
     canvasContextAttributes: { preserveDrawingBuffer: true },
   });
+  // A tile that fails leaves a gap; a source that fails leaves nothing at all.
+  let unavailable = false;
+  map.on("error", (event) => {
+    if (!("tile" in event)) unavailable = true;
+  });
   try {
     await exportUtils.waitForMapIdle(map);
     signal?.throwIfAborted();
+    // Without the tile list the map settles empty, which is not the same as "nothing here".
+    if (unavailable) throw new Error("OpenStreetMap data is not available right now.");
     const canvas = squareCanvas(size);
     canvas.getContext("2d")!.drawImage(map.getCanvas(), 0, 0, size, size);
     return canvas;
@@ -182,6 +189,31 @@ export function loadWaterMask(
     ],
     signal,
     size,
+  );
+}
+
+/** Built-up ground from OpenStreetMap, white on black over the plate's square. */
+export function loadUrbanMask(
+  bounds: PlateBounds,
+  signal?: AbortSignal,
+): Promise<HTMLCanvasElement> {
+  return renderVectorMask(
+    bounds,
+    [
+      {
+        id: "urban",
+        type: "fill",
+        source: "osm",
+        "source-layer": "landuse",
+        filter: [
+          "in",
+          ["get", "class"],
+          ["literal", ["residential", "suburb", "neighbourhood", "commercial", "industrial"]],
+        ],
+        paint: { "fill-color": "#ffffff", "fill-antialias": true },
+      },
+    ],
+    signal,
   );
 }
 

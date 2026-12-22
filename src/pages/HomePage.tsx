@@ -26,6 +26,7 @@ import {
   ArrowRight,
   Zap,
   Menu,
+  Globe2,
   Mountain,
   X,
 } from "lucide-react";
@@ -377,7 +378,10 @@ export default function HomePage() {
               {draftTitle ? `បន្តរចនាផ្ទាំង ${draftTitle}` : "សាកល្បងរចនាឥឡូវនេះ"}
             </Link>
             <Link to="/plate" className="home-btn home-btn-secondary">
-              <Mountain size={20} /> ផ្ទាំងដី 3D · ថ្មី
+              <Mountain size={20} /> ផ្ទាំងដី 3D
+            </Link>
+            <Link to="/relief" className="home-btn home-btn-secondary">
+              <Globe2 size={20} /> ផែនទីប្រទេស និងខេត្ត 3D · ថ្មី
             </Link>
             <a
               href={REPO_URL}
