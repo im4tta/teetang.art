@@ -4,6 +4,7 @@ import {
   Clapperboard,
   Code,
   Gift,
+  Globe,
   Image,
   Link2,
   Package,
@@ -16,7 +17,7 @@ import type { TranslationKey } from "@/context/i18n/types";
 import PlateSheet from "./PlateSheet";
 
 export type PlateDownload =
-  "png" | "card" | "video" | "svg" | "stl" | "glb" | "studio" | "embed" | "link";
+  "png" | "card" | "video" | "svg" | "stl" | "glb" | "studio" | "relief" | "embed" | "link";
 
 const OPTIONS: { id: PlateDownload; icon: LucideIcon }[] = [
   { id: "png", icon: Image },
@@ -26,6 +27,7 @@ const OPTIONS: { id: PlateDownload; icon: LucideIcon }[] = [
   { id: "stl", icon: Box },
   { id: "glb", icon: Package },
   { id: "studio", icon: Wrench },
+  { id: "relief", icon: Globe },
   { id: "embed", icon: Code },
   { id: "link", icon: Link2 },
 ];

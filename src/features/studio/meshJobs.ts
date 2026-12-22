@@ -67,7 +67,7 @@ async function run<T>(job: MeshJob): Promise<T> {
       if ((error as Error).message !== "worker-failed") throw error;
     }
   }
-  return onMainThread(job) as T;
+  return (await onMainThread(job)) as T;
 }
 
 export const inspectParts = (parts: PrintPart[]) => run<PartReport[]>({ type: "inspect", parts });

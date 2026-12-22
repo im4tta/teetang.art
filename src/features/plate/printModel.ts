@@ -63,7 +63,11 @@ function toPrint(soup: Float32Array, widthMm: number, lift: number): Float32Arra
 }
 
 /** Each part in print millimetres. */
-export function printSoups(parts: ModelPart[], widthMm: number, baseDepth: number) {
+export function printSoups<Id extends string>(
+  parts: { id: Id; soup: Float32Array }[],
+  widthMm: number,
+  baseDepth: number,
+) {
   return parts.map((part) => ({ id: part.id, soup: toPrint(part.soup, widthMm, baseDepth) }));
 }
 
@@ -222,8 +226,23 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** An uncompressed zip; 3MF readers and every unzip tool accept stored entries. */
-export function zip(files: { name: string; data: Uint8Array }[], type = "model/3mf"): Blob {
+/** `data` made smaller with the browser's own deflater; undefined where it has none. */
+async function deflate(data: Uint8Array): Promise<Uint8Array | undefined> {
+  try {
+    const stream = new Blob([data as Uint8Array<ArrayBuffer>])
+      .stream()
+      .pipeThrough(new CompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    return undefined;
+  }
+}
+
+/** A zip. Entries are stored as they are, unless `packed` holds their deflated bytes. */
+export function zip(
+  files: { name: string; data: Uint8Array; packed?: Uint8Array }[],
+  type = "model/3mf",
+): Blob {
   const encoder = new TextEncoder();
   const chunks: BlobPart[] = [];
   const central: Uint8Array[] = [];
@@ -231,22 +250,25 @@ export function zip(files: { name: string; data: Uint8Array }[], type = "model/3
   for (const file of files) {
     const name = encoder.encode(file.name);
     const crc = crc32(file.data);
+    const body = file.packed ?? file.data;
+    const method = file.packed ? 8 : 0;
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true);
     local.setUint16(4, 20, true);
-    local.setUint16(8, 0, true);
+    local.setUint16(8, method, true);
     local.setUint32(14, crc, true);
-    local.setUint32(18, file.data.length, true);
+    local.setUint32(18, body.length, true);
     local.setUint32(22, file.data.length, true);
     local.setUint16(26, name.length, true);
-    chunks.push(local.buffer, name, file.data as Uint8Array<ArrayBuffer>);
+    chunks.push(local.buffer, name, body as Uint8Array<ArrayBuffer>);
 
     const entry = new DataView(new ArrayBuffer(46));
     entry.setUint32(0, 0x02014b50, true);
     entry.setUint16(4, 20, true);
     entry.setUint16(6, 20, true);
+    entry.setUint16(10, method, true);
     entry.setUint32(16, crc, true);
-    entry.setUint32(20, file.data.length, true);
+    entry.setUint32(20, body.length, true);
     entry.setUint32(24, file.data.length, true);
     entry.setUint16(28, name.length, true);
     entry.setUint32(42, offset, true);
@@ -254,7 +276,7 @@ export function zip(files: { name: string; data: Uint8Array }[], type = "model/3
     record.set(new Uint8Array(entry.buffer), 0);
     record.set(name, 46);
     central.push(record);
-    offset += 30 + name.length + file.data.length;
+    offset += 30 + name.length + body.length;
   }
   const centralSize = central.reduce((sum, record) => sum + record.length, 0);
   const end = new DataView(new ArrayBuffer(22));
@@ -269,10 +291,10 @@ export function zip(files: { name: string; data: Uint8Array }[], type = "model/3
 const escapeXml = (text: string) => text.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** 3MF with each part as its own object and colour, ready for multi-material printers. */
-export function write3mf(
+export async function write3mf(
   parts: { id: string; name: string; color: string; mesh: IndexedMesh }[],
   title: string,
-): Blob {
+): Promise<Blob> {
   const materials = parts
     .map(
       (part) =>
@@ -309,6 +331,7 @@ export function write3mf(
     `<resources><basematerials id="1">${materials}</basematerials>${objects}</resources>` +
     `<build>${items}</build></model>`;
   const encoder = new TextEncoder();
+  const data = encoder.encode(model);
   return zip([
     {
       name: "[Content_Types].xml",
@@ -325,7 +348,7 @@ export function write3mf(
           `<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`,
       ),
     },
-    { name: "3D/3dmodel.model", data: encoder.encode(model) },
+    { name: "3D/3dmodel.model", data, packed: await deflate(data) },
   ]);
 }
 

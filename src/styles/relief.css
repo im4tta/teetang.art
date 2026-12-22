@@ -1,0 +1,190 @@
+/* Relief map: a poster-like stage, with the plate's and Studio's controls beside it. */
+
+.relief-page .plate-header__title {
+  margin: 0;
+  font-weight: 400;
+}
+
+/* The stage is paper in both themes: it is the picture people save. */
+.relief-stage {
+  display: flex;
+  flex-direction: column;
+  height: clamp(420px, 66dvh, 760px);
+  background: #f3f2ee;
+  color: #3f3f3e;
+}
+
+.relief-caption {
+  flex: none;
+  padding: 18px 16px 0;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.relief-caption p,
+.relief-caption h2 {
+  margin: 0;
+}
+
+.relief-caption__kicker {
+  font-size: clamp(12px, 1.8vw, 18px);
+  letter-spacing: 0.14em;
+}
+
+.relief-caption__title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2em;
+  font-family: "Bebas Neue", "Kantumruy Pro", Impact, sans-serif;
+  font-size: clamp(40px, 9vw, 76px);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.relief-caption__title span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.relief-caption__title img {
+  flex: none;
+  height: 0.7em;
+  /* Bebas Neue sits a little high in its line. */
+  margin-top: -0.08em;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 22%);
+}
+
+.relief-caption__line {
+  text-wrap: balance;
+  font-size: clamp(12px, 1.5vw, 15px);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+
+/* Khmer needs taller lines, and spacing would split its clusters. */
+.relief-caption [data-script="khmer"] {
+  font-family: "Kantumruy Pro", "Noto Sans Khmer", sans-serif;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+.relief-caption__title[data-script="khmer"] {
+  font-size: clamp(30px, 6.5vw, 54px);
+  font-weight: 700;
+}
+
+.relief-caption__title[data-script="khmer"] img {
+  margin-top: 0;
+}
+
+.relief-canvas {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.relief-canvas:active {
+  cursor: grabbing;
+}
+
+.relief-reset {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+}
+
+.relief-credit {
+  flex: none;
+  margin: 0;
+  /* Keeps clear of the reset button in the corner, however many lines it takes. */
+  padding: 0 62px 8px;
+  color: #6f6c65;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.relief-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(320px, 90%);
+  padding: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--plate-radius);
+  background: var(--plate-raised);
+  color: var(--plate-ink);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 18%);
+  text-align: center;
+}
+
+/* The search sits at the top of the panel here, so its list opens downwards. */
+.relief-search__results {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+.relief-search__results ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.relief-search__online {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.relief-search__online:hover {
+  background: var(--plate-surface);
+}
+
+.relief-link {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.relief-dims {
+  margin: 0;
+  font-family: var(--plate-mono);
+  font-size: 14px;
+}
+
+.relief-export {
+  grid-template-columns: 1.2fr 1fr 1fr;
+  z-index: 5;
+}
+
+@media (min-width: 900px) {
+  .relief-page {
+    height: 100dvh;
+  }
+
+  .relief-stage {
+    height: auto;
+  }
+
+  .relief-page .studio-main {
+    min-height: 0;
+  }
+}

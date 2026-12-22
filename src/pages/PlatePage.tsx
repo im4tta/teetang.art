@@ -933,6 +933,10 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
       navigate("/plate/studio");
       return;
     }
+    if (kind === "relief") {
+      navigate(plate.countryCode ? `/relief?place=${plate.countryCode}` : "/relief");
+      return;
+    }
     if (kind === "video") {
       setSheet(null);
       await recordVideo();

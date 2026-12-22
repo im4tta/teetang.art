@@ -8,6 +8,7 @@ import { loadPlatePage } from "@/pages/plateLoader";
 const EditorPage = lazy(loadEditorPage);
 const PlatePage = lazy(loadPlatePage);
 const StudioPage = lazy(() => import("@/pages/StudioPage"));
+const ReliefPage = lazy(() => import("@/pages/ReliefPage"));
 const TranslationsPage = lazy(() => import("@/pages/TranslationsPage"));
 
 function RouteLoadingFallback({ label = "Opening the editor…" }: { label?: string }) {
@@ -53,6 +54,14 @@ export default function App() {
           element={
             <Suspense fallback={<RouteLoadingFallback label="Opening the STL Studio…" />}>
               <StudioPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/relief"
+          element={
+            <Suspense fallback={<RouteLoadingFallback label="Opening the relief map…" />}>
+              <ReliefPage />
             </Suspense>
           }
         />

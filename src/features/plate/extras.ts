@@ -327,7 +327,7 @@ export function buildGridSolid(
 }
 
 /** Where the plate's south edge runs between x = ±halfWidth: nearest and farthest. */
-function southEdge(geometry: PlateGeometry, halfWidth: number): [number, number] {
+function southEdge(geometry: Pick<PlateGeometry, "outline">, halfWidth: number): [number, number] {
   let near = Infinity;
   let far = -Infinity;
   const { outline } = geometry;
@@ -342,9 +342,9 @@ function southEdge(geometry: PlateGeometry, halfWidth: number): [number, number]
 }
 
 function buildLabel(
-  geometry: PlateGeometry,
+  geometry: Pick<PlateGeometry, "outline" | "baseDepth">,
   content: LabelContent,
-  options: ExtrasOptions,
+  options: Pick<ExtrasOptions, "raised" | "widthMm" | "reliefMm" | "cellsPerUnit">,
 ): LabelSolid {
   const layout = layoutFor(content);
   const [near, far] = southEdge(geometry, layout.width / 2);
@@ -432,6 +432,19 @@ function cone(
     tip: apex as [number, number, number],
     metres,
   };
+}
+
+/** A nameplate on its own, its far edge at `z`, for models that are not a plate. */
+export async function buildNameplate(
+  content: LabelContent,
+  options: { z: number; baseDepth: number; widthMm: number; reliefMm: number },
+): Promise<LabelSolid> {
+  await loadFonts(content);
+  return buildLabel(
+    { outline: new Float32Array([0, options.z]), baseDepth: options.baseDepth },
+    content,
+    { ...options, raised: true, cellsPerUnit: Math.min(1000, options.widthMm / 0.2) },
+  );
 }
 
 export async function buildPlateExtras(
