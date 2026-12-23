@@ -8,6 +8,8 @@
     "allowJs": true,
     "checkJs": false,
     "strict": false,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noEmit": true,
     "isolatedModules": true,
     "esModuleInterop": true,

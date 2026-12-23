@@ -56,7 +56,7 @@ export const LAYER_HEIGHTS = [0.08, 0.12, 0.16, 0.2, 0.28];
 export const MAX_BANDS = 5;
 
 /** g/cm³ */
-export const DENSITY: Record<Material, number> = { pla: 1.24, petg: 1.27, abs: 1.04, tpu: 1.21 };
+const DENSITY: Record<Material, number> = { pla: 1.24, petg: 1.27, abs: 1.04, tpu: 1.21 };
 export const MATERIALS = Object.keys(DENSITY) as Material[];
 
 export const COLOR_SETS: { id: string; colors: string[] }[] = [
@@ -67,7 +67,7 @@ export const COLOR_SETS: { id: string; colors: string[] }[] = [
   { id: "mono", colors: ["#1f1f1f", "#525252", "#a3a3a3", "#e5e5e5", "#ffffff"] },
 ];
 
-export const DEFAULT_PRINT: PrintSettings = {
+const DEFAULT_PRINT: PrintSettings = {
   widthMm: 100,
   baseMm: 5,
   resolution: 256,

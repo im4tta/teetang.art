@@ -120,7 +120,7 @@ export const PLATE_STYLES: PlateStyle[] = [
   "satellite",
   "vintage",
 ];
-export const SIZE_LIMITS = { min: 0.5, max: 100 };
+const SIZE_LIMITS = { min: 0.5, max: 100 };
 /** Maps the Move mode can show under the square. */
 export type PickerBase = "map" | "satellite" | "terrain";
 export const PICKER_BASES: PickerBase[] = ["map", "satellite", "terrain"];
@@ -146,7 +146,7 @@ export const VIEW_EYES = [2, 10, 50];
 export const EXAGGERATION_LIMITS = { min: 0.5, max: 30 };
 export const BOX_LIMITS = { min: 0.02, max: 0.2 };
 
-export interface InkPreset {
+interface InkPreset {
   id: string;
   ink: string;
   paper: string;
@@ -297,7 +297,7 @@ const LINK = {
 } as const satisfies Record<keyof PlateSettings, string>;
 
 /** Validates untrusted input (a link or an old draft) field by field. */
-export function sanitizePlate(
+function sanitizePlate(
   input: Partial<Record<keyof PlateSettings, unknown>>,
 ): Partial<PlateSettings> {
   const out: Partial<PlateSettings> = {};

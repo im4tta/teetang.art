@@ -178,16 +178,13 @@ function lineClassFilter(classes: string[]): FilterSpecification {
   return ["all", LINE_GEOMETRY_FILTER, ["match", ["get", "class"], classes, true, false]];
 }
 
-function createRasterStyle(
-  theme: ResolvedTheme,
-  provider: (typeof TILE_PROVIDERS)[number],
-): StyleSpecification {
+function createRasterStyle(provider: (typeof TILE_PROVIDERS)[number]): StyleSpecification {
   return {
     version: 8,
     sources: {
       raster: {
         type: "raster",
-        tiles: [provider.url.replace("{z}", "{z}").replace("{x}", "{x}").replace("{y}", "{y}")],
+        tiles: [provider.url],
         tileSize: 256,
         attribution: provider.attribution,
         maxzoom: provider.maxZoom,
@@ -229,7 +226,7 @@ export function generateMapStyle(
   const tileProviderId = options?.tileProvider || "openfreemap";
   const tileProvider = TILE_PROVIDERS.find((t) => t.id === tileProviderId);
   if (tileProvider && tileProvider.type !== "vector") {
-    return createRasterStyle(theme, tileProvider);
+    return createRasterStyle(tileProvider);
   }
   const buildingFill =
     theme.map.buildings ||

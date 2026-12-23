@@ -31,10 +31,10 @@ const abortIfNeeded = (signal?: AbortSignal) => signal?.throwIfAborted();
 // ── Copernicus GLO-30 ────────────────────────────────────────────────────
 
 /** Path on our own origin that forwards ranges to the public Copernicus bucket. */
-export const COPERNICUS_PROXY = "/api/dem";
+const COPERNICUS_PROXY = "/api/dem";
 
 /** Tile names use the south-west corner: N12E104 covers 12–13°N, 104–105°E. */
-export function copernicusTileName(lat: number, lon: number): string {
+function copernicusTileName(lat: number, lon: number): string {
   const wrapped = ((((lon + 180) % 360) + 360) % 360) - 180;
   const ns = lat >= 0 ? "N" : "S";
   const ew = wrapped >= 0 ? "E" : "W";

@@ -51,7 +51,7 @@ const VIEWS = {
   top: new Vector3(0, 1, 0.001).normalize(),
   front: new Vector3(0, 0.16, 1).normalize(),
 };
-export type CityView = keyof typeof VIEWS;
+type CityView = keyof typeof VIEWS;
 
 /** Cells per side of the ground's mesh. */
 const MESH = 128;
@@ -74,7 +74,7 @@ export const stretchOf = (data: CityData) => {
   return Math.min(MOST_STRETCH, Math.max(1, RELIEF_SHARE / Math.max(relief, 1e-6)));
 };
 
-export interface Room {
+interface Room {
   left: number;
   right: number;
   top: number;

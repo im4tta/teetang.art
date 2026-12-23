@@ -42,7 +42,7 @@ export const TITLE_FONTS: Record<LabelFont, { title: string; weight: number; sma
   serif: { title: 'Georgia, "Times New Roman"', weight: 700, small: 'Georgia, "Times New Roman"' },
   mono: { title: '"JetBrains Mono"', weight: 500, small: '"JetBrains Mono"' },
 };
-export interface PosterStyle {
+interface PosterStyle {
   format: PosterFormat;
   paper: string;
   ink: string;

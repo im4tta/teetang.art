@@ -33,7 +33,7 @@ ColorManagement.enabled = false;
 
 export type StudioView = "iso" | "top" | "front" | "side";
 
-export interface StudioModel {
+interface StudioModel {
   /** Each part's triangles in plate units (x, y up, z south). */
   /** A part with a colour keeps it; the others take the colours stacked by height. */
   parts: { id: string; soup: Float32Array; color?: string }[];

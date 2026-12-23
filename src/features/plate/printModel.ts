@@ -104,7 +104,7 @@ export function writeStl(soups: { soup: Float32Array }[], name = "teetang.art pl
   return buffer;
 }
 
-export interface IndexedMesh {
+interface IndexedMesh {
   vertices: Float32Array;
   triangles: Uint32Array;
 }
@@ -354,7 +354,7 @@ export async function write3mf(
 
 // ── Terrain clean-up before building the model ──
 
-export interface TerrainEdits {
+interface TerrainEdits {
   /** Extra blur passes; each smooths noise and sharp ridges a little more. */
   smooth: number;
   /** Share of the relief, from the bottom, that is cut flat: makes the peaks stand out. */

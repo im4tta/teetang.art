@@ -77,7 +77,7 @@ interface DataFile {
   peaks: [lon: number, lat: number, name: string, metres: number][];
   sites: [lon: number, lat: number, en: string, km: string, worldHeritage: 0 | 1][];
 }
-export type CambodiaData = Pick<RegionData, "regions" | "metrics" | "info" | "peaks" | "sites">;
+type CambodiaData = Pick<RegionData, "regions" | "metrics" | "info" | "peaks" | "sites">;
 
 export const isCambodian = (id: string) => /^KH(-\d+)?$/.test(id);
 export const isProvince = (id: string) => /^KH-\d{1,2}$/.test(id);

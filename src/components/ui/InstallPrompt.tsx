@@ -1,7 +1,7 @@
 import useInstallPrompt from "@/hooks/useInstallPrompt";
 import { FaMobileAlt as MobileIcon } from "react-icons/fa";
 import { FiShare as ShareIcon } from "react-icons/fi";
-import React, { useState } from "react";
+import { useState } from "react";
 import { INSTALL_DIAGNOSTICS_ENABLED } from "@/services/config";
 import { quickStartSeen } from "@/components/ui/quickStartState";
 

@@ -171,7 +171,7 @@ const pixels = (canvas: HTMLCanvasElement | null | undefined, size: number) => {
   return ctx.getImageData(0, 0, size, size).data;
 };
 
-export interface PaintInput {
+interface PaintInput {
   look: ReliefLook;
   mesh: ReliefMesh;
   fields: RegionFields;

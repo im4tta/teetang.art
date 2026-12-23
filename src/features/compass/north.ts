@@ -31,7 +31,7 @@ export function northOfMap(map: { getBearing(): number; getPitch(): number }): n
 const degrees = (radians: number) => Math.round((radians * 1800) / Math.PI) / 10 + 0;
 
 type Point = [number, number];
-export interface NorthMark {
+interface NorthMark {
   north: Point[];
   south: Point[];
   letter: Point;

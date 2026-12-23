@@ -8,7 +8,7 @@ import type { Totals } from "./describe";
 import { COLORS } from "./paint";
 import type { CityData } from "./types";
 
-export interface Sheet {
+interface Sheet {
   title: string;
   /** Under the title: where it is and what it shows. */
   lines: string[];

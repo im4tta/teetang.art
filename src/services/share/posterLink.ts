@@ -12,8 +12,6 @@ import {
 } from "@/utils/qrCode";
 import { SITE_URL } from "@/services/share/shareSheet";
 
-export { SITE_URL, copyText, shareOrCopy, type ShareOutcome } from "@/services/share/shareSheet";
-
 /** Short query names a shared `/create` link uses for each poster field. */
 const LINK_FIELDS = {
   lat: "latitude",
@@ -37,7 +35,7 @@ export function buildPosterLink(form: PosterForm): string {
   return `${SITE_URL}/create?${params}`;
 }
 
-export interface PosterLinkRequest {
+interface PosterLinkRequest {
   /** Validated form fields to apply directly. */
   fields: Partial<PosterForm>;
   theme?: string;

@@ -9,8 +9,6 @@
 import type { HeightGrid } from "./elevationCore";
 import { warp, type PlateShape } from "./shapes";
 
-export type { PlateShape };
-
 export interface PlateGeometry {
   /** Vertices per side of the surface grid. */
   size: number;
@@ -298,7 +296,7 @@ const AO_STEPS = [1, 2, 4, 7, 11, 16, 24];
  * of cliffs get darker, as they do under an overcast sky. Runs once per plate
  * (about 2 million samples for a 256-cell grid).
  */
-export function ambientOcclusion(surface: Float32Array, size: number): Float32Array {
+function ambientOcclusion(surface: Float32Array, size: number): Float32Array {
   const ao = new Float32Array(size * size);
   const directions = Array.from({ length: AO_DIRECTIONS }, (_, k) => {
     const angle = (k / AO_DIRECTIONS) * Math.PI * 2;

@@ -17,7 +17,7 @@ export const HIGH = 2;
 const MOUNTAIN_METRES = 150;
 export const CITY = 3;
 export const SEA = 4;
-export type CellClass = typeof LAND | typeof HIGH | typeof CITY | typeof SEA;
+type CellClass = typeof LAND | typeof HIGH | typeof CITY | typeof SEA;
 
 export interface RegionFields {
   /** Grid points per side. */
@@ -162,7 +162,7 @@ export function regionFields(coverage: Float32Array, size: number, join: number)
   return { size, land, region, offshore, islands };
 }
 
-export interface ReliefInput {
+interface ReliefInput {
   /** Fixed heights for the bottom and top of the relief, in place of the land's own. */
   levels?: [number, number];
   fields: RegionFields;
@@ -202,14 +202,14 @@ export interface ReliefMesh {
 }
 
 /** Land stands this far above the sea, so coastlines read on a one-colour print. */
-export const SHORE_MM = 0.8;
+const SHORE_MM = 0.8;
 const LAKE_MM = 0.6;
 const FIGURE_RELIEF = 0.065;
 /** Thickness of the coloured skin over the base in the multi-colour file. */
-export const SKIN_MM = 1.2;
+const SKIN_MM = 1.2;
 
 /** A readable height: about 6% of the width for mountains, less for flat land. */
-export function autoReliefMm(reliefMetres: number, sizeMeters: number, unitMm: number): number {
+function autoReliefMm(reliefMetres: number, sizeMeters: number, unitMm: number): number {
   const trueMm = (reliefMetres / sizeMeters) * unitMm;
   const value = Math.max(trueMm, Math.min(unitMm * 0.065, trueMm * 60));
   return Math.round(Math.min(unitMm * 0.3, Math.max(1.5, value)) * 2) / 2;
@@ -490,7 +490,7 @@ export const solidModel = (mesh: ReliefMesh): Float32Array =>
     () => -mesh.baseDepth,
   );
 
-export type ColourPartId = "base" | "land" | "high" | "city" | "water";
+type ColourPartId = "base" | "land" | "high" | "city" | "water";
 const PART_IDS: [CellClass, ColourPartId][] = [
   [LAND, "land"],
   [HIGH, "high"],

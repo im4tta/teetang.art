@@ -22,7 +22,9 @@ export default function PosterFooterBar({ style, cityLabel, countryLabel, theme 
       style={{ backgroundColor: style === "solid" ? theme.bg : undefined }}
     >
       <span className="poster-footer-text" style={{ color: theme.text }}>
-        {cityLabel}{separator}{countryLabel}
+        {cityLabel}
+        {separator}
+        {countryLabel}
       </span>
     </div>
   );

@@ -5,7 +5,7 @@ import { contourInterval, type PlateGeometry } from "./geometry";
 const SVG_SIZE = 1000;
 const SVG_MARGIN = 60;
 
-export interface SvgCaption {
+interface SvgCaption {
   title: string;
   subtitle: string;
 }

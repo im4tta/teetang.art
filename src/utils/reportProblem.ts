@@ -6,7 +6,7 @@ import { track } from "@vercel/analytics";
  * never the place, a link or anything else about the visitor.
  * Custom events need a Vercel plan that includes them; elsewhere this does nothing.
  */
-export type ProblemKind =
+type ProblemKind =
   | "terrain"
   | "imagery"
   | "lakes"

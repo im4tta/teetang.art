@@ -40,11 +40,10 @@ const FINE_GROOVE = 0.007;
 /** Rivers, towns and roads mean nothing on a map wider than this share of the world. */
 const WIDEST = 0.5;
 
-export interface Site extends Arrangement {
+interface Site extends Arrangement {
   heights: HeightGrid;
 }
-export type ReliefLoad =
-  { status: "loading" } | { status: "error"; reason: string } | { status: "ready" };
+type ReliefLoad = { status: "loading" } | { status: "error"; reason: string } | { status: "ready" };
 type MapLayer = "satellite" | "water" | "urban" | "roads";
 type Layers = Partial<Record<MapLayer, HTMLCanvasElement | null>>;
 

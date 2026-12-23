@@ -269,7 +269,7 @@ export interface SavedPlate {
 
 const SAVED_KEY = "teetangart.plate.saved";
 /** The page and the service worker both use this cache name. */
-export const OFFLINE_CACHE = "teetangart-offline-v1";
+const OFFLINE_CACHE = "teetangart-offline-v1";
 
 export function readSaved(): SavedPlate[] {
   try {

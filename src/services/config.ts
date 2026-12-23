@@ -39,7 +39,7 @@ export interface FontOption {
   value: string;
   label: string;
 }
-export interface TileProvider {
+interface TileProvider {
   id: string;
   label: string;
   type: "vector" | "raster";

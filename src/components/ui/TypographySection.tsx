@@ -9,12 +9,8 @@ import {
 import { useI18n } from "@/context/i18n/context";
 import { usePosterContext } from "@/context/PosterContext";
 import { LogoUploadField } from "@/components/ui/LogoUploadField";
-import {
-  buildPosterLink,
-  copyText,
-  resolveQrTarget,
-  shareOrCopy,
-} from "@/services/share/posterLink";
+import { buildPosterLink, resolveQrTarget } from "@/services/share/posterLink";
+import { copyText, shareOrCopy } from "@/services/share/shareSheet";
 import { POSTER_SHAPES } from "@/services/poster/clipShapes";
 import { POSITION_OPTIONS } from "@/components/ui/positionOptions";
 import type { FormChangeHandler } from "@/hooks/useFormHandlers";

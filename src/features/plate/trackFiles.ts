@@ -8,7 +8,7 @@
  */
 import type { LatLon } from "./routes";
 
-export interface TrackFile {
+interface TrackFile {
   name: string;
   tracks: LatLon[][];
   waypoints: { lat: number; lon: number; label: string }[];
@@ -159,7 +159,7 @@ function fromGeoJson(json: unknown): TrackFile {
 }
 
 /** The first .kml file inside a KMZ (a zip), unpacked with the browser's own inflater. */
-export async function unzipKml(data: ArrayBuffer): Promise<string> {
+async function unzipKml(data: ArrayBuffer): Promise<string> {
   const bytes = new Uint8Array(data);
   const view = new DataView(data);
   // The end-of-central-directory record sits in the last 64 KB.
@@ -200,7 +200,7 @@ export async function unzipKml(data: ArrayBuffer): Promise<string> {
 }
 
 /** Reads text that is GPX, KML or GeoJSON. */
-export function parseTrackText(text: string): TrackFile {
+function parseTrackText(text: string): TrackFile {
   const trimmed = text.trim().replace(/^\uFEFF/, "");
   if (trimmed.startsWith("{")) return fromGeoJson(JSON.parse(trimmed));
   const doc = new DOMParser().parseFromString(trimmed, "application/xml");

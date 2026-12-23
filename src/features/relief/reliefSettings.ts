@@ -249,7 +249,7 @@ const LINK: Record<keyof ReliefSettings, string> = {
 };
 
 /** The places that can join a map: real ones, once each, and not whole parts of the world. */
-export function otherPlaces(place: string, ids: string[]): string {
+function otherPlaces(place: string, ids: string[]): string {
   if (isGroup(place)) return "";
   return [...new Set(ids)]
     .filter((id) => isPlaceId(id) && id !== place && !isGroup(id))

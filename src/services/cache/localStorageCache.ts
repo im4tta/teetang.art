@@ -11,12 +11,21 @@ export const localStorageCache: ICache = {
       const raw = localStorage.getItem(PREFIX + key);
       if (!raw) return null;
       const { ts, data } = JSON.parse(raw);
-      if (Date.now() - ts > maxAgeMs) { localStorage.removeItem(PREFIX + key); return null; }
+      if (Date.now() - ts > maxAgeMs) {
+        localStorage.removeItem(PREFIX + key);
+        return null;
+      }
       return (data as T) ?? null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   },
   write(key: string, data: unknown): void {
     if (typeof window === "undefined") return;
-    try { localStorage.setItem(PREFIX + key, JSON.stringify({ ts: Date.now(), data })); } catch { /* quota exceeded or storage unavailable; ignore */ }
+    try {
+      localStorage.setItem(PREFIX + key, JSON.stringify({ ts: Date.now(), data }));
+    } catch {
+      /* quota exceeded or storage unavailable; ignore */
+    }
   },
 };

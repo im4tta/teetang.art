@@ -4,7 +4,7 @@
  */
 import type { PlateGeometry } from "./geometry";
 
-export interface ContourLevel {
+interface ContourLevel {
   metres: number;
   /** Every fifth line is an index contour, drawn heavier. */
   index: boolean;

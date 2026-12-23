@@ -59,7 +59,7 @@ interface PlacesFile {
   /** Cambodia's districts, on their 2014 outlines. */
   districts?: [id: string, province: string, name: string, nameKm: string][];
 }
-export type PackedShape = { p: number; r: string[] };
+type PackedShape = { p: number; r: string[] };
 
 export const isOsmId = (id: string) => /^[RW]\d{1,12}$/.test(id);
 /** Cambodia's provinces ship from OpenStreetMap; the other built-in borders are Natural Earth's. */

@@ -1,6 +1,6 @@
 import type { PlatePlace } from "./plateSettings";
 
-export interface SurprisePlace extends PlatePlace {
+interface SurprisePlace extends PlatePlace {
   lat: number;
   lon: number;
   sizeKm: number;
@@ -17,7 +17,7 @@ const place = (
 ): SurprisePlace => ({ name, region, country, countryCode, lat, lon, sizeKm });
 
 /** Landscapes that make striking plates; Cambodia first, then the world. */
-export const SURPRISE_PLACES: SurprisePlace[] = [
+const SURPRISE_PLACES: SurprisePlace[] = [
   place("Phnom Aural", "Kampong Speu", "Cambodia", "KH", 12.0333, 104.1667, 10),
   place("Bokor Mountain", "Kampot", "Cambodia", "KH", 10.62, 104.02, 14),
   place("Phnom Kulen", "Siem Reap", "Cambodia", "KH", 13.565, 104.1, 16),

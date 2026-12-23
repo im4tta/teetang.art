@@ -43,7 +43,7 @@ const SUN_LIGHT = 2.6;
 const PLATE_LIGHT = 0.8;
 const VIEW = new Vector3(-0.22, 1, 0.92).normalize();
 
-export type ReliefView = "angle" | "top" | "front";
+type ReliefView = "angle" | "top" | "front";
 const VIEWS: Record<ReliefView, Vector3> = {
   angle: VIEW,
   // Not quite straight down, so north stays at the top.
@@ -51,7 +51,7 @@ const VIEWS: Record<ReliefView, Vector3> = {
   front: new Vector3(0, 0.32, 1).normalize(),
 };
 
-export interface ReliefStyle {
+interface ReliefStyle {
   /** One colour for the sides, or null for cut earth. */
   side: string | null;
   bright: number;

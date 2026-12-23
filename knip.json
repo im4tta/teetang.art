@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["api/*.ts", "public/sw.js", "scripts/generate-*.{mjs,py}"],
+  "project": ["src/**/*.{ts,tsx}", "api/**/*.ts", "scripts/**/*.mjs", "tests/**/*.ts"],
+  "ignoreExportsUsedInFile": { "interface": true, "type": true },
+  "ignoreDependencies": ["flag-icons"],
+  "tags": ["-usedByScript"]
+}

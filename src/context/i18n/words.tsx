@@ -10,7 +10,7 @@ import {
 import type { Language, TranslationKey } from "@/context/i18n/types";
 
 /** The words of a page in both languages; one that is missing shows its key. */
-export type Words = Record<Language, Partial<Record<TranslationKey, string>>>;
+type Words = Record<Language, Partial<Record<TranslationKey, string>>>;
 
 interface I18nCtx {
   lang: Language;
@@ -27,7 +27,7 @@ const LANG_STORAGE_KEY = "teetangart.lang";
  * people in Cambodia (whose phones are often set to English) and for browsers
  * in Khmer, else English.
  */
-export function firstLang(): Language {
+function firstLang(): Language {
   if (typeof window === "undefined") return "en";
   const known = (value: string | null) => (value === "en" || value === "km" ? value : null);
   const asked = known(new URLSearchParams(window.location.search).get("lang"));

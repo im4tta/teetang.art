@@ -19,17 +19,19 @@ interface PropertyCardOverlayProps {
 
 export function PropertyCardOverlay({ form, cityLabel, theme }: PropertyCardOverlayProps) {
   return (
-    <div
-      className="property-card-details"
-      style={{ backgroundColor: theme.bg, color: theme.text }}
-    >
+    <div className="property-card-details" style={{ backgroundColor: theme.bg, color: theme.text }}>
       <div className="property-card-badge">{form.propStatus}</div>
-      <div className="property-card-title">{form.propType} — {cityLabel}</div>
+      <div className="property-card-title">
+        {form.propType} — {cityLabel}
+      </div>
       <div className="property-card-features">{form.propFeatures}</div>
       <div className="property-card-info">
-        {form.propPrice} | {form.propLandSize} | {form.propBuildSize} | {form.propBedrooms}BR/{form.propBathrooms}BA
+        {form.propPrice} | {form.propLandSize} | {form.propBuildSize} | {form.propBedrooms}BR/
+        {form.propBathrooms}BA
       </div>
-      <div className="property-card-contact">{form.propContact} | {form.propAgent}</div>
+      <div className="property-card-contact">
+        {form.propContact} | {form.propAgent}
+      </div>
       <div className="property-card-cta">{form.propCta}</div>
     </div>
   );
@@ -49,14 +51,16 @@ const SOCIAL_FIELDS = [
   ["shopWhatsapp", WhatsappIcon],
 ] as const;
 
-export function ShopSignageOverlay({ form, cityLabel, countryLabel, theme }: ShopSignageOverlayProps) {
+export function ShopSignageOverlay({
+  form,
+  cityLabel,
+  countryLabel,
+  theme,
+}: ShopSignageOverlayProps) {
   const hasSocial = SOCIAL_FIELDS.some(([key]) => Boolean(form[key as keyof PosterForm]));
 
   return (
-    <div
-      className="shop-signage-details"
-      style={{ backgroundColor: theme.bg, color: theme.text }}
-    >
+    <div className="shop-signage-details" style={{ backgroundColor: theme.bg, color: theme.text }}>
       <div className="shop-signage-title">{cityLabel}</div>
       <div className="shop-signage-meta">{countryLabel}</div>
       {form.shopTagline && <div className="shop-signage-tagline">{form.shopTagline}</div>}

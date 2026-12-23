@@ -49,7 +49,7 @@ function subGrid(
   return { size, heights, min, max };
 }
 
-export interface TileOptions {
+interface TileOptions {
   /** Tiles per side. */
   count: number;
   exaggeration: number;
@@ -151,7 +151,7 @@ export async function buildTilesZip(grid: HeightGrid, options: TileOptions): Pro
   return zip(files, "application/zip");
 }
 
-export interface LithophaneOptions {
+interface LithophaneOptions {
   exaggeration: number;
   sizeMeters: number;
   widthMm: number;

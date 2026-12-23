@@ -3,7 +3,7 @@ export interface ThemeUiColors {
   text: string;
 }
 
-export interface ThemeRoadColors {
+interface ThemeRoadColors {
   major: string;
   minor_high: string;
   minor_mid: string;

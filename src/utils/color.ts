@@ -1,12 +1,12 @@
 import { clamp } from "@/utils/geo/math";
 
-export interface RGB {
+interface RGB {
   r: number;
   g: number;
   b: number;
 }
 
-export interface HSL {
+interface HSL {
   h: number;
   s: number;
   l: number;

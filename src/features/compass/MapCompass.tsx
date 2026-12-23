@@ -3,7 +3,7 @@ import { useI18n } from "@/context/i18n/context";
 import NorthNeedle from "./NorthNeedle";
 import "@/styles/compass.css";
 
-export interface Turning {
+interface Turning {
   /** Reports the direction of north after every drawing. */
   setOnTurn(report: ((angle: number) => void) | null): void;
   faceNorth(): void;

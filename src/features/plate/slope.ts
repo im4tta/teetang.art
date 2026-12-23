@@ -6,9 +6,9 @@
 import type { HeightGrid } from "./elevationCore";
 
 /** Upper edges of the slope bands, in degrees: gentle, moderate, steep, very steep, extreme. */
-export const SLOPE_BANDS = [5, 15, 30, 45] as const;
+const SLOPE_BANDS = [5, 15, 30, 45] as const;
 
-export interface SlopeMap {
+interface SlopeMap {
   /** Band per cell, 0 (under 5°) to 4 (45° or more); `size × size`, row 0 north. */
   bands: Uint8Array;
   size: number;

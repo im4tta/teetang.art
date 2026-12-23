@@ -2,6 +2,24 @@ import layoutsManifest from "@/data/layouts.json";
 import { toPositiveNumber } from "@/utils/number";
 import type { Layout, LayoutGroup } from "@/services/layout/types";
 
+/** A size as written in layouts.json; everything may be missing. */
+type LayoutEntry = {
+  id?: string;
+  name?: string;
+  description?: string;
+  width?: number;
+  height?: number;
+  unit?: string;
+  posterWidthCm?: number;
+  posterHeightCm?: number;
+  symbol?: string;
+};
+
+const manifest: {
+  defaultLayoutId?: string;
+  categories?: { id?: string; name?: string; layouts?: LayoutEntry[] }[];
+} = layoutsManifest;
+
 const fallbackSymbol =
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 40'><rect x='2' y='2' width='60' height='36' rx='5' fill='none' stroke='#9CC3DA' stroke-width='2'/><rect x='14' y='8' width='36' height='24' rx='3' fill='#4B91B7'/></svg>";
 
@@ -56,7 +74,7 @@ function createSymbolFromRatio(width: number, height: number): string {
 
 function normalizeLayout(
   category: { id: string; name: string },
-  layout: any,
+  layout: LayoutEntry,
   fallbackIdSuffix: string | number,
 ): Layout {
   const width = toPositiveNumber(layout?.width, fallbackLayout.width);
@@ -89,22 +107,17 @@ function normalizeLayout(
   };
 }
 
-const rawCategories = Array.isArray((layoutsManifest as any)?.categories)
-  ? (layoutsManifest as any).categories
-  : [];
-
-export const layoutGroups: LayoutGroup[] = rawCategories
-  .map((category: any, categoryIndex: number) => {
+export const layoutGroups: LayoutGroup[] = (manifest.categories ?? [])
+  .map((category, categoryIndex) => {
     const categoryId = String(category?.id ?? `category_${categoryIndex}`);
     const categoryName = String(category?.name ?? categoryId);
-    const rawLayouts = Array.isArray(category?.layouts) ? category.layouts : [];
-    const options = rawLayouts.map((layout: any, layoutIndex: number) =>
+    const options = (category.layouts ?? []).map((layout, layoutIndex) =>
       normalizeLayout({ id: categoryId, name: categoryName }, layout, layoutIndex),
     );
 
     return { id: categoryId, name: categoryName, options };
   })
-  .filter((group: LayoutGroup) => group.options.length > 0);
+  .filter((group) => group.options.length > 0);
 
 export const layoutOptions: Layout[] = layoutGroups.flatMap((group) => group.options);
 
@@ -116,7 +129,7 @@ const layoutOptionsById: Record<string, Layout> = layoutOptions.reduce(
   {},
 );
 
-const manifestDefaultId = String((layoutsManifest as any)?.defaultLayoutId ?? "").trim();
+const manifestDefaultId = String(manifest.defaultLayoutId ?? "").trim();
 
 export const defaultLayoutId: string = layoutOptionsById[manifestDefaultId]
   ? manifestDefaultId

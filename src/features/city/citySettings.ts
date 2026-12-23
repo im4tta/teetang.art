@@ -81,7 +81,7 @@ export const MOST_KM = 14;
 export const SIZES_KM = [0.8, 1.2, 1.8, 2.4];
 export const RAIN_LIMITS = { min: 10, max: 200, step: 10 };
 
-export const DEFAULT_CITY: CitySettings = {
+const DEFAULT_CITY: CitySettings = {
   spot: SPOTS[0],
   other: null,
   sizeKm: 1.2,
