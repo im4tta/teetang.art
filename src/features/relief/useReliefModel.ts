@@ -7,34 +7,23 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { useI18n } from "@/context/i18n/context";
 import { BASEMAPS } from "../plate/basemaps";
 import { loadRoads, loadTileDrape, loadUrbanMask, loadWaterMask, maskToGrid } from "../plate/drape";
-import { loadHeightGrid } from "../plate/elevation";
 import type { HeightGrid } from "../plate/elevationCore";
 import { buildNameplate, type LabelFont, type LabelSolid } from "../plate/extras";
 import { editTerrain, printSoups } from "../plate/printModel";
 import { inspectParts, type PartReport, type PrintPart } from "../studio/meshJobs";
 import {
-  METRIC_INFO,
-  RAISED_METRES,
-  hasFigures,
-  isCambodian,
-  loadCambodia,
-  loadCanals,
-  metricFor,
-  raisedGround,
-  regionGrid,
-  type CambodiaData,
-} from "./cambodia";
+  isSpread,
+  loadArrangement,
+  loadGround,
+  loadPicture,
+  mapKey,
+  type Arrangement,
+} from "./arrange";
+import { isCambodian, loadCanals } from "./cambodia";
+import { RAISED_METRES, metricFor, raisedGround, regionGrid, type RegionData } from "./figures";
+import { figuresFor, loadMapData } from "./mapData";
 import { flagUrl } from "./poster";
-import {
-  FRAME_MARGIN,
-  areaKm2,
-  bordersFromOsm,
-  frameFor,
-  loadPlace,
-  loadPlaces,
-  type ReliefPlace,
-  type Rings,
-} from "./places";
+import { FRAME_MARGIN, bordersFromOsm, isGroup, loadPlaces, type ReliefPlace } from "./places";
 import { buildReliefMesh, colourModel, regionFields, solidModel } from "./reliefModel";
 import { filamentsOf, outlineCoverage, type Filaments } from "./reliefPaint";
 import { labelSoup, nameplateParts } from "./nameplateParts";
@@ -45,12 +34,14 @@ const CHECK_DELAY_MS = 500;
 const ROAD_PRINT_KM = 150;
 const SATELLITE = BASEMAPS.find((map) => map.id === "s2")!;
 
-export interface Site {
-  place: ReliefPlace;
-  rings: Rings;
+/** A groove between puzzle pieces, as a share of the map; finer where there are many. */
+const GROOVE = 0.012;
+const FINE_GROOVE = 0.007;
+/** Rivers, towns and roads mean nothing on a map wider than this share of the world. */
+const WIDEST = 0.5;
+
+export interface Site extends Arrangement {
   heights: HeightGrid;
-  bounds: ReturnType<typeof frameFor>;
-  area: number;
 }
 export type ReliefLoad =
   { status: "loading" } | { status: "error"; reason: string } | { status: "ready" };
@@ -77,35 +68,43 @@ export function useReliefModel(
     const controller = new AbortController();
     queueMicrotask(() => setLoad({ status: "loading" }));
     (async () => {
-      const { place, rings } = await loadPlace(settings.place, controller.signal);
-      const bounds = frameFor(rings);
-      const heights = await loadHeightGrid(bounds, settings.cells, controller.signal);
+      const map = await loadArrangement(
+        settings.place,
+        settings.others,
+        settings.view,
+        controller.signal,
+      );
+      const heights = await loadGround(map, settings.cells, controller.signal);
       if (controller.signal.aborted) return;
-      setSite({ place, rings, bounds, heights, area: areaKm2(rings) });
+      setSite({ ...map, heights });
       setLoad({ status: "ready" });
     })().catch((error: Error) => {
       if (!controller.signal.aborted) setLoad({ status: "error", reason: error.message });
     });
     return () => controller.abort();
-  }, [settings.place, settings.cells, attempt]);
+  }, [settings.place, settings.others, settings.view, settings.cells, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   const bounds = site?.bounds ?? null;
   const placeId = site?.place.id ?? "";
+  const pieces = site?.pieces;
+  const several = (pieces?.length ?? 1) > 1;
+  const spread = site !== null && isSpread(site.view);
+  const tooWide = bounds !== null && !spread && bounds.x1 - bounds.x0 > WIDEST;
   // Map layers come after the model is up; it looks complete without them.
   const wanted = [
     imagery && settings.look === "satellite" && "satellite",
-    settings.water && "water",
-    settings.cities && "urban",
-    settings.roads && "roads",
+    !tooWide && settings.water && "water",
+    !tooWide && settings.cities && "urban",
+    !tooWide && settings.roads && "roads",
   ]
     .filter(Boolean)
     .join(",");
   const loaded = useRef<{ key: string; layers: Layers }>({ key: "", layers: {} });
   useEffect(() => {
-    if (!bounds) return;
-    const key = `${placeId}|${bounds.x0}`;
+    if (!site) return;
+    const key = `${placeId}|${site.bounds.x0}`;
     if (loaded.current.key !== key) loaded.current = { key, layers: {} };
     const store = loaded.current.layers;
     const names = wanted.split(",").filter(Boolean) as MapLayer[];
@@ -117,10 +116,21 @@ export function useReliefModel(
     };
     queueMicrotask(show);
     const loaders: Record<MapLayer, () => Promise<HTMLCanvasElement>> = {
-      satellite: () => loadTileDrape(bounds, SATELLITE, controller.signal),
-      water: () => loadWaterMask(bounds, controller.signal),
-      urban: () => loadUrbanMask(bounds, controller.signal),
-      roads: () => loadRoads(bounds, controller.signal),
+      satellite: () =>
+        loadPicture(site, (square, share) =>
+          loadTileDrape(
+            square,
+            SATELLITE,
+            controller.signal,
+            "",
+            share < 1
+              ? Math.max(512, Math.min(2048, 2 ** Math.ceil(Math.log2(share * 2048))))
+              : undefined,
+          ),
+        ),
+      water: () => loadPicture(site, (square) => loadWaterMask(square, controller.signal)),
+      urban: () => loadPicture(site, (square) => loadUrbanMask(square, controller.signal)),
+      roads: () => loadPicture(site, (square) => loadRoads(square, controller.signal)),
     };
     (async () => {
       // One at a time: each may open a map of its own.
@@ -136,24 +146,31 @@ export function useReliefModel(
       }
     })();
     return () => controller.abort();
-  }, [bounds, placeId, wanted, attempt]);
+  }, [site, placeId, wanted, attempt]);
 
   const shown = useDeferredValue(settings);
 
-  // ── Cambodia's own figures, places and canals ──
+  // ── Figures, names and canals ──
+  const figures = figuresFor(settings.place, settings.others);
+  const { peaks, towns, sites } = settings;
   const wantsData =
-    isCambodian(placeId) &&
-    (settings.look === "data" || settings.lines || settings.peaks || settings.sites);
-  const [cambodia, setCambodia] = useState<{ id: string; data: CambodiaData } | null>(null);
+    site !== null &&
+    ((settings.look === "data" && figures !== null) ||
+      (settings.lines && (figures !== null || several)) ||
+      (spread && settings.values) ||
+      peaks ||
+      towns ||
+      sites);
+  const [mapData, setMapData] = useState<{ of: Site; data: RegionData } | null>(null);
   const [canals, setCanals] = useState<Awaited<ReturnType<typeof loadCanals>> | null>(null);
   const [dataFailed, setDataFailed] = useState(false);
   useEffect(() => {
-    if (!wantsData) return;
+    if (!wantsData || !site) return;
     let cancelled = false;
-    loadCambodia(placeId).then(
+    loadMapData(site, { peaks, towns, sites }).then(
       (data) => {
         if (cancelled) return;
-        setCambodia({ id: placeId, data });
+        setMapData({ of: site, data });
         setDataFailed(false);
       },
       () => !cancelled && setDataFailed(true),
@@ -161,7 +178,7 @@ export function useReliefModel(
     return () => {
       cancelled = true;
     };
-  }, [wantsData, placeId, attempt]);
+  }, [wantsData, site, peaks, towns, sites, attempt]);
   const wantsCanals = isCambodian(placeId) && settings.canals;
   useEffect(() => {
     if (!wantsCanals || canals) return;
@@ -174,15 +191,23 @@ export function useReliefModel(
       cancelled = true;
     };
   }, [wantsCanals, canals, attempt]);
-  const data = wantsData && cambodia?.id === placeId ? cambodia.data : null;
+  const data = wantsData && mapData?.of === site ? mapData.data : null;
   /** The figure on show, where this place has one. */
   const metric =
-    data && data.regions.length && shown.look === "data" && hasFigures(placeId)
+    data && data.regions.length && shown.look === "data" && figures
       ? metricFor(data, shown.metric)
       : null;
   const size = site?.heights.size ?? 0;
   const coverage = useMemo(
-    () => (site ? outlineCoverage(site.rings, site.bounds, size) : null),
+    () =>
+      site
+        ? outlineCoverage(
+            site.pieces.map(({ rings }) => rings),
+            site.bounds,
+            size,
+            site.view === "puzzle" ? (site.pieces.length > 15 ? FINE_GROOVE : GROOVE) : 0,
+          )
+        : null,
     [site, size],
   );
   const landOnly = useMemo(
@@ -191,7 +216,18 @@ export function useReliefModel(
   );
   // Islands need sea between them to print in one piece.
   const islands = landOnly?.islands ?? 1;
-  const autoSea = islands > 3 ? 0.28 : islands > 1 ? 0.16 : 0;
+  const autoSea = spread
+    ? // Enough to hold each country's own islands, not to join it to the next.
+      islands > pieces!.length
+      ? 0.03
+      : 0
+    : site?.view === "puzzle" || isGroup(settings.place)
+      ? 0
+      : islands > 3
+        ? 0.28
+        : islands > 1
+          ? 0.16
+          : 0;
   const sea = shown.sea < 0 ? autoSea : shown.sea;
   const fields = useMemo(
     () => (coverage ? (sea > 0 ? regionFields(coverage, size, sea) : landOnly) : null),
@@ -201,9 +237,9 @@ export function useReliefModel(
 
   const raised = metric !== null && shown.raise;
   // Lakes, towns and roads would only hide the figures.
-  const waterLayer = metric ? null : shown.water ? layers.water : null;
-  const urbanLayer = metric ? null : shown.cities ? layers.urban : null;
-  const roadLayer = metric ? null : shown.roads ? layers.roads : null;
+  const waterLayer = metric || tooWide ? null : shown.water ? layers.water : null;
+  const urbanLayer = metric || tooWide ? null : shown.cities ? layers.urban : null;
+  const roadLayer = metric || tooWide ? null : shown.roads ? layers.roads : null;
   const waterGrid = useMemo(
     () => (waterLayer && size ? maskToGrid(waterLayer, size) : null),
     [waterLayer, size],
@@ -212,7 +248,8 @@ export function useReliefModel(
     if (!size || !site) return null;
     const urban = urbanLayer ? maskToGrid(urbanLayer, size) : null;
     const roads =
-      roadLayer && site.bounds.sizeMeters < ROAD_PRINT_KM * 1000
+      roadLayer &&
+      Math.min(...site.pieces.map(({ frame }) => frame.sizeMeters)) < ROAD_PRINT_KM * 1000
         ? maskToGrid(roadLayer, size)
         : null;
     if (!urban || !roads) return urban ?? roads;
@@ -231,8 +268,8 @@ export function useReliefModel(
   );
   const raisedHeights = useMemo(() => {
     if (!raised || !site || !data || !metric || !size) return null;
-    const ids = regionGrid(data.regions, site.bounds, size);
-    return raisedGround(ids, data.regions, metric, size);
+    const ids = regionGrid(data.regions, site.bounds, size, data.sliver);
+    return raisedGround(ids, data.regions, metric, data.info[metric]!.zero, size);
   }, [raised, site, data, metric, size]);
   const mesh = useMemo(
     () =>
@@ -287,7 +324,7 @@ export function useReliefModel(
         : { kicker: "", title: "", line: "" },
     [site, settings.captionLang, countryKm],
   );
-  const figure = metric ? METRIC_INFO[metric] : null;
+  const figure = metric ? data!.info[metric]! : null;
   const figureLine = figure && (settings.captionLang === "km" ? figure.km : figure.en);
   const caption = {
     kicker: settings.kicker ?? written.kicker,
@@ -412,25 +449,57 @@ export function useReliefModel(
       }
     : null;
 
-  const osmBorders = bordersFromOsm(placeId);
-  const district = /^KH-\d{3,}$/.test(placeId);
+  const ids = pieces?.map(({ place }) => place.id) ?? [];
+  const districts = ids.some((id) => /^KH-\d{3,}$/.test(id));
+  const osmBorders =
+    ids.some((id) => bordersFromOsm(id) && !/^KH-\d{3,}$/.test(id)) ||
+    (placeId === "KH" && metric !== null);
+  const naturalEarth = ids.some((id) => !bordersFromOsm(id) && !/^KH-\d{3,}$/.test(id));
+  const cambodian = ids.some(isCambodian);
+  const worldNames = shown.towns || (shown.peaks && !ids.every(isCambodian));
   const credit = [
     imagery && settings.look === "satellite" && layers.satellite ? SATELLITE.credit : "",
     `${t("relief.terrain")}: ${site?.heights.meta?.label ?? "AWS Terrain Tiles"}`,
-    `${t("relief.borders")}: ${
-      district
-        ? "2014, imeta.cam"
-        : osmBorders || (placeId === "KH" && metric)
-          ? "© OpenStreetMap"
-          : "Natural Earth"
-    }`,
-    figure ? `${t("relief.figures")}: ${figure.source}, imeta.cam` : "",
-    data && (shown.peaks || shown.sites) ? `${t("relief.names")}: imeta.cam` : "",
+    `${t("relief.borders")}: ${[
+      districts && "2014, imeta.cam",
+      osmBorders && "© OpenStreetMap",
+      naturalEarth && !(placeId === "KH" && metric) && "Natural Earth",
+    ]
+      .filter(Boolean)
+      .join(", ")}`,
+    figure
+      ? `${t("relief.figures")}: ${figure.source}${figures === "cambodia" ? ", imeta.cam" : ""}`
+      : "",
+    data && (worldNames || (cambodian && (shown.peaks || shown.sites)))
+      ? `${t("relief.names")}: ${[
+          cambodian && (shown.peaks || shown.sites) && "imeta.cam",
+          worldNames && "Natural Earth",
+        ]
+          .filter(Boolean)
+          .join(", ")}`
+      : "",
     wantsCanals && canals ? `${t("relief.canals")}: MOWRAM, imeta.cam` : "",
     !osmBorders && (waterLayer || urbanLayer || roadLayer) ? "© OpenStreetMap" : "",
   ]
     .filter(Boolean)
     .join(" · ");
+
+  /** Places that come out smaller than the model can show, such as Singapore next to India. */
+  const tooSmall = useMemo<ReliefPlace[]>(() => {
+    if (!site || !fields || site.pieces.length < 2) return [];
+    // On a joined map of a part of the world, small islands are nobody's concern.
+    if (isGroup(settings.place) && site.view !== "puzzle") return [];
+    const alone = isSpread(site.view);
+    return site.pieces
+      .filter(({ rings, box }) => {
+        const own = outlineCoverage([rings], site.bounds, size);
+        const from = alone ? Math.max(0, Math.floor(box[1] * size)) * size : 0;
+        const to = alone ? Math.min(size, Math.ceil(box[3] * size) + 1) * size : own.length;
+        for (let k = from; k < to; k++) if (own[k] > 0.3 && fields.land[k] > 0) return false;
+        return true;
+      })
+      .map(({ place }) => place);
+  }, [site, fields, size, settings.place]);
 
   /** The model split by filament, for the 3MF: ground by kind, and the nameplate. */
   const colourParts = useCallback((): { id: keyof Filaments; soup: Float32Array }[] => {
@@ -474,6 +543,11 @@ export function useReliefModel(
     raised: raisedHeights !== null,
     canals: wantsCanals ? canals : null,
     dataFailed: dataFailed && (wantsData || wantsCanals),
-    settled: load.status === "ready" && placeId === settings.place,
+    figures,
+    several,
+    tooWide,
+    tooSmall,
+    settled:
+      load.status === "ready" && placeId === mapKey(settings.place, settings.others, settings.view),
   };
 }

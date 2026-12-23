@@ -29,7 +29,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { LabelSolid } from "../plate/extras";
-import type { Pin } from "./cambodia";
+import type { Pin } from "./figures";
 import { labelSoup } from "./nameplateParts";
 import { openEdges, type ReliefMesh } from "./reliefModel";
 
@@ -67,11 +67,12 @@ export interface ReliefStyle {
 const LABEL_HIGH = 0.047;
 const LABEL_PIXELS = 116;
 const MOST_PEAKS = 10;
+const MOST_TOWNS = 12;
 /** How far height and depth move a point up the screen in the standard view. */
 const VIEW_RISE = Math.hypot(VIEW.x, VIEW.z);
 const VIEW_DEPTH = VIEW.y;
 
-const PIN_MARKS = { peak: "▲ ", site: "◆ ", value: "" };
+const PIN_MARKS = { peak: "▲ ", site: "◆ ", town: "● ", value: "" };
 
 function drawPin(pin: Pin): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -399,16 +400,17 @@ export class ReliefScene {
     // Small screens need larger labels to stay readable.
     const scale = Math.min(1.9, Math.max(1, 720 / (this.canvas.clientWidth || 720)));
     const taken: { x: number; v: number; wide: number; high: number }[] = [];
-    let peaks = 0;
+    const count = { peak: 0, town: 0, site: 0, value: 0 };
     for (const pin of points.length ? this.pinList : []) {
-      if (pin.kind === "peak" && peaks >= MOST_PEAKS) continue;
+      if (pin.kind === "peak" && count.peak >= MOST_PEAKS) continue;
+      if (pin.kind === "town" && count.town >= MOST_TOWNS) continue;
       let near = Infinity;
       let ground = 0;
       for (let k = 0; k < points.length; k += 3) {
         const away = (points[k] - pin.x) ** 2 + (points[k + 2] - pin.z) ** 2;
         if (away < near) [near, ground] = [away, points[k + 1]];
       }
-      const top = ground + (pin.kind === "value" ? 0.012 : 0.03);
+      const top = ground + (pin.kind === "value" || pin.kind === "town" ? 0.012 : 0.03);
       const canvas = drawPin(pin);
       const high = LABEL_HIGH * scale * (canvas.height / LABEL_PIXELS);
       const wide = (high * canvas.width) / canvas.height;
@@ -419,7 +421,7 @@ export class ReliefScene {
         Math.abs(o.v - spot.v) < (o.high + high) / 2;
       if (taken.some(covers)) continue;
       taken.push(spot);
-      if (pin.kind === "peak") peaks++;
+      count[pin.kind]++;
       const sprite = new Sprite(
         new SpriteMaterial({
           map: new CanvasTexture(canvas),

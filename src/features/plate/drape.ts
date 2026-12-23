@@ -69,8 +69,9 @@ export async function loadTileDrape(
   map: Basemap,
   signal?: AbortSignal,
   day = "",
+  /** Pixels across, where the picture is one part of a larger one. */
+  size = drapeSize(),
 ): Promise<HTMLCanvasElement> {
-  const size = drapeSize();
   const zoom = tileZoomFor(bounds, size, map.maxZoom);
   const tiles = coveringTiles(bounds, zoom);
   const health: Health = { loaded: 0, failed: 0 };

@@ -250,6 +250,93 @@ test.describe("relief map", () => {
     await expect(page.getByRole("button", { name: "Statistics" })).toHaveCount(0);
   });
 
+  test("the world's countries rise by their figures, with a ranking", async ({ page }) => {
+    await openRelief(page, "?place=WLD&look=data&m=life&d=192");
+    await expect(page.locator(".relief-caption__title")).toContainText("World");
+    await expect(page.locator(".relief-caption__line")).toHaveText(/^Life expectancy, 20\d\d$/);
+    await expect(page.locator(".relief-credit")).toContainText("World Bank");
+    await expect(page.locator(".relief-canvas")).toHaveAttribute("data-pins", /^[1-9]/);
+    // The highest ten, and Cambodia wherever it stands.
+    await expect(page.locator(".relief-top li")).toHaveCount(11);
+    await expect(page.locator(".relief-top li").last()).toContainText("Cambodia");
+    await expect(page.locator(".studio-check")).toHaveAttribute("data-ok", "true", {
+      timeout: 30_000,
+    });
+    await page.getByRole("button", { name: "Population", exact: true }).click();
+    await expect(page.locator(".relief-top li").first()).toContainText("India");
+  });
+
+  test("a country shows its figures and rank, and opens among its neighbours", async ({ page }) => {
+    await openRelief(page, "?place=VN&d=192&tn=1");
+    const facts = page.locator(".relief-facts");
+    await expect(facts).toContainText(/Population, 2026/);
+    await expect(facts).toContainText(/\d+ of 2\d\d/);
+    await expect(page.locator(".relief-canvas")).toHaveAttribute("data-pins", /^[1-9]/);
+    const shown = await facts.locator("dt").count();
+    await page.getByRole("button", { name: "Show all figures" }).click();
+    expect(await facts.locator("dt").count()).toBeGreaterThan(shown);
+    await page.getByRole("button", { name: "See it in Southeast Asia" }).click();
+    await expect(page.locator(".relief-canvas")).toHaveAttribute("data-place", "SEA");
+    await expect(page.locator(".relief-caption__title")).toContainText("Southeast Asia");
+  });
+
+  test("ticked countries share a map in every view, and compare in a table @layout", async ({
+    page,
+  }) => {
+    test.slow();
+    await openRelief(page, "?place=KH&d=192");
+    await page.getByRole("button", { name: "Compare or join with other places" }).click();
+    const sheet = page.getByRole("dialog", { name: "Locations" });
+    await expect(sheet.getByRole("checkbox", { name: "Tick Cambodia" })).toBeChecked();
+    await sheet.getByRole("checkbox", { name: "Tick Thailand" }).check();
+    await sheet.getByRole("checkbox", { name: "Tick Vietnam" }).check();
+    expect((await auditTouchSizes(page)).overflowsSideways).toBe(false);
+    await sheet.getByRole("button", { name: "Show 3 places" }).click();
+    await expect(page.locator(".relief-caption__title")).toContainText(
+      "Cambodia, Thailand, Vietnam",
+    );
+    await expect(page.locator(".relief-compare thead th")).toHaveCount(3);
+    const canvas = page.locator(".relief-canvas");
+    for (const [name, view] of [
+      ["Puzzle", "puzzle"],
+      ["True size", "side"],
+      ["Line-up", "row"],
+      ["Grid", "grid"],
+      ["Connected", "joined"],
+    ]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect(canvas).toHaveAttribute("data-place", `KH,TH,VN/${view}`);
+      await expect(canvas).toHaveAttribute("data-ready", "true");
+      if (view === "side") await expect(canvas).toHaveAttribute("data-pins", "3");
+      await expect(page.locator(".studio-check")).toHaveAttribute("data-ok", "true", {
+        timeout: 30_000,
+      });
+    }
+    // A row of the table puts its figure on the map.
+    await page.getByRole("button", { name: /^GDP per person/ }).click();
+    await expect(page.locator(".relief-caption__line")).toHaveText(/^GDP per person, 20\d\d$/);
+    expect(await auditTouchSizes(page)).toEqual({
+      smallTargets: [],
+      smallInputs: [],
+      tinyText: [],
+      overflowsSideways: false,
+    });
+    await page.getByRole("button", { name: "Remove Thailand" }).click();
+    await expect(canvas).toHaveAttribute("data-place", "KH,VN/joined");
+  });
+
+  test("a link opens several places as a puzzle that prints", async ({ page }) => {
+    await openRelief(page, "?place=KH-17&with=KH-1,KH-2,nonsense!&view=puzzle&d=192");
+    await expect(page.locator(".relief-canvas")).toHaveAttribute(
+      "data-place",
+      "KH-17,KH-1,KH-2/puzzle",
+    );
+    const { file } = await save(page, "Download 3MF");
+    const edges = openEdges(readModel(file));
+    expect(Object.keys(edges).length).toBeGreaterThan(1);
+    expect(Object.values(edges).every((open) => open === 0)).toBe(true);
+  });
+
   test("a district is cut out, with its mountains named", async ({ page }) => {
     await openRelief(page, "?place=KH-0702&d=192");
     await expect(page.locator(".relief-caption__kicker")).toHaveText("Kampot, Cambodia");

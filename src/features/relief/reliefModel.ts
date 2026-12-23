@@ -204,6 +204,7 @@ export interface ReliefMesh {
 /** Land stands this far above the sea, so coastlines read on a one-colour print. */
 export const SHORE_MM = 0.8;
 const LAKE_MM = 0.6;
+const FIGURE_RELIEF = 0.065;
 /** Thickness of the coloured skin over the base in the multi-colour file. */
 export const SKIN_MM = 1.2;
 
@@ -305,7 +306,10 @@ export function buildReliefMesh(input: ReliefInput): ReliefMesh {
   }
   if (input.levels) [min, max] = input.levels;
   const range = Math.max(1, max - min);
-  const reliefMm = input.reliefMm || autoReliefMm(range, sizeMeters, unitMm);
+  const reliefMm =
+    input.reliefMm ||
+    // Figures have no real height: the same share of the model, whatever ground it covers.
+    (input.levels ? unitMm * FIGURE_RELIEF : autoReliefMm(range, sizeMeters, unitMm));
 
   const y = new Float32Array(size * size);
   for (let k = 0; k < y.length; k++) {

@@ -18,7 +18,6 @@ import type { TranslationKey } from "@/context/i18n/types";
 import Toaster from "@/components/ui/Toaster";
 import { notify } from "@/services/notify";
 import { triggerDownloadBlob } from "@/services/export/fileDownloader";
-import { SITE_URL } from "@/services/share/shareSheet";
 import { useWheelScrollsRows } from "@/hooks/useWheelScrollsRows";
 import { printSoups, writeStl } from "@/features/plate/printModel";
 import { Range, Section } from "@/features/relief/controls";
@@ -34,6 +33,8 @@ import { roomiestSpot, solidModel } from "@/features/relief/reliefModel";
 import {
   RELIEF_MAX_MM,
   SEA_MAX,
+  mapLink,
+  placesPatch,
   readRelief,
   writeRelief,
   type ReliefSettings,
@@ -170,7 +171,7 @@ function ReliefStudioApp() {
       // The engraving's corners reach a little past half its width.
       widthMm: spot.r * 2 * unitMm * 0.8,
       message,
-      link: print.qr ? `${SITE_URL}/relief?place=${placeId}` : null,
+      link: print.qr ? mapLink(settings) : null,
     });
     for (const cutter of cutters) {
       for (let k = 0; k < cutter.length; k += 3) {
@@ -632,10 +633,8 @@ function ReliefStudioApp() {
       {browsing && (
         <PlaceBrowser
           current={settings.place}
-          // Words, height and sea belong to the place they were set for.
-          onSelect={(place) =>
-            update({ place, sea: -1, reliefMm: 0, kicker: null, title: null, line: null })
-          }
+          others={settings.others}
+          onSelect={(ids) => update(placesPatch(ids))}
           onClose={() => setBrowsing(false)}
         />
       )}
