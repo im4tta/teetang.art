@@ -15,6 +15,8 @@ import {
   createOffscreenContainer,
   resolveExportRenderParams,
 } from "@/services/export/exportUtils";
+import { drawNorth } from "@/features/compass/north";
+import type { ExportOptions } from "@/services/poster/types";
 
 interface LayeredSvgOptions {
   map: MaplibreMap;
@@ -33,6 +35,7 @@ interface LayeredSvgOptions {
   routes?: Route[];
   mapShape?: PosterShape;
   showUnderline?: boolean;
+  north?: ExportOptions["north"];
 }
 
 /** Layer types whose content can be checked with queryRenderedFeatures. */
@@ -100,6 +103,7 @@ export async function createLayeredSvgBlobFromMap({
   routes = [],
   mapShape = "rectangle",
   showUnderline = true,
+  north = [],
 }: LayeredSvgOptions): Promise<Blob> {
   await waitForMapIdle(map);
 
@@ -285,6 +289,15 @@ export async function createLayeredSvgBlobFromMap({
         );
       }),
     });
+
+    if (north.length > 0) {
+      overlayLayers.push({
+        id: "north",
+        dataUrl: canvasToDataUrl(exportWidth, exportHeight, (ctx) => {
+          for (const { x, y, radius, angle } of north) drawNorth(ctx, x, y, radius, angle);
+        }),
+      });
+    }
 
     const mapLayerGroups = mapLayerDataUrls
       .map(

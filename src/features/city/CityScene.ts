@@ -41,6 +41,7 @@ import type { LayerId } from "./citySettings";
 import { COLORS } from "./paint";
 import { isInside, ringsOf } from "./shape";
 import { GRID, type CityData } from "./types";
+import { northOf } from "../compass/north";
 
 ColorManagement.enabled = false;
 
@@ -136,6 +137,7 @@ export class CityScene {
   private readonly watcher: ResizeObserver;
   /** Called after every drawing, to lay words over it. */
   private onDraw: (() => void) | null = null;
+  private onTurn: ((angle: number) => void) | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({
@@ -166,6 +168,12 @@ export class CityScene {
     this.onDraw = draw;
   }
 
+  /** Tells `report` where north is after every drawing. */
+  setOnTurn(report: ((angle: number) => void) | null) {
+    this.onTurn = report;
+    if (report) this.draw();
+  }
+
   private resize() {
     const { clientWidth: width, clientHeight: height } = this.canvas;
     if (!width || !height || this.held) return;
@@ -185,6 +193,7 @@ export class CityScene {
   drawNow() {
     this.renderer.render(this.scene, this.camera);
     this.onDraw?.();
+    this.onTurn?.(northOf(this.camera));
   }
 
   // ── Building the stacks ──
@@ -426,12 +435,11 @@ export class CityScene {
       attribute.needsUpdate = true;
     }
     stack.buildings?.geometry.computeBoundingSphere();
-    const { trees, canopy, bounds, fine } = stack.data;
+    const { trees, bounds } = stack.data;
     if (!stack.crowns) return;
     const place = new Matrix4();
     const turn = new Quaternion();
-    trees.forEach(([u, v], k) => {
-      const height = canopy ? canopy[Math.floor(v * fine) * fine + Math.floor(u * fine)] || 6 : 7;
+    trees.forEach(([u, v, height], k) => {
       const wide = (Math.max(1.6, height * 0.3) * Math.sqrt(tall)) / bounds.sizeMeters;
       const high = (height * 0.5 * tall) / bounds.sizeMeters;
       place.compose(
@@ -644,6 +652,12 @@ export class CityScene {
     this.camera.lookAt(target);
     this.controls.update();
     this.draw();
+  }
+
+  /** Turns north to the top, at the same tilt and distance. */
+  faceNorth() {
+    const arm = this.camera.position.clone().sub(this.controls.target);
+    this.nudge((-Math.atan2(arm.x, arm.z) * 180) / Math.PI, 0, 1);
   }
 
   // ── For words and taps ──

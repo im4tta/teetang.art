@@ -2,22 +2,27 @@
 import {
   bareGround,
   fillHeights,
+  joinTrees,
   mainRoutes,
   openness,
+  OVER_ROOF_M,
   rainOn,
   sampleGrid,
   shadeAt,
   standing,
   streetNetwork,
-  treeTops,
+  thin,
   walkFrom,
 } from "./analysis";
 import { ringMiddle, loadBuildings, loadGround, loadPlaces, loadRoads } from "./overture";
-import { loadCanopy, loadHeights, loadPeople } from "./rasters";
+import { loadCanopy, loadHeights, loadPeople, loadTrees } from "./rasters";
 import { shareInside, isInside } from "./shape";
 import { fineFor, GRID, type Building, type CityData, type CityJob } from "./types";
 
-const MOST_TREES = 5000;
+/** Drawn at most; all are counted. */
+const MOST_TREES = 12_000;
+/** Cells per side of the roofs that trees are told apart from. */
+const ROOF_CELLS = 2048;
 /** More than this makes a phone struggle; the smallest go first. */
 const MOST_BUILDINGS = 30_000;
 const cities = new Map<
@@ -28,6 +33,13 @@ const cities = new Map<
 const KEEP = 4;
 
 const footprint = ({ rings }: Building) => Math.abs(ringMiddle(rings[0]).area);
+
+/** The height of the roof at a spot, 0 where there is none. */
+function roofsOf(around: Building[]) {
+  const roofs = standing(around, null, ROOF_CELLS);
+  const cell = (at: number) => Math.min(ROOF_CELLS - 1, Math.max(0, Math.floor(at * ROOF_CELLS)));
+  return (u: number, v: number) => roofs[cell(v) * ROOF_CELLS + cell(u)];
+}
 
 async function load(job: Extract<CityJob, { type: "load" }>): Promise<CityData> {
   const { bounds, shape, key, step } = job;
@@ -44,7 +56,7 @@ async function load(job: Extract<CityJob, { type: "load" }>): Promise<CityData> 
     }
   };
   // Without buildings and streets there is no city to show; the rest can be missing.
-  const [around, roads, land, places, canopy, people, survey] = await Promise.all([
+  const [around, roads, land, places, canopy, people, survey, crowns] = await Promise.all([
     loadBuildings(bounds),
     loadRoads(bounds),
     optional("ground", loadGround(bounds, shape), {
@@ -57,6 +69,8 @@ async function load(job: Extract<CityJob, { type: "load" }>): Promise<CityData> 
     optional("canopy", loadCanopy(bounds, fine), null),
     optional("people", loadPeople(bounds, shape), null),
     optional("heights", loadHeights(bounds, fine), null),
+    // Said once when it is missing: the picture of the canopy speaks for both.
+    loadTrees(bounds, shape).catch(() => []),
   ]);
   fillHeights(around, survey, sizeM);
   const inside = around.filter(({ u, v }) => isInside(shape, u, v));
@@ -72,11 +86,19 @@ async function load(job: Extract<CityJob, { type: "load" }>): Promise<CityData> 
     credits.push("Google Open Buildings 2.5D (CC BY 4.0)");
   }
   if (canopy) {
-    // A roof is not a tree.
+    // A roof is not a tree, but a crown may hang over one.
     const roofs = standing(around, null, fine);
-    for (let k = 0; k < canopy.length; k++) if (roofs[k]) canopy[k] = 0;
+    for (let k = 0; k < canopy.length; k++) {
+      if (roofs[k] && canopy[k] < roofs[k] + OVER_ROOF_M) canopy[k] = 0;
+    }
     credits.push("Meta & WRI canopy height (CC BY 4.0)");
   }
+  const roofAt = roofsOf(around);
+  const seen = crowns.filter(([u, v, height]) => {
+    const roof = roofAt(u, v);
+    return !roof || height >= roof + OVER_ROOF_M;
+  });
+  const trees = joinTrees(seen, land.trees, sizeM);
   if (people !== null) credits.push("Meta HRSL (CC BY 4.0)");
 
   const ground = new Float32Array(GRID * GRID);
@@ -98,7 +120,8 @@ async function load(job: Extract<CityJob, { type: "load" }>): Promise<CityData> 
     leftOut: inside.length - buildings.length,
     ...streetNetwork(roads, shape, sizeM),
     ...land,
-    trees: canopy ? treeTops(canopy, shape, sizeM, MOST_TREES) : land.trees.slice(0, MOST_TREES),
+    trees: thin(trees, MOST_TREES),
+    treeCount: trees.length,
     canopy,
     people,
     places,

@@ -80,7 +80,9 @@ export function auditTouchSizes(page: Page) {
     }
     for (const el of document.querySelectorAll<HTMLElement>("body *")) {
       const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
-      if (hasText && visible(el) && parseFloat(getComputedStyle(el).fontSize) < 12) {
+      // Letters in a drawing are set in its own units: count them as big as they are shown.
+      const scale = el instanceof SVGTextElement ? (el.getScreenCTM()?.a ?? 1) : 1;
+      if (hasText && visible(el) && parseFloat(getComputedStyle(el).fontSize) * scale < 12) {
         tinyText.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]}`);
       }
     }

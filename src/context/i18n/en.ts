@@ -133,6 +133,8 @@ export const en = {
   "map.disableRotation": "Disable rotation",
   "map.enableRotation": "Enable rotation",
   "map.resetToNorth": "Reset to North",
+  "map.northArrow": "North arrow",
+  "map.northInPictures": "North arrow in pictures",
   zoom: "Zoom",
   close: "Close",
   markerSize: "Marker Size",
@@ -1111,6 +1113,8 @@ export const en = {
   "city.legend.allSun": "in the sun",
   "city.legend.allShade": "in shade",
   "city.legend.park": "Park, field or lawn",
+  "city.legend.treesNote":
+    "Trees over 3 m, seen from space or mapped by people. Small trees, and trees whose crowns touch, can be missed.",
   "city.legend.canopy": "Tree height",
   "city.legend.dry": "Dry",
   "city.legend.over": "Over {n} cm",

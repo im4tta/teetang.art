@@ -147,44 +147,100 @@ const cellOf = (u: number, v: number, size: number) =>
   Math.min(size - 1, Math.max(0, Math.floor(v * size))) * size +
   Math.min(size - 1, Math.max(0, Math.floor(u * size)));
 
-/** Tree tops: the highest canopy cells around, thinned to a crown's width apart. */
+/** A tree: where it stands (u, v), and its height in metres. */
+export type Tree = [number, number, number];
+
+/** Lower growth than this is a hedge or a shrub. */
+const LEAST_TREE_M = 3;
+/** How far from its top a tree of this height keeps others away, in metres. */
+const crownOf = (height: number) => 1.5 + 0.15 * height;
+/** Taken for a tree whose height nobody knows. */
+export const UNKNOWN_TREE_M = 6;
+/** A crown that rises this far over a roof hangs over it; lower, it is the roof itself. */
+export const OVER_ROOF_M = 2;
+
+/**
+ * Trees in a piece of the tree-height map: every spot higher than all around it
+ * within the crown a tree of that height has. Small trees are thus told apart
+ * where they stand close, and a big one is not counted twice. `margin` cells
+ * along the edges are only looked at, not counted; pieces overlap by that much.
+ */
 export function treeTops(
-  canopy: Float32Array,
-  shape: Shape,
-  sizeM: number,
-  most: number,
-): [number, number][] {
-  const fine = Math.sqrt(canopy.length);
-  const inside = maskOf(shape, fine);
-  const cell = sizeM / fine;
-  const reach = Math.max(1, Math.round(4 / cell));
-  const tops: [number, number, number][] = [];
-  for (let j = reach; j < fine - reach; j++) {
-    for (let i = reach; i < fine - reach; i++) {
-      const height = canopy[j * fine + i];
-      if (height < 4 || !inside[j * fine + i]) continue;
+  heights: ArrayLike<number>,
+  width: number,
+  cellM: number,
+  margin: number,
+): { i: number; j: number; height: number }[] {
+  const rows = heights.length / width;
+  const tops: { i: number; j: number; height: number }[] = [];
+  for (let j = margin; j < rows - margin; j++) {
+    for (let i = margin; i < width - margin; i++) {
+      const height = heights[j * width + i];
+      if (!(height >= LEAST_TREE_M && height < 120)) continue;
+      const reach = Math.min(margin, Math.max(1, Math.round(crownOf(height) / cellM)));
       let top = true;
       for (let dj = -reach; dj <= reach && top; dj++) {
         for (let di = -reach; di <= reach; di++) {
-          const other = canopy[(j + dj) * fine + i + di];
-          // Among equals the first one wins.
-          if (other > height || (other === height && (dj < 0 || (dj === 0 && di < 0)))) {
+          if (di * di + dj * dj > reach * reach) continue;
+          const other = heights[(j + dj) * width + i + di];
+          // Among equals the first one wins. Cloud and gaps read 255.
+          if (
+            other < 120 &&
+            (other > height || (other === height && (dj < 0 || (dj === 0 && di < 0))))
+          ) {
             top = false;
             break;
           }
         }
       }
-      if (top) tops.push([(i + 0.5) / fine, (j + 0.5) / fine, height]);
+      if (top) tops.push({ i, j, height });
     }
   }
-  // Too many to draw: keep an even spread, not only the tallest.
-  const skip = Math.max(1, tops.length / most);
-  const out: [number, number][] = [];
-  for (let k = 0; k < tops.length; k += skip) {
-    const [u, v] = tops[Math.floor(k)];
-    out.push([u, v]);
+  return tops;
+}
+
+/** A mapped tree and one seen from space this close together are the same tree. */
+const SAME_TREE_M = 6;
+
+/**
+ * Adds the trees people have mapped and the height map missed. Each tree that
+ * was seen stands for one mapped tree at most, so a row whose crowns touch
+ * still gets all its trees, and none is counted twice.
+ */
+export function joinTrees(seen: Tree[], mapped: [number, number][], sizeM: number): Tree[] {
+  const near = SAME_TREE_M / sizeM;
+  const cells = new Map<string, number[]>();
+  const cell = (u: number, v: number, a = 0, b = 0) =>
+    `${Math.floor(u / near) + a},${Math.floor(v / near) + b}`;
+  seen.forEach(([u, v], k) => {
+    const list = cells.get(cell(u, v));
+    if (list) list.push(k);
+    else cells.set(cell(u, v), [k]);
+  });
+  const taken = new Set<number>();
+  const out = [...seen];
+  for (const [u, v] of mapped) {
+    let same = -1;
+    let least = near;
+    for (let a = -1; a <= 1; a++) {
+      for (let b = -1; b <= 1; b++) {
+        for (const k of cells.get(cell(u, v, a, b)) ?? []) {
+          const away = Math.hypot(seen[k][0] - u, seen[k][1] - v);
+          if (away < least && !taken.has(k)) [same, least] = [k, away];
+        }
+      }
+    }
+    if (same >= 0) taken.add(same);
+    else out.push([u, v, UNKNOWN_TREE_M]);
   }
   return out;
+}
+
+/** An even spread of at most `most` of them. */
+export function thin<T>(list: T[], most: number): T[] {
+  if (list.length <= most) return list;
+  const skip = list.length / most;
+  return Array.from({ length: most }, (_, k) => list[Math.floor(k * skip)]);
 }
 
 // ── Rain ─────────────────────────────────────────────────────────────────

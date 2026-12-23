@@ -1,5 +1,46 @@
 [
   {
+    "version": "2.6.1",
+    "date": "2026-12-23",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "Where is north, and more trees",
+      "titleKm": "ទិសខាងជើងនៅឯណា និងដើមឈើច្រើនជាងមុន",
+      "image": "/assets/updates/compass.webp",
+      "link": "/city",
+      "linkLabel": "Turn a city",
+      "linkLabelKm": "បង្វិលទីក្រុង",
+      "points": [
+        {
+          "type": "new",
+          "text": "A compass on every 3D map turns with the map. Tap it to bring north back to the top.",
+          "km": "ត្រីវិស័យលើផែនទី 3D គ្រប់ផ្ទាំង បង្វិលតាមផែនទី។ ចុចវាដើម្បីឱ្យទិសខាងជើងនៅខាងលើវិញ។"
+        },
+        {
+          "type": "new",
+          "text": "Saved pictures can carry a north arrow, posters too.",
+          "km": "រូបភាពដែលរក្សាទុកអាចមានព្រួញទិសខាងជើង រួមទាំងផ្ទាំងរូបផង។"
+        },
+        {
+          "type": "improved",
+          "text": "City Layers finds many more trees (8,036 in Doun Penh, up from 3,139), from sharper tree-height data and trees mapped by people.",
+          "km": "ស្រទាប់ទីក្រុងរកឃើញដើមឈើច្រើនជាងមុន (៨ ០៣៦ ដើមនៅដូនពេញ ពីមុន ៣ ១៣៩) ពីទិន្នន័យកម្ពស់ដើមឈើច្បាស់ជាងមុន និងដើមឈើដែលមនុស្សបានគូស។"
+        },
+        {
+          "type": "fixed",
+          "text": "The place lists in City Layers can be read in dark mode.",
+          "km": "បញ្ជីទីតាំងក្នុងស្រទាប់ទីក្រុងអាចអានបានក្នុងទម្រង់ងងឹត។"
+        }
+      ]
+    },
+    "steps": []
+  },
+  {
     "version": "2.6.0",
     "date": "2026-12-23",
     "labels": {

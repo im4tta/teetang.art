@@ -53,6 +53,7 @@ import {
   surfaceFragment,
   surfaceVertex,
 } from "./shaders";
+import { northOf } from "../compass/north";
 
 // Colours stay plain sRGB throughout; see shaders.ts.
 ColorManagement.enabled = false;
@@ -341,6 +342,14 @@ export class PlateScene {
   };
 
   /** Keeps drawing for `ms` (or until the next "end" for Infinity), then rests. */
+  private onTurn: ((angle: number) => void) | null = null;
+
+  /** Tells `report` where north is after every drawing. */
+  setOnTurn(report: ((angle: number) => void) | null) {
+    this.onTurn = report;
+    if (report) this.wake(0);
+  }
+
   private wake(ms: number) {
     if (this.disposed) return;
     this.activeUntil =
@@ -361,6 +370,7 @@ export class PlateScene {
     this.controls.update();
     this.limitPan();
     this.draw(this.scene, this.camera);
+    this.onTurn?.(this.north);
     const spinning = this.controls.autoRotate && !document.hidden;
     // controls.update() may already have queued the next frame through wake().
     if (!this.frame && (spinning || performance.now() < this.activeUntil)) {
@@ -1281,6 +1291,17 @@ export class PlateScene {
     this.controls.autoRotate = false;
     this.onInteract?.();
     this.wake(IDLE_SPIN_MS);
+  }
+
+  /** Turns north to the top, at the same tilt and distance. */
+  faceNorth() {
+    const arm = this.camera.position.clone().sub(this.controls.target);
+    this.nudge((-Math.atan2(arm.x, arm.z) * 180) / Math.PI, 0);
+  }
+
+  /** Where north is in the current view and its pictures, in degrees from straight up. */
+  get north(): number {
+    return northOf(this.camera);
   }
 
   /** Map or satellite image laid over the terrain; null clears it. */

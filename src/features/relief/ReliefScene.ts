@@ -32,6 +32,7 @@ import type { LabelSolid } from "../plate/extras";
 import type { Pin } from "./figures";
 import { labelSoup } from "./nameplateParts";
 import { openEdges, type ReliefMesh } from "./reliefModel";
+import { northOf } from "../compass/north";
 
 // Plain sRGB throughout, as in the plate's scenes.
 ColorManagement.enabled = false;
@@ -256,6 +257,14 @@ export class ReliefScene {
     this.resize();
   }
 
+  private onTurn: ((angle: number) => void) | null = null;
+
+  /** Tells `report` where north is after every drawing. */
+  setOnTurn(report: ((angle: number) => void) | null) {
+    this.onTurn = report;
+    if (report) this.wake(0);
+  }
+
   private wake(ms: number) {
     if (this.disposed) return;
     const until = ms === Infinity ? Infinity : performance.now() + ms;
@@ -268,6 +277,7 @@ export class ReliefScene {
     if (this.disposed) return;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
+    this.onTurn?.(northOf(this.camera));
     if (!this.frame && performance.now() < this.activeUntil) {
       this.frame = requestAnimationFrame(this.tick);
     }
@@ -564,6 +574,17 @@ export class ReliefScene {
     offset.applyAxisAngle(across, next - angle).multiplyScalar(zoom);
     this.camera.position.copy(this.controls.target).add(offset);
     this.wake(500);
+  }
+
+  /** Turns north to the top, at the same tilt and distance. */
+  faceNorth() {
+    const arm = this.camera.position.clone().sub(this.controls.target);
+    this.nudge((-Math.atan2(arm.x, arm.z) * 180) / Math.PI, 0, 1);
+  }
+
+  /** Where north is in the current view and its pictures, in degrees from straight up. */
+  get north(): number {
+    return northOf(this.camera);
   }
 
   /** The model from the current angle, framed for a picture of this size, on transparent. */

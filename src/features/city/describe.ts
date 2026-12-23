@@ -104,7 +104,7 @@ export function notesFor(
     green: () => {
       const green = greenShare(data, mask);
       return [
-        say("city.note.trees", { n: count(data.trees.length) }),
+        say("city.note.trees", { n: count(data.treeCount) }),
         ...(green === null ? [] : [say("city.note.cover", { n: share(green) })]),
       ];
     },
@@ -276,6 +276,7 @@ export function legendFor(
             ]
           : []),
       ],
+      note: t("city.legend.treesNote"),
     }),
     places: () => ({
       id: "places",
@@ -331,7 +332,7 @@ export function totalsFor(data: CityData, t: Translate): Totals[] {
   const all: [Totals["id"], string | null][] = [
     ["buildings", count(data.buildings.length + data.leftOut)],
     ["streets", `${kmOf(data).toFixed(1)} km`],
-    ["trees", count(data.trees.length)],
+    ["trees", count(data.treeCount)],
     ["places", count(data.places.length)],
     ["people", data.people === null ? null : `≈ ${count(Number(data.people.toPrecision(3)))}`],
     ["area", `${data.areaKm2.toFixed(data.areaKm2 < 10 ? 2 : 1)} km²`],

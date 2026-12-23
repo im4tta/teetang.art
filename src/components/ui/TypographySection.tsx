@@ -462,6 +462,12 @@ export default function TypographySection({ form, onChange, fontOptions }: Props
           onChange={onChange}
         />
         <Toggle
+          label={t("map.northArrow")}
+          name="showNorth"
+          checked={Boolean(form.showNorth)}
+          onChange={onChange}
+        />
+        <Toggle
           label={t("poster.showCoordinates")}
           name="showCoordinates"
           checked={Boolean(form.showCoordinates)}

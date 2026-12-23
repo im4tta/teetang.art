@@ -3,6 +3,7 @@
  * read through /api/raster and resampled onto the circle's square.
  */
 import { lonToX, latToY, plateToLonLat, type PlateBounds } from "../plate/geo";
+import { treeTops, type Tree } from "./analysis";
 import { isInside, type Shape } from "./shape";
 
 const PROXY = "/api/raster";
@@ -77,8 +78,8 @@ async function readWindow(
 const MERCATOR_HALF = 20_037_508.342789244;
 const CANOPY_ZOOM = 10;
 
-/** Tree height in metres, `size × size`, or null where it was never measured. */
-export async function loadCanopy(bounds: PlateBounds, size: number): Promise<Float32Array | null> {
+/** The files of the tree-height map that cover a square, and the square in their metres. */
+function canopyTiles(bounds: PlateBounds) {
   const n = 2 ** CANOPY_ZOOM;
   const tiles: string[] = [];
   for (let y = Math.floor(bounds.y0 * n); y <= Math.floor(bounds.y1 * n); y++) {
@@ -96,6 +97,12 @@ export async function loadCanopy(bounds: PlateBounds, size: number): Promise<Flo
     metres(bounds.x1),
     -metres(bounds.y0),
   ];
+  return { tiles, box };
+}
+
+/** Tree height in metres, `size × size`, or null where it was never measured. */
+export async function loadCanopy(bounds: PlateBounds, size: number): Promise<Float32Array | null> {
+  const { tiles, box } = canopyTiles(bounds);
   const windows = (
     await Promise.all(tiles.map((tile) => readWindow(tileUrl("canopy", tile), box, size)))
   ).filter((window) => window !== null);
@@ -117,6 +124,69 @@ export async function loadCanopy(bounds: PlateBounds, size: number): Promise<Flo
     }
   }
   return known > size * size * 0.5 ? out : null;
+}
+
+/** Up to this wide, trees are looked for in the sharpest copy of the map: 1.2 m a cell. */
+const SHARP_KM = 7;
+/** Cells per side of a piece; its edges are read twice, so that no tree is cut in two. */
+const PIECE = 1536;
+const MARGIN = 6;
+
+/** Bytes per request: the sharp copy is big, and many small requests are slow. */
+const SOURCE = { allowFullFile: false, blockSize: 512 * 1024 };
+
+/** Every tree inside the outline that the height map shows, roofs mistaken for trees included. */
+export async function loadTrees(bounds: PlateBounds, shape: Shape): Promise<Tree[]> {
+  const { tiles, box } = canopyTiles(bounds);
+  const { fromUrl } = await import("geotiff");
+  const trees: Tree[] = [];
+  const read = async (tile: string) => {
+    const probe = await fetch(tileUrl("canopy", tile), { headers: { Range: "bytes=0-0" } });
+    if (probe.status === 404) return;
+    if (probe.status !== 206) throw new Error(`raster-${probe.status}`);
+    const tiff = await fromUrl(tileUrl("canopy", tile), SOURCE);
+    const full = await tiff.getImage(0);
+    const [west, , east, north] = full.getBoundingBox();
+    let image = full;
+    if (bounds.sizeMeters > SHARP_KM * 1000) {
+      for (let k = 1; k < (await tiff.getImageCount()); k++) {
+        const other = await tiff.getImage(k);
+        if (Number(other.getBitsPerSample()) === 8 && other.getWidth() * 2 === full.getWidth())
+          image = other;
+      }
+    }
+    const [wide, high] = [image.getWidth(), image.getHeight()];
+    const cell = (east - west) / wide;
+    // The map's metres are stretched away from the equator; the ground's are not.
+    const cellM = (cell / (box[2] - box[0])) * bounds.sizeMeters;
+    const x0 = Math.max(0, Math.floor((box[0] - west) / cell));
+    const x1 = Math.min(wide, Math.ceil((box[2] - west) / cell));
+    const y0 = Math.max(0, Math.floor((north - box[3]) / cell));
+    const y1 = Math.min(high, Math.ceil((north - box[1]) / cell));
+    const piece = async (left: number, top: number) => {
+      const [a, b] = [Math.max(0, left - MARGIN), Math.max(0, top - MARGIN)];
+      const [c, d] = [
+        Math.min(wide, left + PIECE + MARGIN, x1 + MARGIN),
+        Math.min(high, top + PIECE + MARGIN, y1 + MARGIN),
+      ];
+      const [heights] = (await image.readRasters({
+        window: [a, b, c, d],
+        samples: [0],
+      })) as unknown as [ArrayLike<number>];
+      for (const { i, j, height } of treeTops(heights, c - a, cellM, MARGIN)) {
+        const u = (west + (a + i + 0.5) * cell - box[0]) / (box[2] - box[0]);
+        const v = (box[3] - (north - (b + j + 0.5) * cell)) / (box[3] - box[1]);
+        if (!isInside(shape, u, v)) continue;
+        trees.push([u, v, height]);
+      }
+    };
+    const pieces: Promise<void>[] = [];
+    for (let top = y0; top < y1; top += PIECE)
+      for (let left = x0; left < x1; left += PIECE) pieces.push(piece(left, top));
+    await Promise.all(pieces);
+  };
+  await Promise.all(tiles.map(read));
+  return trees;
 }
 
 /** About how many people live inside the outline, or null without data. */

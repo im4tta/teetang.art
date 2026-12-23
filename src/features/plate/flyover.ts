@@ -6,8 +6,11 @@
  */
 import { Vector3 } from "three";
 import type { PlateScene } from "./PlateScene";
+import { drawNorth } from "../compass/north";
 
 export interface FlyoverOptions {
+  /** Draws where north is, turning with the plate. */
+  north?: boolean;
   /** Track in plate texture coordinates; a fly-over follows it when given. */
   route: [number, number][] | null;
   title: string;
@@ -80,6 +83,7 @@ export async function recordFlyover(scene: PlateScene, options: FlyoverOptions):
     const w = source.width * scale;
     const h = source.height * scale;
     ctx.drawImage(source, (SIZE - w) / 2, (SIZE - h) / 2 - SIZE * 0.04, w, h);
+    if (options.north) drawNorth(ctx, SIZE - 84, 84, 44, scene.north);
     ctx.fillStyle = options.ink;
     ctx.textAlign = "center";
     ctx.font = `600 54px "Space Grotesk", "Kantumruy Pro", system-ui, sans-serif`;

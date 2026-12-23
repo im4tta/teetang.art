@@ -1,5 +1,6 @@
 /** The page's drawing as one picture, and as a short video that pulls the layers apart. */
 import { drawLegend, type LegendGroup } from "../legend/legend";
+import { drawNorth, northOf } from "../compass/north";
 import { videoType } from "../plate/flyover";
 import { LABEL_ROOM, drawAnnotation, type Annotation } from "./annotate";
 import type { CityScene } from "./CityScene";
@@ -17,6 +18,8 @@ export interface Sheet {
   legend: LegendGroup[] | null;
   totals: Totals[];
   credit: string;
+  /** Draws where north is. */
+  north: boolean;
 }
 
 const FACE = '"Inter", "Kantumruy Pro", "Noto Sans Khmer", system-ui, sans-serif';
@@ -88,7 +91,7 @@ export async function drawSheet(scene: CityScene, sheet: Sheet): Promise<Blob> {
   ctx.fillStyle = COLORS.paper;
   ctx.fillRect(0, 0, width, height);
   const wide = width - pad * 2;
-  const top = heading(ctx, sheet, pad, pad, scale, wide) + 40;
+  const top = heading(ctx, sheet, pad, pad, scale, wide - (sheet.north ? 220 : 0)) + 40;
   const box = { x: pad, y: 0, width: wide, columns: 3 };
   const legendHigh = sheet.legend ? drawLegend(ctx, sheet.legend, box, 1.75, COLORS.ink, true) : 0;
   const creditY = height - pad * 0.6;
@@ -109,6 +112,7 @@ export async function drawSheet(scene: CityScene, sheet: Sheet): Promise<Blob> {
     bottom: drawn - 10,
   });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (sheet.north) drawNorth(ctx, width - pad - 90, pad + 90, 90, northOf(picture.camera));
   if (sheet.legend) drawLegend(ctx, sheet.legend, { ...box, y: legendY }, 1.75, COLORS.ink);
   ctx.strokeStyle = "rgb(0 0 0 / 18%)";
   ctx.lineWidth = 2;
@@ -166,7 +170,8 @@ export async function recordCity(
     const picture = film.shoot(ease(t) * Math.PI * 2, gap * open);
     ctx.fillStyle = COLORS.paper;
     ctx.fillRect(0, 0, width, height);
-    heading(ctx, sheet, 50, 34, 1.1, width - 100);
+    heading(ctx, sheet, 50, 34, 1.1, width - (sheet.north ? 210 : 100));
+    if (sheet.north) drawNorth(ctx, width - 100, 90, 46, northOf(picture.camera));
     ctx.save();
     ctx.translate(0, top);
     ctx.drawImage(picture.canvas, 0, 0, picture.width, picture.height);

@@ -4,6 +4,7 @@
  * code that opens the same plate in 3D.
  */
 import { getQrCodeDataUrl } from "@/utils/qrCode";
+import { drawNorth } from "../compass/north";
 import type { PlateSettings } from "./plateSettings";
 
 const WIDTH = 1800;
@@ -62,6 +63,8 @@ export async function buildGiftCard(
   link: string,
   texts: { scan: string; highest: string },
   highestMetres: number | null,
+  /** Where north is in the shot, in degrees from straight up; null leaves the arrow out. */
+  north: number | null = null,
 ): Promise<Blob> {
   const canvas = Object.assign(document.createElement("canvas"), { width: WIDTH, height: HEIGHT });
   const ctx = canvas.getContext("2d")!;
@@ -90,6 +93,8 @@ export async function buildGiftCard(
     sw * scale,
     sh * scale,
   );
+
+  if (north !== null) drawNorth(ctx, 122, 122, 44, north);
 
   // Text column.
   const left = 1130;

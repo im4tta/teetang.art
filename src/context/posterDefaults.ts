@@ -45,6 +45,7 @@ const DEFAULT_FORM: PosterForm = {
   mapShape: "rectangle",
   footerStyle: "solid",
   showBorder: true,
+  showNorth: false,
   showCoordinates: true,
   showUnderline: true,
   titleAllCaps: false,

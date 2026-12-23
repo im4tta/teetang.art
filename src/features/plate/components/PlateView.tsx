@@ -3,6 +3,7 @@ import type { PlateGeometry } from "../geometry";
 import type { PlateExtras } from "../extras";
 import { PlateScene, type PlateLook } from "../PlateScene";
 import { useI18n } from "@/context/i18n/context";
+import MapCompass from "@/features/compass/MapCompass";
 
 export interface PlateViewHandle {
   snapshot: (size: number) => HTMLCanvasElement | null;
@@ -39,6 +40,8 @@ interface PlateViewProps {
   onInteract?: () => void;
   /** Called when the view is moved off centre, or brought back. */
   onPan?: (moved: boolean) => void;
+  /** Shows the compass. */
+  compass?: boolean;
 }
 
 /** The interactive 3D plate. Owns the WebGL scene for as long as it is mounted. */
@@ -60,6 +63,7 @@ const PlateView = forwardRef<PlateViewHandle, PlateViewProps>(function PlateView
     label,
     onInteract,
     onPan,
+    compass = false,
   },
   ref,
 ) {
@@ -201,6 +205,7 @@ const PlateView = forwardRef<PlateViewHandle, PlateViewProps>(function PlateView
         }}
         data-ready={scene && geometry ? "true" : "false"}
       />
+      {compass && geometry && <MapCompass scene={scene} />}
       {failed && (
         <p className="plate-stage__message" role="alert">
           {t("plate.noWebgl")}

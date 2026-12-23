@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { joinTrees, treeTops, type Tree } from "../../src/features/city/analysis";
 import { serveCity } from "./cityTiles";
 import { auditTouchSizes, expect, openEditor, test } from "./fixtures";
 import { serveTiles } from "./plateTiles";
@@ -23,6 +24,38 @@ async function save(page: Page, name: string) {
   for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
   return { name: download.suggestedFilename(), file: Buffer.concat(chunks) };
 }
+
+test("trees that stand close are told apart, and none is counted twice", () => {
+  // Three trees in a field of 1 m cells: two small ones 4 m apart, a big one, and a shrub.
+  const width = 40;
+  const heights = new Uint8Array(width * width);
+  const grow = (i: number, j: number, height: number, crown: number) => {
+    for (let b = -crown; b <= crown; b++) {
+      for (let a = -crown; a <= crown; a++) {
+        const k = (j + b) * width + i + a;
+        heights[k] = Math.max(heights[k], height - Math.round(Math.hypot(a, b)));
+      }
+    }
+  };
+  grow(10, 10, 5, 2);
+  grow(14, 10, 5, 2);
+  grow(28, 28, 18, 5);
+  heights[20 * width + 10] = 2;
+  heights[30 * width + 10] = 255;
+  const tops = treeTops(heights, width, 1, 6);
+  expect(tops.map(({ i, j }) => [i, j])).toEqual([
+    [10, 10],
+    [14, 10],
+    [28, 28],
+  ]);
+  // The first mapped tree is one of those; the second one the map from space missed.
+  const seen = tops.map(({ i, j, height }): Tree => [i / width, j / width, height]);
+  const mapped: [number, number][] = [
+    [11 / width, 10 / width],
+    [30 / width, 10 / width],
+  ];
+  expect(joinTrees(seen, mapped, width)).toHaveLength(4);
+});
 
 test.describe("city layers", () => {
   test("opens on Khan Doun Penh, cut to its border, with a legend @layout", async ({ page }) => {

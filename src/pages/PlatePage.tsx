@@ -106,6 +106,8 @@ import type { PlateDownload } from "@/features/plate/components/DownloadSheet";
 import { onSlowConnection } from "@/pages/plateLoader";
 import { reportProblem } from "@/utils/reportProblem";
 import MapLegend from "@/features/legend/MapLegend";
+import { drawNorth } from "@/features/compass/north";
+import { useNorthInPictures } from "@/features/compass/useNorthInPictures";
 import { useLegendOpen } from "@/features/legend/useLegendOpen";
 import { plateLegend } from "@/features/legend/plateLegend";
 import type { ThemeColors } from "@/services/theme/types";
@@ -730,6 +732,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
         onProgress: (progress) =>
           setRecording((current) => (current ? { ...current, progress } : current)),
         signal: controller.signal,
+        north: northInPictures,
       });
       const extension = blob.type.includes("mp4") ? "mp4" : "webm";
       await triggerDownloadBlob(blob, `teetang-flyover-${slug(plate.name)}.${extension}`);
@@ -785,6 +788,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
     };
   }, [deferred.style, deferred.theme]);
   const [legendOpen, setLegendOpen] = useLegendOpen();
+  const [northInPictures, setNorthInPictures] = useNorthInPictures();
   const legend = useMemo(
     () =>
       geometry
@@ -980,6 +984,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
   const highest = geometry ? formatMetres(geometry.max) : "";
 
   const download = async (kind: PlateDownload) => {
+    const north = northInPictures ? (viewRef.current?.scene()?.north ?? null) : null;
     if (kind === "studio") {
       writePlateDraft(plate);
       navigate("/plate/studio");
@@ -1005,6 +1010,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
           buildPlateLink(plate),
           { scan: t("plate.card.scan"), highest: t("plate.highest") },
           geometry.max,
+          north,
         );
         await triggerDownloadBlob(blob, `teetang-card-${slug(plate.name)}.png`);
         notify(t("plate.downloaded"), { tone: "success" });
@@ -1044,7 +1050,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
       if (kind === "png") {
         const shot = viewRef.current?.snapshot(window.innerWidth >= 900 ? 3072 : 2048);
         if (!shot) throw new Error("No image");
-        blob = await composePoster(shot, plate, caption, basemap?.credit ?? "");
+        blob = await composePoster(shot, plate, caption, basemap?.credit ?? "", north);
       } else if (kind === "glb") {
         const input = viewRef.current?.exportScene(2048);
         if (!input) throw new Error("No scene");
@@ -1151,6 +1157,7 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
                 label={geometry ? describePlate(t, title, geometry) : `${title} ${subtitle}`}
                 onInteract={() => setTouched(true)}
                 onPan={setPanned}
+                compass={!photo && !lesson}
               />
               {terrain.status === "loading" && (
                 <div className="plate-stage__loading" role="status">
@@ -1708,6 +1715,8 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
             onClose={() => setSheet(null)}
             satellite={basemap !== null}
             video={videoType() !== null}
+            north={northInPictures}
+            onNorth={setNorthInPictures}
           />
         )}
       </Suspense>
@@ -1729,6 +1738,7 @@ async function composePoster(
   plate: PlateSettings,
   caption: { title: string; subtitle: string },
   credit: string,
+  north: number | null,
 ): Promise<Blob> {
   const size = shot.width;
   const canvas = Object.assign(document.createElement("canvas"), {
@@ -1771,9 +1781,10 @@ async function composePoster(
       drawHeight,
     );
   }
+  const unit = size / 1000;
+  if (north !== null) drawNorth(ctx, size - 80 * unit, 80 * unit, 42 * unit, north);
   ctx.fillStyle = plate.ink;
   ctx.textAlign = "center";
-  const unit = size / 1000;
   ctx.font = `500 ${46 * unit}px "JetBrains Mono", ui-monospace, Menlo, monospace`;
   ctx.letterSpacing = `${10 * unit}px`;
   ctx.fillText(caption.title, size / 2, size + 95 * unit);

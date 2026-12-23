@@ -1,6 +1,7 @@
 /** The page as a picture: caption and flag over the model, 4:5, ready to post or frame. */
 import type { LabelFont } from "../plate/extras";
 import { drawLegend, type LegendGroup } from "../legend/legend";
+import { drawNorth } from "../compass/north";
 import type { Caption, PosterFormat } from "./reliefSettings";
 
 const FLAGS = import.meta.glob<string>("../../../node_modules/flag-icons/flags/4x3/*.svg", {
@@ -49,6 +50,8 @@ export interface PosterStyle {
   font: LabelFont;
   size: number;
   legend?: LegendGroup[] | null;
+  /** Where north is in the model, in degrees from straight up; null leaves the arrow out. */
+  north?: number | null;
 }
 const KHMER = /[\u1780-\u17ff]/;
 
@@ -150,6 +153,10 @@ export async function drawPoster(
   }
   const space = height - top - 90 - legend;
   ctx.drawImage(model(width, space), 0, top);
+  if (style.north != null) {
+    const radius = Math.min(width, height) * 0.036;
+    drawNorth(ctx, width - 90 - radius, top + radius + 10, radius, style.north);
+  }
   ctx.textAlign = "center";
   ctx.font = '400 26px "Inter", sans-serif';
   ctx.fillStyle = style.ink;
