@@ -54,6 +54,9 @@ import SwipeHintOverlay from "@/components/ui/SwipeHintOverlay";
 import { PropertyCardOverlay, ShopSignageOverlay } from "@/components/ui/PosterLayoutOverlays";
 import PosterFooterBar from "@/components/ui/PosterFooterBar";
 import { useRouteInteractions } from "@/hooks/useRouteInteractions";
+import PosterNorth from "@/features/compass/PosterNorth";
+import { halfSpots, takenSpots } from "@/features/compass/north";
+import "@/styles/compass.css";
 import { useMapBearing } from "@/hooks/useMapBearing";
 import { useMapRecenter } from "@/hooks/useMapRecenter";
 
@@ -564,6 +567,36 @@ export default function PreviewPanel() {
             />
           )}
 
+          {form.showNorth &&
+            mapVersion > 0 &&
+            (isDualCity ? (
+              <>
+                <PosterNorth
+                  key={`${mapVersion}-left`}
+                  mapRef={mapRef}
+                  shape="rectangle"
+                  aspect={Number.isFinite(aspect) && aspect > 0 ? aspect : 1}
+                  taken={halfSpots(takenSpots(form), 0)}
+                  half="left"
+                />
+                <PosterNorth
+                  key={`${mapVersion}-right`}
+                  mapRef={mapRef2}
+                  shape="rectangle"
+                  aspect={Number.isFinite(aspect) && aspect > 0 ? aspect : 1}
+                  taken={halfSpots(takenSpots(form), 1)}
+                  half="right"
+                />
+              </>
+            ) : (
+              <PosterNorth
+                key={mapVersion}
+                mapRef={mapRef}
+                shape={form.mapShape}
+                aspect={Number.isFinite(aspect) && aspect > 0 ? aspect : 1}
+                taken={takenSpots(form)}
+              />
+            ))}
           {form.showBorder && <div className="poster-border" />}
           {!isDualCity && (
             <PosterFooterBar

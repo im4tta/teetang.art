@@ -5,9 +5,9 @@ import {
   RotateIcon,
   RotateLeftIcon,
   RotateRightIcon,
-  CompassIcon,
 } from "@/components/ui/Icons";
 import { useI18n } from "@/context/i18n/context";
+import NorthNeedle from "@/features/compass/NorthNeedle";
 
 interface MapPrimaryControlsProps {
   isMapEditing: boolean;
@@ -100,17 +100,12 @@ export default function MapPrimaryControls({
             className="map-control-btn"
             onClick={onCompassReset}
             title={t("map.resetToNorth")}
+            aria-label={t("map.resetToNorth")}
             style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
           >
-            <span
-              style={{
-                display: "inline-block",
-                transform: `rotate(${-mapBearing}deg)`,
-                transition: "transform 0.3s ease",
-              }}
-            >
-              <CompassIcon />
-            </span>
+            <svg className="map-north" viewBox="-1 -1 2 2" aria-hidden="true">
+              <NorthNeedle angle={-mapBearing} ink="currentColor" />
+            </svg>
           </button>
           {isRotationEnabled && (
             <>

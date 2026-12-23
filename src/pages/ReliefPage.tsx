@@ -32,6 +32,8 @@ import {
 import { isCambodian } from "@/features/relief/cambodia";
 import { NO_FIGURE, drawOverlay, pinsFor, ranksOf } from "@/features/relief/figures";
 import MapLegend from "@/features/legend/MapLegend";
+import MapCompass from "@/features/compass/MapCompass";
+import { useNorthInPictures } from "@/features/compass/useNorthInPictures";
 import { useLegendOpen } from "@/features/legend/useLegendOpen";
 import { reliefLegend } from "@/features/legend/reliefLegend";
 import KeyFigures from "@/features/relief/KeyFigures";
@@ -90,6 +92,7 @@ function ReliefApp() {
   const [browsing, setBrowsing] = useState<"one" | "several" | null>(null);
   const [legendOpen, setLegendOpen] = useLegendOpen();
   /** Null until chosen: maps of a figure say nothing without their legend. */
+  const [northInPictures, setNorthInPictures] = useNorthInPictures();
   const [legendInPicture, setLegendInPicture] = useState<boolean | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useWheelScrollsRows(".plate-segmented, .plate-chips");
@@ -336,6 +339,7 @@ function ReliefApp() {
             font: settings.wordsFont,
             size: settings.wordsSize,
             legend: withLegend ? legend : null,
+            north: northInPictures ? scene.north : null,
           },
         );
       } else if (kind === "stl") {
@@ -457,30 +461,33 @@ function ReliefApp() {
               </p>
             </div>
           )}
-          <canvas
-            ref={canvasRef}
-            className="relief-canvas"
-            role="img"
-            tabIndex={0}
-            aria-label={`${caption.title} ${t("relief.title")}. ${t("plate.a11y.keys")}`}
-            data-ready={scene && mesh && settled ? "true" : "false"}
-            data-place={placeId}
-            onKeyDown={(event) => {
-              const moves: Record<string, [number, number, number]> = {
-                ArrowLeft: [-12, 0, 1],
-                ArrowRight: [12, 0, 1],
-                ArrowUp: [0, -6, 1],
-                ArrowDown: [0, 6, 1],
-                "+": [0, 0, 0.88],
-                "=": [0, 0, 0.88],
-                "-": [0, 0, 1.14],
-              };
-              if (event.key === "0" || event.key === "Home") scene?.resetView();
-              else if (moves[event.key]) scene?.nudge(...moves[event.key]);
-              else return;
-              event.preventDefault();
-            }}
-          />
+          <div className="relief-view">
+            <canvas
+              ref={canvasRef}
+              className="relief-canvas"
+              role="img"
+              tabIndex={0}
+              aria-label={`${caption.title} ${t("relief.title")}. ${t("plate.a11y.keys")}`}
+              data-ready={scene && mesh && settled ? "true" : "false"}
+              data-place={placeId}
+              onKeyDown={(event) => {
+                const moves: Record<string, [number, number, number]> = {
+                  ArrowLeft: [-12, 0, 1],
+                  ArrowRight: [12, 0, 1],
+                  ArrowUp: [0, -6, 1],
+                  ArrowDown: [0, 6, 1],
+                  "+": [0, 0, 0.88],
+                  "=": [0, 0, 0.88],
+                  "-": [0, 0, 1.14],
+                };
+                if (event.key === "0" || event.key === "Home") scene?.resetView();
+                else if (moves[event.key]) scene?.nudge(...moves[event.key]);
+                else return;
+                event.preventDefault();
+              }}
+            />
+            {mesh && <MapCompass scene={scene} />}
+          </div>
           {load.status === "loading" && (
             <p className="plate-stage__pill" role="status">
               <span className="plate-spinner" aria-hidden="true" />
@@ -956,6 +963,11 @@ function ReliefApp() {
                 label={t("city.save.legend")}
                 checked={withLegend}
                 onChange={setLegendInPicture}
+              />
+              <Switch
+                label={t("map.northInPictures")}
+                checked={northInPictures}
+                onChange={setNorthInPictures}
               />
               <Switch
                 label={t("relief.flag")}

@@ -65,7 +65,10 @@ export interface CityData {
   waters: number[][][];
   /** Rivers and canals mapped as lines. */
   streams: number[][];
-  trees: [number, number][];
+  /** Trees to draw: where, and their height in metres. */
+  trees: [number, number, number][];
+  /** All trees found; more than are drawn when there are very many. */
+  treeCount: number;
   /** Tree height in metres, `fine` × `fine`; null where nobody has measured it. */
   canopy: Float32Array | null;
   /** People living there; null when unknown. */

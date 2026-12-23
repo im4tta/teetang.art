@@ -5,6 +5,7 @@ import { drawRoutesOnCanvas } from "@/services/routes/rendering";
 import { routeEndpointMarkerItems } from "@/services/routes/helpers";
 import type { ExportOptions, CanvasSize } from "@/services/poster/types";
 import { applyCanvasClip } from "@/services/poster/clipShapes";
+import { drawNorth } from "@/features/compass/north";
 import { getContrastBorderColor } from "@/utils/color";
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -108,6 +109,7 @@ export async function compositeExport(
     showUnderline = true,
     coordsFormat = "decimal",
     showBorder = true,
+    north = [],
   } = options;
 
   const width = mapCanvas.width;
@@ -245,6 +247,8 @@ export async function compositeExport(
     }
   }
 
+  for (const { x, y, radius, angle } of north) drawNorth(ctx, x, y, radius, angle);
+
   ctx.restore();
 
   // 9. Outer border — theme-aware contrast, scaled to canvas size for visibility
@@ -313,6 +317,7 @@ export async function compositeDualExport(
     showUnderline = true,
     coordsFormat = "decimal",
     showBorder = true,
+    north = [],
   } = options;
 
   const width = leftCanvas.width + rightCanvas.width;
@@ -448,6 +453,8 @@ export async function compositeDualExport(
       // ignore logo load failures
     }
   }
+
+  for (const { x, y, radius, angle } of north) drawNorth(ctx, x, y, radius, angle);
 
   // 9. Outer border — theme-aware contrast, scaled to canvas size for visibility
   if (showBorder) {

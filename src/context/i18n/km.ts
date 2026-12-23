@@ -134,6 +134,8 @@ export const km: TranslationDict = {
   "map.disableRotation": "បិទការបង្វិល",
   "map.enableRotation": "បើកការបង្វិល",
   "map.resetToNorth": "ត្រឡប់ទៅជើងខាងជើង",
+  "map.northArrow": "ព្រួញទិសខាងជើង",
+  "map.northInPictures": "ព្រួញទិសខាងជើងក្នុងរូបភាព",
   zoom: "កម្រិតពង្រីក",
   close: "បិទ",
   markerSize: "ទំហំសញ្ញាសម្គាល់",
@@ -1076,6 +1078,8 @@ export const km: TranslationDict = {
   "city.legend.allSun": "ក្រោមថ្ងៃ",
   "city.legend.allShade": "ក្នុងម្លប់",
   "city.legend.park": "សួន វាល ឬស្មៅ",
+  "city.legend.treesNote":
+    "ដើមឈើខ្ពស់ជាង ៣ ម. ដែលឃើញពីលំហ ឬដែលមនុស្សបានគូសលើផែនទី។ ដើមតូចៗ និងដើមដែលមែកប៉ះគ្នា អាចរំលង។",
   "city.legend.canopy": "កម្ពស់ដើមឈើ",
   "city.legend.dry": "ស្ងួត",
   "city.legend.over": "លើស {n} ស.ម.",

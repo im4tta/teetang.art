@@ -38,6 +38,9 @@ interface DownloadSheetProps {
   satellite: boolean;
   /** Whether this browser can record a fly-over video. */
   video: boolean;
+  /** Whether pictures carry a north arrow. */
+  north: boolean;
+  onNorth: (on: boolean) => void;
 }
 
 export default function DownloadSheet({
@@ -45,6 +48,8 @@ export default function DownloadSheet({
   onClose,
   satellite,
   video,
+  north,
+  onNorth,
 }: DownloadSheetProps) {
   const { t } = useI18n();
   const [busy, setBusy] = useState<PlateDownload | null>(null);
@@ -81,6 +86,14 @@ export default function DownloadSheet({
           </button>
         ))}
       </div>
+      <label className="plate-switch">
+        <input
+          type="checkbox"
+          checked={north}
+          onChange={(event) => onNorth(event.target.checked)}
+        />
+        <span>{t("map.northInPictures")}</span>
+      </label>
       {satellite && <p className="plate-note">{t("plate.satelliteNote")}</p>}
     </PlateSheet>
   );

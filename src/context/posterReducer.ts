@@ -45,6 +45,7 @@ export interface PosterForm {
   mapShape: string;
   footerStyle: string;
   showBorder: boolean;
+  showNorth: boolean;
   showCoordinates: boolean;
   showUnderline: boolean;
   titleAllCaps: boolean;

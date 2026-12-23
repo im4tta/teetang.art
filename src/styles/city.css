@@ -119,7 +119,15 @@
   font-weight: 600;
 }
 
+/* The open list is drawn by the browser, which does not know the page is dark. */
+.city-picker option {
+  background: var(--plate-raised);
+  color: var(--plate-ink);
+}
+
 .city-picker select {
+  color: var(--plate-ink);
+  color-scheme: light dark;
   width: 100%;
   min-height: 44px;
 }

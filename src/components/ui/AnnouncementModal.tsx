@@ -399,13 +399,15 @@ export default function AnnouncementModal() {
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
-                    className="updates-next-button"
-                    onClick={() => setViewMode("details")}
-                  >
-                    {t("updates.showDetails")}
-                  </button>
+                  {totalSteps > 0 && (
+                    <button
+                      type="button"
+                      className="updates-next-button"
+                      onClick={() => setViewMode("details")}
+                    >
+                      {t("updates.showDetails")}
+                    </button>
+                  )}
                   <button type="button" className="updates-okay-button" onClick={closeModal}>
                     {t("updates.ok")}
                   </button>

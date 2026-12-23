@@ -57,6 +57,8 @@ export interface ExportOptions {
   showUnderline?: boolean;
   coordsFormat?: string;
   showBorder?: boolean;
+  /** North arrows: where each is on the canvas and which way it points. */
+  north?: { x: number; y: number; radius: number; angle: number }[];
 }
 
 export interface Typography {

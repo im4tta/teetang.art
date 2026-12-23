@@ -79,6 +79,13 @@
   margin-top: 0;
 }
 
+.relief-view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .relief-canvas {
   display: block;
   flex: 1;

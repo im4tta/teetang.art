@@ -14,6 +14,7 @@ import { getQrCodeDataUrl } from "@/utils/qrCode";
 import { resolveQrTarget } from "@/services/share/posterLink";
 import type { PosterForm } from "@/context/posterReducer";
 import type { PosterShape } from "@/services/poster/clipShapes";
+import { halfSpots, northOfMap, northSpot, takenSpots } from "@/features/compass/north";
 
 const EXPORT_KEY = "teetangart.poster.count";
 const EXPORT_TTL = 365 * 24 * 60 * 60 * 1000;
@@ -113,6 +114,10 @@ export function useExport() {
       const lat = Number(form.latitude) || 0,
         lon = Number(form.longitude) || 0;
       const qrUrl = await buildQrUrl(form);
+      const taken = takenSpots(form);
+      const north = form.showNorth
+        ? [{ ...northSpot(size.width, size.height, form.mapShape, taken), angle: northOfMap(map) }]
+        : [];
 
       if (format === "svg" && isDualCity) {
         throw new Error(
@@ -146,6 +151,7 @@ export function useExport() {
           markerIcons,
           routes: visibleRoutes,
           mapShape: form.mapShape as PosterShape,
+          north,
         });
         return {
           blob,
@@ -189,6 +195,12 @@ export function useExport() {
           routes: visibleRoutes,
           qrUrl,
           showBorder: form.showBorder,
+          north: form.showNorth
+            ? [map, map2].map((each, k) => {
+                const spot = northSpot(hw, size.height, "rectangle", halfSpots(taken, k));
+                return { ...spot, x: spot.x + k * hw, angle: northOfMap(each) };
+              })
+            : [],
           ...mediaParams(form),
         });
         finalCanvas = canvas;
@@ -219,6 +231,7 @@ export function useExport() {
           qrUrl,
           titleAlign: form.titleAlign,
           showBorder: form.showBorder,
+          north,
           ...mediaParams(form),
         });
         finalCanvas = canvas;

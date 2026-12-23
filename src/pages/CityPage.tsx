@@ -20,6 +20,8 @@ import { useWheelScrollsRows } from "@/hooks/useWheelScrollsRows";
 import { Choice, Range, Section, Switch } from "@/features/relief/controls";
 import { slug } from "@/features/relief/slug";
 import MapLegend from "@/features/legend/MapLegend";
+import MapCompass from "@/features/compass/MapCompass";
+import { useNorthInPictures } from "@/features/compass/useNorthInPictures";
 import { useLegendOpen } from "@/features/legend/useLegendOpen";
 import { videoType } from "@/features/plate/flyover";
 import { sunAt } from "@/features/city/analysis";
@@ -147,6 +149,7 @@ function CityApp() {
   const [picked, setPicked] = useState<string | null>(null);
   const [comparing, setComparing] = useState(!!settings.other);
   const [inPictures, setInPictures] = useState(true);
+  const [northInPictures, setNorthInPictures] = useNorthInPictures();
   const [plateMm, setPlateMm] = useState(160);
   const [stage, setStage] = useState(0);
   const [legendOpen, setLegendOpen] = useLegendOpen();
@@ -297,6 +300,7 @@ function CityApp() {
       legend: inPictures ? legend : null,
       totals: totalsFor(data, t),
       credit: `${credit} · teetang.art`,
+      north: northInPictures,
     };
     try {
       if (kind === "png") {
@@ -462,6 +466,7 @@ function CityApp() {
               }}
             />
             <canvas ref={wordsRef} className="city-words" aria-hidden="true" />
+            {data && <MapCompass scene={scene} />}
             {roomy && data && (
               <MapLegend
                 groups={legend}
@@ -900,6 +905,11 @@ function CityApp() {
             </p>
             <div className="plate-toggles">
               <Switch label={t("city.save.legend")} checked={inPictures} onChange={setInPictures} />
+              <Switch
+                label={t("map.northInPictures")}
+                checked={northInPictures}
+                onChange={setNorthInPictures}
+              />
             </div>
           </Section>
 
