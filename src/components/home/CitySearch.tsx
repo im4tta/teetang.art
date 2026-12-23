@@ -46,6 +46,7 @@ export default function CitySearch() {
         <Search size={22} aria-hidden="true" />
         <input
           type="search"
+          className="home-search__field"
           enterKeyHint="go"
           autoComplete="off"
           aria-label={t("home.search.label")}
@@ -57,7 +58,12 @@ export default function CitySearch() {
             setFound(null);
           }}
         />
-        <button type="submit" aria-label={t("home.search.go")} disabled={found === "searching"}>
+        <button
+          type="submit"
+          className="home-search__go"
+          aria-label={t("home.search.go")}
+          disabled={found === "searching"}
+        >
           <span>{t("home.search.go")}</span>
           <ArrowRight size={20} aria-hidden="true" />
         </button>

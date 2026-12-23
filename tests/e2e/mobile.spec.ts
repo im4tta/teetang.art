@@ -196,6 +196,23 @@ test.describe("desktop", () => {
   // A computer with a mouse: the wide-screen styles apply, unlike on the phones above.
   test.use({ viewport: { width: 1400, height: 850 }, isMobile: false, hasTouch: false });
 
+  test("the home page keeps its place when the editor's styles arrive", async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/EditorPage.*\.css/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/");
+    const sheet = page.waitForResponse(/EditorPage.*\.css/);
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    release();
+    await sheet;
+    await page.waitForTimeout(500);
+    // The page may settle by a pixel or two.
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - 1500)).toBeLessThan(20);
+  });
+
   test("the home page scrolls with the wheel and Go to top brings it back", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".home-hero-title")).toBeVisible();

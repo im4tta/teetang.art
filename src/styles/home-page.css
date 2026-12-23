@@ -1299,7 +1299,7 @@ html[data-display-mode="standalone"] .home-page {
 }
 
 /* Said twice over: the editor, fetched in the background, styles every field and button. */
-.home-search .home-search__box input[type="search"][type] {
+.home-search .home-search__box .home-search__field {
   flex: 1;
   min-width: 0;
   height: 52px;
@@ -1313,12 +1313,12 @@ html[data-display-mode="standalone"] .home-page {
   font-size: 18px;
 }
 
-.home-search .home-search__box input[type="search"]::placeholder {
+.home-search .home-search__box .home-search__field::placeholder {
   color: var(--home-text-secondary);
   opacity: 1;
 }
 
-.home-search .home-search__box button[type="submit"] {
+.home-search .home-search__box .home-search__go {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1377,7 +1377,7 @@ html[data-display-mode="standalone"] .home-page {
   cursor: default;
 }
 
-.home-search .home-search__found :is(a, button[type]):is(:hover, :focus-visible) {
+.home-search .home-search__found :is(a, button):is(:hover, :focus-visible) {
   background: var(--home-bg-primary);
 }
 
@@ -1508,7 +1508,7 @@ html[data-display-mode="standalone"] .home-page {
 }
 
 @media (max-width: 480px) {
-  .home-search .home-search__box button span {
+  .home-search .home-search__box .home-search__go span {
     display: none;
   }
 }

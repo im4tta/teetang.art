@@ -106,9 +106,9 @@ test.describe("type your city", () => {
       .locator(".home-search :is(a, button, input), .home-nav-container > button")
       .evaluateAll((all) =>
         all
-          .map((element) => ({ box: element.getBoundingClientRect(), text: element.textContent }))
+          .map((element) => ({ box: element.getBoundingClientRect(), name: element.className }))
           .filter(({ box }) => box.width && (box.height < 44 || box.width < 44))
-          .map(({ text }) => text),
+          .map(({ box, name }) => `${name} ${box.width}x${box.height}`),
       );
     expect(small).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

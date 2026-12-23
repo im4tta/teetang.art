@@ -63,16 +63,16 @@
    ══════════════════════════════════════════════════════════ */
 
 @media (min-width: 769px) and (hover: hover) and (pointer: fine) {
-  /* ── Prevent body scroll only when app-shell is active ── */
+  /* ── The editor fills the window and does not scroll. Only the editor: the home
+     page loads these styles in the background, and must not jump to its top. ── */
 
   html:has(.app-shell),
   body:has(.app-shell) {
+    height: 100%;
     overflow: hidden;
   }
 
-  html,
-  body,
-  #root {
+  #root:has(.app-shell) {
     height: 100%;
   }
 

@@ -191,16 +191,7 @@ function CarouselFeatured() {
   );
 }
 
-/**
- * On desktop the page scrolls inside <body> (the editor's full-height layout
- * gives html and body a fixed height), not the window, so scroll whichever
- * one has actually moved.
- */
-function scrollToTop() {
-  for (const element of [document.scrollingElement, document.body]) {
-    if (element && element.scrollTop > 0) element.scrollTo({ top: 0, behavior: "smooth" });
-  }
-}
+const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
 function LanguageButton({ className = "" }) {
   const { lang, toggleLang } = useI18n();
