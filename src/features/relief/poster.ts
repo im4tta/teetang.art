@@ -1,5 +1,6 @@
 /** The page as a picture: caption and flag over the model, 4:5, ready to post or frame. */
 import type { LabelFont } from "../plate/extras";
+import { drawLegend, type LegendGroup } from "../legend/legend";
 import type { Caption, PosterFormat } from "./reliefSettings";
 
 const FLAGS = import.meta.glob<string>("../../../node_modules/flag-icons/flags/4x3/*.svg", {
@@ -47,6 +48,7 @@ export interface PosterStyle {
   words: boolean;
   font: LabelFont;
   size: number;
+  legend?: LegendGroup[] | null;
 }
 const KHMER = /[\u1780-\u17ff]/;
 
@@ -135,7 +137,18 @@ export async function drawPoster(
   if (style.words) line(caption.line, 56 * unit, 500, 0.05, at(690));
 
   const top = style.words ? at(760) : 90;
-  const space = height - top - 90;
+  // The legend stands along the bottom, in as many columns as it has groups.
+  let legend = 0;
+  if (style.legend?.length) {
+    const columns = Math.min(style.legend.length, width > height ? 4 : 3);
+    const scale = width > height ? 1.8 : 2.2;
+    const wide = Math.min(width * 0.88, columns * 330 * scale);
+    const box = { x: (width - wide) / 2, y: 0, width: wide, columns };
+    legend = drawLegend(ctx, style.legend, box, scale, style.ink, true);
+    box.y = height - 90 - legend;
+    drawLegend(ctx, style.legend, box, scale, style.ink);
+  }
+  const space = height - top - 90 - legend;
   ctx.drawImage(model(width, space), 0, top);
   ctx.textAlign = "center";
   ctx.font = '400 26px "Inter", sans-serif';

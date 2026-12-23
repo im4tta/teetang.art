@@ -22,6 +22,7 @@ import {
   ExternalLink,
   Map as MapIcon,
   Languages,
+  Layers,
   QrCode,
   ArrowRight,
   Zap,
@@ -353,9 +354,9 @@ export default function HomePage() {
       {/* Hero */}
       <section className="home-hero">
         <div className="container">
-          <Link to="/relief" className="home-new-pill">
-            <span className="home-new-pill__tag">ថ្មី 2.5</span>
-            <span>ពិភពលោកជា 3D · ប្រៀបធៀបប្រទេស · បោះពុម្ព 3D បាន</span>
+          <Link to="/city" className="home-new-pill">
+            <span className="home-new-pill__tag">ថ្មី 2.6</span>
+            <span>ស្រទាប់ទីក្រុង 3D · ទឹកភ្លៀង ផ្លូវ ម្លប់ និងអគារ</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
           <div className="home-badge">
@@ -381,7 +382,10 @@ export default function HomePage() {
               <Mountain size={20} /> ផ្ទាំងដី 3D
             </Link>
             <Link to="/relief" className="home-btn home-btn-secondary">
-              <Globe2 size={20} /> ផែនទីប្រទេស និងខេត្ត 3D · ថ្មី
+              <Globe2 size={20} /> ផែនទីប្រទេស និងខេត្ត 3D
+            </Link>
+            <Link to="/city" className="home-btn home-btn-secondary">
+              <Layers size={20} /> ស្រទាប់ទីក្រុង 3D · ថ្មី
             </Link>
             <a
               href={REPO_URL}

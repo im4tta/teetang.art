@@ -44,6 +44,9 @@ import {
   formatLayoutDimensions,
   getLayoutOption,
 } from "@/services/layout/layoutRepository";
+import MapLegend from "@/features/legend/MapLegend";
+import { useLegendOpen } from "@/features/legend/useLegendOpen";
+import { posterLegend } from "@/features/legend/posterLegend";
 import { themeOptions } from "@/services/theme/themeRepository";
 import { useSwipeGestures } from "@/hooks/useSwipeGestures";
 import PosterInfoBadge from "@/components/ui/PosterInfoBadge";
@@ -114,6 +117,8 @@ export default function PreviewPanel() {
   } | null>(null);
   const [badgeVisible, setBadgeVisible] = useState(true);
   const isMobileViewport = useMobileViewport();
+  // On a phone the poster fills the screen, so its legend waits to be asked for.
+  const [legendOpen, setLegendOpen] = useLegendOpen(!isMobileViewport);
   // Bumped each time a map instance is created so map-bound listeners attach.
   const [mapVersion, setMapVersion] = useState(0);
   const handleMapReady = useCallback(() => setMapVersion((v) => v + 1), []);
@@ -584,6 +589,24 @@ export default function PreviewPanel() {
           swipeHandlers={swipeHandlers}
         />
       </div>
+
+      <MapLegend
+        groups={posterLegend(
+          form,
+          isDualCity
+            ? [
+                { colors: effectiveTheme, name: cityLabel },
+                { colors: effectiveTheme2, name: form.displayCity2 || form.location2 || "Paris" },
+              ]
+            : [{ colors: effectiveTheme, name: cityLabel }],
+          state.routes,
+          state.markers,
+          t,
+        )}
+        open={legendOpen}
+        onOpen={setLegendOpen}
+        className="map-legend--poster"
+      />
 
       <PosterInfoBadge
         form={form}

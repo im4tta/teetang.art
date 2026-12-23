@@ -105,6 +105,10 @@ import type { AreaChange } from "@/features/plate/components/AreaPicker";
 import type { PlateDownload } from "@/features/plate/components/DownloadSheet";
 import { onSlowConnection } from "@/pages/plateLoader";
 import { reportProblem } from "@/utils/reportProblem";
+import MapLegend from "@/features/legend/MapLegend";
+import { useLegendOpen } from "@/features/legend/useLegendOpen";
+import { plateLegend } from "@/features/legend/plateLegend";
+import type { ThemeColors } from "@/services/theme/types";
 import "@/styles/plate.css";
 
 const AreaPicker = lazy(() => import("@/features/plate/components/AreaPicker"));
@@ -768,6 +772,54 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
 
   const drapeReady = drape?.status === "ready" ? drape.value : null;
   // While imagery loads, or if it fails, the plate shows its line drawing.
+  // The Map style takes a poster theme's colours; its file only loads when it is needed.
+  const [theme, setTheme] = useState<ThemeColors | null>(null);
+  useEffect(() => {
+    if (deferred.style !== "map") return;
+    let wanted = true;
+    void import("@/services/theme/themeRepository").then(
+      ({ getTheme }) => wanted && setTheme(getTheme(deferred.theme)),
+    );
+    return () => {
+      wanted = false;
+    };
+  }, [deferred.style, deferred.theme]);
+  const [legendOpen, setLegendOpen] = useLegendOpen();
+  const legend = useMemo(
+    () =>
+      geometry
+        ? plateLegend(
+            {
+              plate: deferred,
+              ground: geometry,
+              theme,
+              tracks: tracks.length,
+              graded: !!trail?.segments.length,
+              measuring: !!measure,
+              lakes: !!waterReady,
+              roads: !!roadMap,
+              buildings: !!buildingMap,
+              rain: !!rain,
+              view: !!view,
+            },
+            t,
+          )
+        : [],
+    [
+      geometry,
+      deferred,
+      theme,
+      tracks,
+      trail,
+      measure,
+      waterReady,
+      roadMap,
+      buildingMap,
+      rain,
+      view,
+      t,
+    ],
+  );
   const look = useMemo(
     () => ({
       style: needsDrape && !drapeReady ? ("drawing" as const) : plate.style,
@@ -1306,6 +1358,14 @@ function PlateApp({ embed = false }: { embed?: boolean }) {
               : ""}
           </p>
         </section>
+        {mode === "plate" && !photo && !lesson && (
+          <MapLegend
+            groups={legend}
+            open={legendOpen}
+            onOpen={setLegendOpen}
+            className="map-legend--over"
+          />
+        )}
 
         {!embed && (
           <section

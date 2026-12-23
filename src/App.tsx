@@ -8,6 +8,7 @@ import { loadPlatePage } from "@/pages/plateLoader";
 const EditorPage = lazy(loadEditorPage);
 const PlatePage = lazy(loadPlatePage);
 const StudioPage = lazy(() => import("@/pages/StudioPage"));
+const CityPage = lazy(() => import("@/pages/CityPage"));
 const ReliefPage = lazy(() => import("@/pages/ReliefPage"));
 const ReliefStudioPage = lazy(() => import("@/pages/ReliefStudioPage"));
 const TranslationsPage = lazy(() => import("@/pages/TranslationsPage"));
@@ -55,6 +56,14 @@ export default function App() {
           element={
             <Suspense fallback={<RouteLoadingFallback label="Opening the STL Studio…" />}>
               <StudioPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/city"
+          element={
+            <Suspense fallback={<RouteLoadingFallback label="Opening City Layers…" />}>
+              <CityPage />
             </Suspense>
           }
         />

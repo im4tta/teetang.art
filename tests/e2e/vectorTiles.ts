@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
  * tested offline. Spec: https://github.com/mapbox/vector-tile-spec
  */
 
-const varint = (value: number): number[] => {
+export const varint = (value: number): number[] => {
   const out: number[] = [];
   let v = value >>> 0;
   while (v > 0x7f) {
@@ -16,15 +16,16 @@ const varint = (value: number): number[] => {
   out.push(v);
   return out;
 };
-const zigzag = (n: number) => (n << 1) ^ (n >> 31);
+export const zigzag = (n: number) => (n << 1) ^ (n >> 31);
 const field = (number: number, wire: number) => varint((number << 3) | wire);
-const bytes = (number: number, data: number[]) => [
+export const bytes = (number: number, data: number[]) => [
   ...field(number, 2),
   ...varint(data.length),
   ...data,
 ];
-const text = (number: number, value: string) => bytes(number, [...Buffer.from(value, "utf8")]);
-const uint = (number: number, value: number) => [...field(number, 0), ...varint(value)];
+export const text = (number: number, value: string) =>
+  bytes(number, [...Buffer.from(value, "utf8")]);
+export const uint = (number: number, value: number) => [...field(number, 0), ...varint(value)];
 
 /** A closed square polygon in tile coordinates (0..4096). */
 function squareGeometry(x0: number, y0: number, x1: number, y1: number): number[] {

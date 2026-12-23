@@ -1,0 +1,299 @@
+/* The key to a map: paper in both themes, like the maps it explains. */
+.map-legend {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  box-sizing: border-box;
+  color: #2b2b2a;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.map-legend__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(0 0 0 / 14%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 94%);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-legend__toggle:focus-visible {
+  outline: 2px solid #b3263a;
+  outline-offset: 2px;
+}
+
+.map-legend__arrow {
+  transition: transform 160ms;
+}
+
+.map-legend[data-open="false"] .map-legend__arrow {
+  transform: rotate(180deg);
+}
+
+.map-legend__body {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgb(0 0 0 / 10%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 94%);
+}
+
+.map-legend__body[hidden] {
+  display: none;
+}
+
+.map-legend h3 {
+  margin: 0 0 5px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.map-legend ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-legend li > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.map-legend li > em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.map-legend li > b {
+  flex: none;
+  width: 18px;
+  text-align: center;
+}
+
+.map-legend li > i[data-kind] {
+  flex: none;
+  width: 18px;
+  height: 14px;
+}
+
+.map-legend i[data-kind="swatch"] {
+  border-radius: 3px;
+  background: var(--mark);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 22%);
+}
+
+.map-legend i[data-kind="dot"] {
+  background: radial-gradient(circle, var(--mark) 5px, transparent 5.6px);
+}
+
+.map-legend i[data-kind="line"] {
+  background: linear-gradient(var(--mark), var(--mark)) center / 100% 4px no-repeat;
+}
+
+.map-legend i[data-kind="dash"] {
+  background: repeating-linear-gradient(90deg, var(--mark) 0 5px, transparent 5px 8px) center / 100%
+    4px no-repeat;
+}
+
+.map-legend .map-legend__ramp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 8px;
+}
+
+.map-legend__ramp > i {
+  grid-column: 1 / -1;
+  height: 9px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%);
+}
+
+.map-legend__ramp > span:nth-of-type(2) {
+  text-align: right;
+}
+
+.map-legend__ramp > small {
+  grid-column: 1 / -1;
+}
+
+.map-legend p,
+.map-legend small {
+  margin: 4px 0 0;
+  color: #5c5a55;
+  font-size: 12px;
+}
+
+/* Beside the map on a phone: one row that scrolls sideways, so the map keeps its room. */
+.map-legend--over .map-legend__body {
+  max-height: 172px;
+  overflow: auto;
+}
+
+.plate-main,
+.studio-main {
+  position: relative;
+}
+
+.city-view {
+  --legend-bottom: 12px;
+  --legend-left: 12px;
+}
+
+@media (max-width: 899px) {
+  .map-legend--over {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .map-legend--over .map-legend__body {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* Open, its arrow is enough: the words would take the legend's room. */
+  .map-legend--over[data-open="true"] .map-legend__toggle {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .map-legend--over[data-open="true"] .map-legend__toggle svg:first-child {
+    display: none;
+  }
+
+  .map-legend--over[data-open="true"] .map-legend__toggle span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Over the lower left of the map where there is room; under it on a phone. */
+.map-legend--over {
+  margin: 0 8px 8px;
+}
+
+.map-legend--over .map-legend__body {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+
+@media (min-width: 900px) {
+  .map-legend--over {
+    position: absolute;
+    bottom: var(--legend-bottom, 28px);
+    left: var(--legend-left, 28px);
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    width: 236px;
+    max-height: var(--legend-high, calc(100% - 24px));
+    margin: 0;
+    pointer-events: none;
+  }
+
+  .map-legend--over > * {
+    pointer-events: auto;
+  }
+
+  .map-legend--over .map-legend__body {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    box-sizing: border-box;
+    max-height: none;
+    margin: 0 0 6px;
+    overflow-y: auto;
+  }
+
+  .plate-main {
+    --legend-bottom: 64px;
+    --legend-left: 12px;
+    --legend-high: calc(60% - 64px);
+  }
+
+  .studio-main {
+    --legend-bottom: 116px;
+    --legend-high: 52%;
+  }
+
+  /* Above the slider that cuts through the model, and the model's size. */
+  .map-legend--studio {
+    --legend-bottom: 112px;
+  }
+
+  .city-view {
+    --legend-high: calc(100% - 100px);
+  }
+}
+
+/* The poster editor is dark and full of controls: the legend keeps to a corner. */
+.map-legend--poster {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: min(236px, calc(100% - 24px));
+  max-height: 60%;
+}
+
+.map-legend--poster .map-legend__body {
+  box-sizing: border-box;
+  width: 210px;
+  max-width: 100%;
+  overflow-y: auto;
+}
+
+/* Wide enough for the legend's button to stand beside the tools. */
+@media (min-width: 1240px) {
+  .studio-main {
+    --legend-bottom: 52px;
+  }
+}
+
+@media (min-width: 900px) {
+  /* The pull-apart slider has this corner. */
+  .plate-main:has(.plate-stage__layers) {
+    --legend-bottom: 132px;
+  }
+
+  /* The hike's cards take the bottom, so the legend hangs from the top. */
+  .plate-main:has(.trail-dock) .map-legend--over {
+    top: 68px;
+    bottom: auto;
+    flex-direction: column;
+    max-height: 46%;
+  }
+
+  .plate-main:has(.trail-dock) .map-legend--over .map-legend__body {
+    margin: 6px 0 0;
+  }
+}

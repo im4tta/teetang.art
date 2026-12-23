@@ -515,7 +515,7 @@ function paintCatchment({
 }
 
 /** Slope bands as translucent colours; level ground stays clear. */
-const SLOPE_COLORS: [number, number, number, number][] = [
+export const SLOPE_COLORS: [number, number, number, number][] = [
   [0, 0, 0, 0],
   [250, 204, 21, 95],
   [249, 115, 22, 140],

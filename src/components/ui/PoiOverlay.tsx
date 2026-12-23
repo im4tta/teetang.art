@@ -2,6 +2,7 @@ import type { GeoJSONSource } from "maplibre-gl";
 import type { Feature } from "geojson";
 import { useEffect, useRef } from "react";
 import type { MapInstanceRef } from "@/services/map/types";
+import { POI_COLORS } from "@/features/legend/poiColors";
 
 const POI_QUERIES: Record<string, string> = {
   poiSchools: `node["amenity"="school"]({{bbox}});node["amenity"="kindergarten"]({{bbox}});`,
@@ -9,14 +10,6 @@ const POI_QUERIES: Record<string, string> = {
   poiMarkets: `node["shop"="supermarket"]({{bbox}});node["amenity"="marketplace"]({{bbox}});`,
   poiBanks: `node["amenity"="bank"]({{bbox}});node["amenity"="atm"]({{bbox}});`,
   poiRestaurants: `node["amenity"="restaurant"]({{bbox}});node["amenity"="cafe"]({{bbox}});`,
-};
-
-const POI_COLORS: Record<string, string> = {
-  poiSchools: "#4F46E5",
-  poiHospitals: "#EF4444",
-  poiMarkets: "#F59E0B",
-  poiBanks: "#10B981",
-  poiRestaurants: "#EC4899",
 };
 
 const POI_LABELS: Record<string, string> = {

@@ -114,9 +114,21 @@ const RAMPS: Record<"green" | "desert", { low: Ramp; steep: Rgb }> = {
     steep: rgb("#8a5c3c"),
   },
 };
+/** Low to high ground of the painted looks, for their legends. */
+export const RAMP_COLORS = {
+  green: RAMPS.green.low.map(([, color]) => `rgb(${color.join(" ")})`),
+  desert: RAMPS.desert.low.map(([, color]) => `rgb(${color.join(" ")})`),
+};
+/** What water, roads and cities look like unless they have a colour of their own. */
+export const SURFACE_COLORS = {
+  sea: "#15567f",
+  water: "#2f7f9d",
+  road: "#e9e4d8",
+  city: "#b6afa2",
+};
 const SHALLOW = rgb("#3f9db0");
-const DEEP = rgb("#15567f");
-const FRESH = rgb("#2f7f9d");
+const DEEP = rgb(SURFACE_COLORS.sea);
+const FRESH = rgb(SURFACE_COLORS.water);
 const SNOW = rgb("#f4f6f6");
 
 function ramp(stops: Ramp, t: number): Rgb {
@@ -220,7 +232,7 @@ export function paintSurface(input: PaintInput, size: number): HTMLCanvasElement
   const chosen = (hex: string, fallback: Rgb) => (hex ? rgb(`#${hex}`) : fallback);
   const { colors } = input;
   const fresh = chosen(colors.water, FRESH);
-  const roadway = chosen(colors.road, rgb("#e9e4d8"));
+  const roadway = chosen(colors.road, rgb(SURFACE_COLORS.road));
   const city = colors.city ? rgb(`#${colors.city}`) : null;
   const deep = chosen(colors.sea, DEEP);
   const shallow = colors.sea ? mix(deep, [255, 255, 255], 0.3) : SHALLOW;

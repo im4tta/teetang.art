@@ -275,8 +275,9 @@ function readNominatim(entry: NominatimPlace): FoundPlace | null {
   };
 }
 
-const NOMINATIM_FIELDS =
-  "format=jsonv2&polygon_geojson=1&polygon_threshold=0.0005&addressdetails=1&extratags=1&namedetails=1&accept-language=en";
+/** `detail` is how far, in degrees, an outline may stray from the true border. */
+const nominatimFields = (detail = 0.0005) =>
+  `format=jsonv2&polygon_geojson=1&polygon_threshold=${detail}&addressdetails=1&extratags=1&namedetails=1&accept-language=en`;
 const found = new Map<string, FoundPlace>();
 
 const keep = (entries: NominatimPlace[]) => {
@@ -286,8 +287,12 @@ const keep = (entries: NominatimPlace[]) => {
 };
 
 /** Cities, districts and other areas with a border. Asked once per search, never while typing. */
-export async function searchOsmPlaces(query: string, signal?: AbortSignal): Promise<FoundPlace[]> {
-  const url = `${NOMINATIM}/search?${NOMINATIM_FIELDS}&limit=6&q=${encodeURIComponent(query)}`;
+export async function searchOsmPlaces(
+  query: string,
+  signal?: AbortSignal,
+  detail?: number,
+): Promise<FoundPlace[]> {
+  const url = `${NOMINATIM}/search?${nominatimFields(detail)}&limit=6&q=${encodeURIComponent(query)}`;
   return keep(await getJson<NominatimPlace[]>(url, signal));
 }
 
@@ -296,7 +301,7 @@ export async function placeAt(lat: number, lon: number): Promise<string | null> 
   // About a kilometre is close enough to find a province; no need to send more.
   const at = `lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
   const entry = await getJson<NominatimPlace>(
-    `${NOMINATIM}/reverse?${NOMINATIM_FIELDS}&zoom=5&${at}`,
+    `${NOMINATIM}/reverse?${nominatimFields()}&zoom=5&${at}`,
   );
   // The outline that ships with the app, when it has this province.
   const iso = entry.address?.["ISO3166-2-lvl4"];
@@ -311,13 +316,14 @@ export const loadShapes = (file: string, signal?: AbortSignal) =>
 export async function loadPlace(
   id: string,
   signal?: AbortSignal,
+  detail?: number,
 ): Promise<{ place: ReliefPlace; rings: Rings }> {
   if (isOsmId(id)) {
     const known = found.get(id);
     if (known) return known;
     const [entry] = keep(
       await getJson<NominatimPlace[]>(
-        `${NOMINATIM}/lookup?${NOMINATIM_FIELDS}&osm_ids=${id}`,
+        `${NOMINATIM}/lookup?${nominatimFields(detail)}&osm_ids=${id}`,
         signal,
       ),
     );

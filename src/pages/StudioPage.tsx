@@ -83,6 +83,9 @@ import {
   writePrintSettings,
   type PrintSettings,
 } from "@/features/studio/studioSettings";
+import MapLegend from "@/features/legend/MapLegend";
+import { useLegendOpen } from "@/features/legend/useLegendOpen";
+import { bandLegend } from "@/features/legend/reliefLegend";
 import "@/styles/plate.css";
 import "@/styles/studio.css";
 
@@ -440,6 +443,15 @@ function StudioApp() {
     if (scene && geometry) scene.setModel({ parts, widthMm, lift, reach });
   }, [scene, geometry, parts, widthMm, lift, reach]);
 
+  const [legendOpen, setLegendOpen] = useLegendOpen();
+  const legend = useMemo(
+    () =>
+      geometry
+        ? [bandLegend(print.colors.slice(0, print.bands), changes, terrainBottom, terrainTop, t)]
+        : [],
+    [geometry, print.colors, print.bands, changes, terrainBottom, terrainTop, t],
+  );
+
   useEffect(() => {
     scene?.setBands(print.colors.slice(0, print.bands), changes);
   }, [scene, print.colors, print.bands, changes]);
@@ -722,6 +734,12 @@ function StudioApp() {
             <output>{section === null ? t("studio.sectionOff") : mm(section)}</output>
           </label>
         </section>
+        <MapLegend
+          groups={legend}
+          open={legendOpen}
+          onOpen={setLegendOpen}
+          className="map-legend--over map-legend--studio"
+        />
 
         <section className="studio-panel">
           <div className="plate-place">

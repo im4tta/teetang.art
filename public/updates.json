@@ -1,5 +1,67 @@
 [
   {
+    "version": "2.6.0",
+    "date": "2026-12-23",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "City Layers, and a legend on every map",
+      "titleKm": "ស្រទាប់ទីក្រុង និងកំណត់សម្គាល់លើគ្រប់ផែនទី",
+      "image": "/assets/updates/city-layers.webp",
+      "link": "/city",
+      "linkLabel": "Pull a city apart",
+      "linkLabelKm": "បំបែកទីក្រុងជាស្រទាប់",
+      "points": [
+        {
+          "type": "new",
+          "text": "Any khan, sangkat or district in the world, cut to its border and pulled apart: ground, rain, streets, greenery and buildings.",
+          "km": "ខណ្ឌ សង្កាត់ ឬស្រុកណាមួយលើពិភពលោក កាត់តាមព្រំប្រទល់ ហើយបំបែកជាស្រទាប់៖ ដី ទឹកភ្លៀង ផ្លូវ ភាពបៃតង និងអគារ។"
+        },
+        {
+          "type": "new",
+          "text": "See where rain may collect, which streets carry the most trips, how far 15 minutes on foot takes you, and where there is shade.",
+          "km": "មើលកន្លែងដែលទឹកភ្លៀងអាចដក់ ផ្លូវដែលប្រើច្រើនជាងគេ ចម្ងាយដើរ ១៥ នាទី និងកន្លែងមានម្លប់។"
+        },
+        {
+          "type": "new",
+          "text": "Compare two places side by side, and save a poster, a short video or one 3D-print plate per layer.",
+          "km": "ប្រៀបធៀបកន្លែងពីរទន្ទឹមគ្នា ហើយរក្សាទុកជាផ្ទាំងរូប វីដេអូខ្លី ឬបន្ទះបោះពុម្ព 3D មួយក្នុងមួយស្រទាប់។"
+        },
+        {
+          "type": "new",
+          "text": "Every map now has a legend beside it. Hide it with one tap, and it stays hidden on the other maps too.",
+          "km": "គ្រប់ផែនទីមានកំណត់សម្គាល់នៅជិត។ ចុចម្តងដើម្បីលាក់ ហើយវានៅលាក់លើផែនទីផ្សេងទៀតដែរ។"
+        }
+      ]
+    },
+    "steps": [
+      {
+        "title": "A legend on every map",
+        "km": "កំណត់សម្គាល់លើគ្រប់ផែនទី",
+        "image": "/assets/updates/map-legend.webp",
+        "link": "/relief?place=KH&look=data&m=pop",
+        "linkLabel": "See it on a map",
+        "linkLabelKm": "មើលលើផែនទី",
+        "points": [
+          {
+            "type": "new",
+            "text": "It lists only what the map shows: colours with their values, lines, symbols and layers.",
+            "km": "វាបង្ហាញតែអ្វីដែលមានលើផែនទី៖ ពណ៌ និងតម្លៃ ខ្សែ សញ្ញា និងស្រទាប់។"
+          },
+          {
+            "type": "new",
+            "text": "On relief maps you can put it in the saved picture too.",
+            "km": "លើផែនទី 3D អ្នកអាចដាក់វាក្នុងរូបភាពដែលរក្សាទុកដែរ។"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.5.0",
     "date": "2026-12-23",
     "labels": {
