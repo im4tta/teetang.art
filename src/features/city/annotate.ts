@@ -4,6 +4,7 @@ import type { Note } from "./describe";
 import { COLORS } from "./paint";
 import { ringsOf } from "./shape";
 import type { CityData } from "./types";
+import { wrap } from "./wrap";
 
 const FACE = '"Inter", "Kantumruy Pro", "Noto Sans Khmer", system-ui, sans-serif';
 const NUMBERS = '"JetBrains Mono", "Kantumruy Pro", ui-monospace, monospace';
@@ -138,27 +139,50 @@ export function drawAnnotation(
 
   ctx.textAlign = "left";
   const left = picture.width - (LABEL_ROOM[style] - (wide ? 16 : 10)) * scale;
-  const size = wide ? 14 : 11;
-  const heightOf = (note: Note) =>
-    (wide
-      ? 20 + note.lines.length * 15 + (note.bars ? 26 : 0)
-      : 14 + Math.min(1, note.lines.length) * 12) * scale;
+  const size = wide ? 14 : 12;
+  const small = wide ? 12 : 11;
+  const step = wide ? 15 : 14;
+  const titleStep = wide ? 17 : 15;
+  const numberFont = `700 ${size * scale}px ${NUMBERS}`;
+  const titleFont = `700 ${size * scale}px ${FACE}`;
+  const lineFont = `500 ${small * scale}px ${FACE}`;
+  ctx.font = numberFont;
+  const shift = ctx.measureText("00").width + 6 * scale;
+  const room = picture.width - left - 4 * scale;
+  const broken = (text: string, font: string, width: number, most: number) => {
+    ctx.font = font;
+    return wrap(text, (part) => ctx.measureText(part).width <= width, most);
+  };
+  /** A note's words in lines of the room there is, and how high they stand. */
+  const setOut = (note: Note, most: number) => {
+    const title = broken(note.title, titleFont, room - shift, most);
+    const lines = (wide ? note.lines : note.lines.slice(0, 1)).flatMap((text) =>
+      broken(text, lineFont, room, most),
+    );
+    const bars = note.bars && wide ? 26 : 0;
+    const high = title.length * titleStep + lines.length * step + bars + 3;
+    return { title, lines, high: high * scale };
+  };
   // From the top layer down, each as near its disc as the ones above allow.
   const rows = own
     .map((note) => ({ note, dot: rim(scene, slot, note, cities[slot], picture) }))
     .filter((row) => row.dot !== null)
     .reverse();
   const gap = (wide ? 10 : 5) * scale;
+  // Many layers in a low picture: one line each, so that none stands on another.
+  let words = rows.map(({ note }) => setOut(note, 2));
+  if (words.reduce((sum, { high }) => sum + high + gap, -gap) > area.bottom - area.top)
+    words = rows.map(({ note }) => setOut(note, 1));
   let next = area.top;
-  const tops = rows.map(({ note, dot }) => {
+  const tops = rows.map(({ dot }, k) => {
     const top = Math.max(next, dot![1] - 9 * scale);
-    next = top + heightOf(note) + gap;
+    next = top + words[k].high + gap;
     return top;
   });
   // Pushed off the bottom: move everything up as far as needed.
   let floor = area.bottom;
   for (let k = rows.length - 1; k >= 0; k--) {
-    tops[k] = Math.min(tops[k], floor - heightOf(rows[k].note));
+    tops[k] = Math.min(tops[k], floor - words[k].high);
     floor = tops[k] - gap;
   }
   rows.forEach(({ note, dot }, k) => {
@@ -174,25 +198,18 @@ export function drawAnnotation(
     ctx.beginPath();
     ctx.arc(dot![0], dot![1], 3 * scale, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = `700 ${size * scale}px ${NUMBERS}`;
-    const number = String(rows.length - k).padStart(2, "0");
-    halo(number, left, y + 5 * scale, COLORS.accent);
-    const shift = ctx.measureText(number).width + 6 * scale;
-    ctx.font = `700 ${size * scale}px ${FACE}`;
-    const room = picture.width - left - shift - 4 * scale;
-    halo(fit(ctx, note.title, room), left + shift, y + 5 * scale, COLORS.ink);
-    ctx.font = `500 ${(wide ? 12 : 10) * scale}px ${FACE}`;
-    const lines = wide ? note.lines : note.lines.slice(0, 1);
-    lines.forEach((text, n) =>
-      halo(
-        fit(ctx, text, picture.width - left - 4 * scale),
-        left,
-        y + (wide ? 21 + n * 15 : 17) * scale,
-        "#55534d",
-      ),
+    ctx.font = numberFont;
+    halo(String(rows.length - k).padStart(2, "0"), left, y + 5 * scale, COLORS.accent);
+    const { title, lines } = words[k];
+    ctx.font = titleFont;
+    title.forEach((text, n) =>
+      halo(text, left + shift, y + (5 + n * titleStep) * scale, COLORS.ink),
     );
+    ctx.font = lineFont;
+    const under = 5 + (title.length - 1) * titleStep + step + (wide ? 1 : 0);
+    lines.forEach((text, n) => halo(text, left, y + (under + n * step) * scale, "#55534d"));
     if (note.bars && wide) {
-      const bottom = y + (12 + lines.length * 15 + 26) * scale;
+      const bottom = y + (under + (lines.length - 1) * step + 32) * scale;
       note.bars.forEach((bar, n) => {
         ctx.fillStyle = note.color;
         const high = Math.max(1, bar * 20) * scale;
@@ -201,12 +218,4 @@ export function drawAnnotation(
     }
   });
   ctx.restore();
-}
-
-function fit(ctx: CanvasRenderingContext2D, text: string, room: number): string {
-  if (ctx.measureText(text).width <= room) return text;
-  // Whole letters only: Khmer signs must not come apart.
-  const letters = text.match(/\P{M}(?:\u17d2.|\p{M})*/gu) ?? [text];
-  while (letters.length > 1 && ctx.measureText(`${letters.join("")}…`).width > room) letters.pop();
-  return `${letters.join("").trim()}…`;
 }
