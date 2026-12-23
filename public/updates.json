@@ -1,5 +1,46 @@
 [
   {
+    "version": "2.7.0",
+    "date": "2026-12-23",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "Type your city",
+      "titleKm": "វាយឈ្មោះទីក្រុងរបស់អ្នក",
+      "image": "/assets/updates/type-your-city.webp",
+      "link": "/city",
+      "linkLabel": "Open City Layers",
+      "linkLabelKm": "បើកស្រទាប់ទីក្រុង",
+      "points": [
+        {
+          "type": "new",
+          "text": "Type your city on the home page and see it in layers, from anywhere in the world.",
+          "km": "វាយឈ្មោះទីក្រុងរបស់អ្នកនៅទំព័រដើម ហើយមើលវាជាស្រទាប់ៗ ពីកន្លែងណាក៏បានក្នុងពិភពលោក។"
+        },
+        {
+          "type": "improved",
+          "text": "51 well-known districts are ready beforehand, from Phnom Penh to Paris and Tokyo, and open in a moment.",
+          "km": "តំបន់ល្បីៗ ៥១ ត្រូវបានរៀបចំទុកជាមុន ពីភ្នំពេញដល់ប៉ារីស និងតូក្យូ ហើយបើកបានភ្លាមៗ។"
+        },
+        {
+          "type": "improved",
+          "text": "Every other place loads faster too.",
+          "km": "ទីកន្លែងផ្សេងទៀតក៏បើកលឿនជាងមុនដែរ។"
+        },
+        {
+          "type": "new",
+          "text": "The site speaks English or Khmer to match your phone and country. Change it at the top of the home page.",
+          "km": "គេហទំព័របង្ហាញជាភាសាខ្មែរ ឬអង់គ្លេស តាមទូរស័ព្ទ និងប្រទេសរបស់អ្នក។ អាចប្តូរបាននៅខាងលើទំព័រដើម។"
+        }
+      ]
+    },
+    "steps": []
+  },
+  {
     "version": "2.6.1",
     "date": "2026-12-23",
     "labels": {

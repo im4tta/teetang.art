@@ -126,6 +126,8 @@ test.describe("city layers", () => {
 
   test("says so when the city does not arrive", async ({ page }) => {
     await serveTiles(page);
+    // Neither the file made beforehand nor the maps behind it.
+    await page.route("**/cities/*.bin", (route) => route.abort());
     await page.goto("/city");
     await expect(page.getByRole("alert")).toContainText("did not arrive", { timeout: 25_000 });
     await serveCity(page);

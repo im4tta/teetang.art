@@ -125,6 +125,10 @@ function archive(tile: number[], zoom: number): Buffer {
 export async function serveCity(page: Page) {
   await serveTiles(page);
   // Trees, people and measured heights come through our own proxy.
+  // No city is ready beforehand: the site answers with its page, and the maps are asked instead.
+  await page.route("**/cities/*.bin", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+  );
   await page.route("**/api/raster**", (route) => route.abort());
   const files = Object.fromEntries(
     Object.entries(town()).map(([set, tile]) => [set, archive(tile, set === "base" ? 13 : 14)]),

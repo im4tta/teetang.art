@@ -1,144 +1,52 @@
 /** Loads one piece of a city and answers questions about it, off the main thread. */
-import {
-  bareGround,
-  fillHeights,
-  joinTrees,
-  mainRoutes,
-  openness,
-  OVER_ROOF_M,
-  rainOn,
-  sampleGrid,
-  shadeAt,
-  standing,
-  streetNetwork,
-  thin,
-  walkFrom,
-} from "./analysis";
-import { ringMiddle, loadBuildings, loadGround, loadPlaces, loadRoads } from "./overture";
-import { loadCanopy, loadHeights, loadPeople, loadTrees } from "./rasters";
-import { shareInside, isInside } from "./shape";
-import { fineFor, GRID, type Building, type CityData, type CityJob } from "./types";
+import { mainRoutes, openness, rainOn, shadeAt, standing, walkFrom } from "./analysis";
+import { gatherCity, type Loaded } from "./gather";
+import { readPack } from "./pack";
+import type { CityData, CityJob, Heights, Ready } from "./types";
 
-/** Drawn at most; all are counted. */
-const MOST_TREES = 12_000;
-/** Cells per side of the roofs that trees are told apart from. */
-const ROOF_CELLS = 2048;
-/** More than this makes a phone struggle; the smallest go first. */
-const MOST_BUILDINGS = 30_000;
-const cities = new Map<
-  string,
-  { data: CityData; around: Building[]; high: Float32Array; lat: number }
->();
+const cities = new Map<string, Loaded & { high: Float32Array; lat: number }>();
 /** Two on screen, and the ones just left. */
 const KEEP = 4;
 
-const footprint = ({ rings }: Building) => Math.abs(ringMiddle(rings[0]).area);
-
-/** The height of the roof at a spot, 0 where there is none. */
-function roofsOf(around: Building[]) {
-  const roofs = standing(around, null, ROOF_CELLS);
-  const cell = (at: number) => Math.min(ROOF_CELLS - 1, Math.max(0, Math.floor(at * ROOF_CELLS)));
-  return (u: number, v: number) => roofs[cell(v) * ROOF_CELLS + cell(u)];
-}
-
-async function load(job: Extract<CityJob, { type: "load" }>): Promise<CityData> {
-  const { bounds, shape, key, step } = job;
-  const sizeM = bounds.sizeMeters;
-  const fine = fineFor(sizeM);
-  const missing: string[] = [];
-  const credits = ["Overture Maps", "© OpenStreetMap contributors"];
-  const optional = async <T>(name: string, work: Promise<T>, instead: T): Promise<T> => {
-    try {
-      return await work;
-    } catch {
-      if (!missing.includes(name)) missing.push(name);
-      return instead;
-    }
-  };
-  // Without buildings and streets there is no city to show; the rest can be missing.
-  const [around, roads, land, places, canopy, people, survey, crowns] = await Promise.all([
-    loadBuildings(bounds),
-    loadRoads(bounds),
-    optional("ground", loadGround(bounds, shape), {
-      greens: [],
-      waters: [],
-      streams: [],
-      trees: [],
-    }),
-    optional("places", loadPlaces(bounds, shape), []),
-    optional("canopy", loadCanopy(bounds, fine), null),
-    optional("people", loadPeople(bounds, shape), null),
-    optional("heights", loadHeights(bounds, fine), null),
-    optional("canopy", loadTrees(bounds, shape), []),
-  ]);
-  fillHeights(around, survey, sizeM);
-  const inside = around.filter(({ u, v }) => isInside(shape, u, v));
-  const buildings =
-    inside.length > MOST_BUILDINGS
-      ? inside
-          .map((building) => ({ building, size: footprint(building) * building.height }))
-          .sort((a, b) => b.size - a.size)
-          .slice(0, MOST_BUILDINGS)
-          .map(({ building }) => building)
-      : inside;
-  if (buildings.some(({ from }) => from === "measured")) {
-    credits.push("Google Open Buildings 2.5D (CC BY 4.0)");
-  }
-  if (canopy) {
-    // A roof is not a tree, but a crown may hang over one.
-    const roofs = standing(around, null, fine);
-    for (let k = 0; k < canopy.length; k++) {
-      if (roofs[k] && canopy[k] < roofs[k] + OVER_ROOF_M) canopy[k] = 0;
-    }
-    credits.push("Meta & WRI canopy height (CC BY 4.0)");
-  }
-  const roofAt = roofsOf(around);
-  const seen = crowns.filter(([u, v, height]) => {
-    const roof = roofAt(u, v);
-    return !roof || height >= roof + OVER_ROOF_M;
-  });
-  const trees = joinTrees(seen, land.trees, sizeM);
-  if (people !== null) credits.push("Meta HRSL (CC BY 4.0)");
-
-  const ground = new Float32Array(GRID * GRID);
-  for (let j = 0; j < GRID; j++) {
-    for (let i = 0; i < GRID; i++) {
-      // The height grid runs from edge to edge; this one holds cell middles.
-      const at = (n: number) => ((n + 0.5) / GRID) * (job.size - 1) + 0.5;
-      ground[j * GRID + i] = sampleGrid(job.heights, job.size, at(i) / job.size, at(j) / job.size);
-    }
-  }
-  const data: CityData = {
-    bounds,
-    shape,
-    fine,
-    areaKm2: (shareInside(shape) * sizeM * sizeM) / 1e6,
-    ground: bareGround(ground, around, sizeM, step),
-    groundStep: step,
-    buildings,
-    leftOut: inside.length - buildings.length,
-    ...streetNetwork(roads, shape, sizeM),
-    ...land,
-    trees: thin(trees, MOST_TREES),
-    treeCount: trees.length,
-    canopy,
-    people,
-    places,
-    missing,
-    credits,
-  };
+function keep(key: string, { data, around }: Loaded): CityData {
+  const { north, south } = data.bounds;
   cities.set(key, {
     data,
     around,
-    high: standing(around, canopy, fine),
-    lat: (bounds.north + bounds.south) / 2,
+    high: standing(around, data.canopy, data.fine),
+    lat: (north + south) / 2,
   });
   if (cities.size > KEEP) cities.delete(cities.keys().next().value!);
   return data;
 }
 
+/** Loads that still need the ground, which comes from the page alongside. */
+const waiting = new Map<number, (ground: Heights | null) => void>();
+
+/** A city made ready beforehand: one small file in place of hundreds of requests. */
+async function open(key: string, url: string): Promise<Ready> {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) throw new Error(`pack-${response.status}`);
+  const bytes = response.body.pipeThrough(new DecompressionStream("gzip"));
+  const { loaded, elevation, rough } = readPack(await new Response(bytes).arrayBuffer());
+  return { data: keep(key, loaded), elevation, rough };
+}
+
 async function run(job: CityJob): Promise<unknown> {
-  if (job.type === "load") return load(job);
+  if (job.type === "load") {
+    const heights = new Promise<Heights>((resolve, reject) =>
+      waiting.set(job.turn, (ground) =>
+        ground ? resolve(ground) : reject(new Error("no-ground")),
+      ),
+    );
+    return keep(job.key, await gatherCity(job.bounds, job.shape, heights));
+  }
+  if (job.type === "ground") {
+    waiting.get(job.turn)?.(job.ground);
+    waiting.delete(job.turn);
+    return null;
+  }
+  if (job.type === "open-pack") return open(job.key, job.url);
   const city = cities.get(job.key);
   if (!city) throw new Error("gone");
   const { data, around, high, lat } = city;

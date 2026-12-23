@@ -184,6 +184,12 @@ body {
   overscroll-behavior: none;
 }
 
+/* The window scrolls. A body that hides its sides is a scroll area of its own,
+   and recent Chrome stops the mouse wheel there; one that clips them is not. */
+body {
+  overflow-x: clip;
+}
+
 #root {
   min-height: 100vh;
   min-height: 100dvh;

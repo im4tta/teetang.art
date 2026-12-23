@@ -25,12 +25,12 @@ test.describe("what's new", () => {
 
   test("the home page shows this version above the one before it", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".home-new-pill")).toHaveAttribute("href", "/city");
+    await expect(page.locator(".home-search input")).toBeVisible();
     const releases = page.locator("#whats-new .home-whats-new__release");
     await expect(releases).toHaveCount(2);
     for (const [k, version, link] of [
-      [0, "2.6.1", "/city"],
-      [1, "2.6.0", "/city"],
+      [0, "2.7.0", "/city"],
+      [1, "2.6.1", "/city"],
     ] as const) {
       const release = releases.nth(k);
       await expect(release).toHaveAttribute("data-version", version);

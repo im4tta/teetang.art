@@ -120,18 +120,29 @@ export interface Walk {
   reach: Record<PlaceKind, [number, number, number]>;
 }
 
+/** Ground heights from edge to edge, and how far apart they were measured. */
+export interface Heights {
+  heights: Float32Array;
+  size: number;
+  step: number;
+}
+
 export type CityJob =
-  | {
-      type: "load";
-      key: string;
-      bounds: PlateBounds;
-      shape: Shape;
-      heights: Float32Array;
-      size: number;
-      step: number;
-    }
+  | { type: "load"; key: string; turn: number; bounds: PlateBounds; shape: Shape }
+  /** The heights for the load of the same turn; null when they could not be had. */
+  | { type: "ground"; turn: number; ground: Heights | null }
+  | { type: "open-pack"; key: string; url: string }
   | { type: "rain"; key: string; mm: number }
   | { type: "open"; key: string }
   | { type: "shade"; key: string; hour: number; month: number }
   | { type: "routes"; key: string }
   | { type: "walk"; key: string; u: number; v: number };
+
+/** A city with what is said about its ground and border. */
+export interface Ready {
+  data: CityData;
+  /** Credit for the ground heights. */
+  elevation: string;
+  /** The border is only roughly known. */
+  rough: boolean;
+}

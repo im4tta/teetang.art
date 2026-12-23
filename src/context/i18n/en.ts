@@ -1,4 +1,7 @@
+import { homeEn } from "./home";
+
 export const en = {
+  ...homeEn,
   "app.tagline": "ទីតាំង",
   theme: "Theme",
   text: "Text",
@@ -353,7 +356,6 @@ export const en = {
   "plate.openPlate": "See this place in 3D",
   "plate.satelliteNote": "Satellite imagery is for personal, non-commercial use.",
   "plate.noWebgl": "3D needs WebGL, which this browser has turned off. Try another browser.",
-  "updates.whatsNew": "What's new",
   "updates.highlights": "Highlights",
   "updates.details": "Update details",
   "updates.version": "Version",
@@ -1008,10 +1010,6 @@ export const en = {
   "city.pick.choose": "Choose…",
   "city.pick.search": "Any other district in the world",
   "city.pick.go": "Search",
-  "city.pick.none":
-    "No place with that name and a border small enough. Try a district or neighbourhood.",
-  "city.pick.failed": "The search did not answer. Try again in a moment.",
-  "city.pick.noBorder": "No border on the map; shown as a circle",
   "city.pick.wide": "{name} is too wide to show at once. Choose one of its communes.",
   "city.shape": "Shape",
   "city.shape.border": "Real border",

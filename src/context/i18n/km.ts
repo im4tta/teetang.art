@@ -1,6 +1,8 @@
+import { homeKm } from "./home";
 import type { TranslationDict } from "@/context/i18n/types";
 
 export const km: TranslationDict = {
+  ...homeKm,
   "app.tagline": "ទីតាំង",
   theme: "ស្បែក",
   text: "អត្ថបទ",
@@ -353,7 +355,6 @@ export const km: TranslationDict = {
   "plate.openPlate": "មើលទីកន្លែងនេះជា 3D",
   "plate.satelliteNote": "រូបភាពផ្កាយរណបសម្រាប់ប្រើផ្ទាល់ខ្លួន មិនមែនពាណិជ្ជកម្ម។",
   "plate.noWebgl": "3D ត្រូវការ WebGL ដែលកម្មវិធីរុករកនេះបានបិទ។ សូមសាកល្បងកម្មវិធីរុករកផ្សេង។",
-  "updates.whatsNew": "អ្វីថ្មី",
   "updates.highlights": "ចំណុចសំខាន់ៗ",
   "updates.details": "ព័ត៌មានលម្អិត",
   "updates.version": "កំណែ",
@@ -976,9 +977,6 @@ export const km: TranslationDict = {
   "city.pick.choose": "ជ្រើសរើស…",
   "city.pick.search": "ស្រុកឬខណ្ឌផ្សេងទៀតលើពិភពលោក",
   "city.pick.go": "ស្វែងរក",
-  "city.pick.none": "រកមិនឃើញទីតាំងឈ្មោះនេះដែលមានព្រំប្រទល់តូចល្មម។ សាកល្បងឈ្មោះខណ្ឌ ឬសង្កាត់។",
-  "city.pick.failed": "ការស្វែងរកមិនឆ្លើយតប។ សូមសាកល្បងម្ដងទៀតបន្តិចទៀត។",
-  "city.pick.noBorder": "គ្មានព្រំប្រទល់លើផែនទី បង្ហាញជារង្វង់",
   "city.pick.wide": "{name} ធំពេកមិនអាចបង្ហាញទាំងមូលបាន។ សូមជ្រើសឃុំ ឬសង្កាត់មួយ។",
   "city.shape": "រូបរាង",
   "city.shape.border": "ព្រំប្រទល់ពិត",

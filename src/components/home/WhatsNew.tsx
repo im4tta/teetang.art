@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { APP_VERSION, UPDATES_URL } from "@/services/config";
 import { formatKhmerDate } from "@/utils/khmerDate";
+import { useI18n } from "@/context/i18n/words";
 
 /** The parts of updates.json the home page shows; the editor's pop-up reads the same file. */
 interface Point {
@@ -72,18 +73,27 @@ export default function WhatsNew() {
 }
 
 function ReleaseCard({ release }: { release: Release | null }) {
+  const { t, lang } = useI18n();
   const summary = release?.summary;
+  const pick = (en?: string, km?: string) => (lang === "km" ? km || en : en || km);
+  const dated = (day: string) =>
+    lang === "km"
+      ? formatKhmerDate(day)
+      : new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { dateStyle: "long" });
   const link = summary?.link ?? "/plate";
-  const label = summary?.linkLabelKm || summary?.linkLabel || "សាកល្បងផ្ទាំងដី 3D";
+  const label = pick(summary?.linkLabel, summary?.linkLabelKm) || t("home.go.plate");
 
   return (
     <article className="home-whats-new__release" data-version={release?.version}>
       <div className="home-section-header">
-        <span className="home-section-tag">អ្វីថ្មី{release ? ` · កំណែ ${release.version}` : ""}</span>
+        <span className="home-section-tag">
+          {t("updates.whatsNew")}
+          {release ? ` · ${release.version}` : ""}
+        </span>
         <h2 className="home-section-h">
-          {summary?.titleKm || summary?.title || "ផ្ទាំងដី 3D នៃទីកន្លែងណាក៏បាន"}
+          {pick(summary?.title, summary?.titleKm) || t("home.go.plate")}
         </h2>
-        {release && <p className="home-section-sub">ចេញផ្សាយ {formatKhmerDate(release.date)}</p>}
+        {release && <p className="home-section-sub">{dated(release.date)}</p>}
       </div>
 
       <div className="home-whats-new__card">
@@ -103,7 +113,7 @@ function ReleaseCard({ release }: { release: Release | null }) {
               {summary.points.map((point, index) => (
                 <li key={index}>
                   <span aria-hidden="true">{ICONS[point.type] ?? "✨"}</span>
-                  <span>{point.km || point.text}</span>
+                  <span>{pick(point.text, point.km)}</span>
                 </li>
               ))}
             </ul>
