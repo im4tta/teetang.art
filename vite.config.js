@@ -43,7 +43,7 @@ function getPackageName(id) {
 }
 
 const baseConfig = {
-  plugins: [react()],
+  plugins: [react(), rasterApi()],
   define: {
     "import.meta.env.VITE_APP_VERSION": JSON.stringify(appVersion),
   },
@@ -135,6 +135,27 @@ function demProxy() {
       },
     },
   };
+}
+
+/** Dev/preview stand-in for the `api/raster` edge function: runs the function itself. */
+function rasterApi() {
+  const attach = ({ middlewares }) => {
+    middlewares.use("/api/raster", async (request, response) => {
+      try {
+        const { default: handler } = await import("./api/raster.ts");
+        const answer = await handler(
+          new Request(new URL(request.originalUrl, "http://localhost"), {
+            headers: request.headers.range ? { Range: request.headers.range } : {},
+          }),
+        );
+        response.writeHead(answer.status, Object.fromEntries(answer.headers));
+        response.end(Buffer.from(await answer.arrayBuffer()));
+      } catch {
+        response.writeHead(502).end();
+      }
+    });
+  };
+  return { name: "raster-api", configureServer: attach, configurePreviewServer: attach };
 }
 
 export default defineConfig(({ mode }) => {

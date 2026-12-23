@@ -227,7 +227,7 @@ function crc32(bytes: Uint8Array): number {
 }
 
 /** `data` made smaller with the browser's own deflater; undefined where it has none. */
-async function deflate(data: Uint8Array): Promise<Uint8Array | undefined> {
+export async function deflate(data: Uint8Array): Promise<Uint8Array | undefined> {
   try {
     const stream = new Blob([data as Uint8Array<ArrayBuffer>])
       .stream()

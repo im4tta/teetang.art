@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -31,6 +31,9 @@ import {
 } from "@/features/relief/panels";
 import { isCambodian } from "@/features/relief/cambodia";
 import { NO_FIGURE, drawOverlay, pinsFor, ranksOf } from "@/features/relief/figures";
+import MapLegend from "@/features/legend/MapLegend";
+import { useLegendOpen } from "@/features/legend/useLegendOpen";
+import { reliefLegend } from "@/features/legend/reliefLegend";
 import KeyFigures from "@/features/relief/KeyFigures";
 import { figuresFor } from "@/features/relief/mapData";
 import PlaceBrowser from "@/features/relief/PlaceBrowser";
@@ -85,6 +88,9 @@ function ReliefApp() {
   const [scene, setScene] = useState<ReliefScene | null>(null);
   const [failed, setFailed] = useState(false);
   const [browsing, setBrowsing] = useState<"one" | "several" | null>(null);
+  const [legendOpen, setLegendOpen] = useLegendOpen();
+  /** Null until chosen: maps of a figure say nothing without their legend. */
+  const [legendInPicture, setLegendInPicture] = useState<boolean | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useWheelScrollsRows(".plate-segmented, .plate-chips");
 
@@ -268,6 +274,46 @@ function ReliefApp() {
     scene?.setStyle({ side, bright, contrast, saturation, sunFrom, sunHigh, light, shadow });
   }, [scene, side, bright, contrast, saturation, sunFrom, sunHigh, light, shadow]);
 
+  const legend = useMemo(
+    () =>
+      site && mesh && fields
+        ? reliefLegend(
+            {
+              settings: shown,
+              filaments,
+              data,
+              metric,
+              ground: raised ? null : { low: mesh.min, high: mesh.max },
+              drawn: {
+                water: !!waterLayer,
+                sea: fields.land.some((land, k) => land <= 0 && fields.region[k] > 0),
+                roads: !!roadLayer,
+                cities: !!urbanLayer,
+                canals: !!canals?.length,
+              },
+              borders: site.view !== "puzzle" && (!!metric || shown.lines) && !!data,
+            },
+            t,
+          )
+        : [],
+    [
+      site,
+      mesh,
+      fields,
+      shown,
+      filaments,
+      data,
+      metric,
+      raised,
+      waterLayer,
+      roadLayer,
+      urbanLayer,
+      canals,
+      t,
+    ],
+  );
+  const withLegend = legendInPicture ?? !!metric;
+
   const download = async (kind: "stl" | "3mf" | "png") => {
     if (!mesh || !scene || busy) return;
     setBusy(kind);
@@ -289,6 +335,7 @@ function ReliefApp() {
             words: settings.words,
             font: settings.wordsFont,
             size: settings.wordsSize,
+            legend: withLegend ? legend : null,
           },
         );
       } else if (kind === "stl") {
@@ -505,6 +552,12 @@ function ReliefApp() {
           </div>
           {site && <p className="relief-credit">{credit}</p>}
         </section>
+        <MapLegend
+          groups={legend}
+          open={legendOpen}
+          onOpen={setLegendOpen}
+          className="map-legend--over"
+        />
 
         <section className="studio-panel">
           <ReliefSearch onSelect={choosePlace} />
@@ -898,6 +951,11 @@ function ReliefApp() {
                 label={t("relief.showWords")}
                 checked={settings.words}
                 onChange={(words) => update({ words })}
+              />
+              <Switch
+                label={t("city.save.legend")}
+                checked={withLegend}
+                onChange={setLegendInPicture}
               />
               <Switch
                 label={t("relief.flag")}

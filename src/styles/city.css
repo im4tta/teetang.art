@@ -1,0 +1,261 @@
+/* City Layers: a white sheet like the drawings it takes after, controls beside it. */
+.city-page .city-stage {
+  height: auto;
+  overflow: visible;
+  background: #f7f6f2;
+  color: #2b2b2a;
+}
+
+.city-heading {
+  flex: none;
+  padding: 14px 16px 0;
+}
+
+.city-heading h2 {
+  margin: 0;
+  color: #b3263a;
+  font-size: clamp(22px, 3.4vw, 36px);
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.city-heading p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.city-heading p span {
+  font-family: var(--plate-mono);
+  white-space: pre;
+}
+
+.city-view {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  height: clamp(340px, 54dvh, 480px);
+}
+
+.city-view .relief-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.city-words {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.city-pull {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  max-width: 560px;
+  width: calc(100% - 32px);
+  margin: 0 auto;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.city-pull input {
+  flex: 1;
+  min-width: 0;
+}
+
+.map-legend--strip {
+  margin: 4px 12px 8px;
+}
+
+.map-legend--strip .map-legend__body {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+
+.city-totals {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px 14px;
+  margin: 4px 16px 14px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(0 0 0 / 14%);
+}
+
+.city-totals div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.city-totals dt {
+  color: #5c5a55;
+  font-size: 12px;
+}
+
+.city-totals dd {
+  margin: 0;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.city-intro {
+  margin: 4px 0 0;
+}
+
+.city-picker,
+.city-picker__menus {
+  display: grid;
+  gap: 10px;
+}
+
+.city-picker__menus label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.city-picker select {
+  width: 100%;
+  min-height: 44px;
+}
+
+.city-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  border: 1px solid var(--plate-line);
+  border-radius: 14px;
+  background: var(--plate-surface);
+}
+
+.city-search:focus-within {
+  outline: 2px solid var(--plate-accent);
+}
+
+.city-search input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+.city-search button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.city-found {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.city-found button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--plate-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.city-found span {
+  color: var(--plate-muted);
+  font-size: 12px;
+}
+
+.city-layers {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.city-layers li {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.city-table {
+  overflow-x: auto;
+}
+
+.city-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.city-table th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.city-table thead th + th,
+.city-table td {
+  text-align: right;
+}
+
+.city-table td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.city-table :is(th, td) {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--plate-line);
+}
+
+.city-saves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 10px;
+}
+
+.city-credit {
+  padding-bottom: 20px;
+}
+
+@media (min-width: 900px) {
+  .city-page .city-stage {
+    overflow-y: auto;
+  }
+
+  .city-view {
+    height: clamp(380px, 68dvh, 860px);
+  }
+
+  .city-heading {
+    position: absolute;
+    z-index: 2;
+    max-width: 60%;
+    pointer-events: none;
+  }
+}

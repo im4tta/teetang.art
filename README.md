@@ -19,6 +19,8 @@
 - 📍 **Markers & routes** — annotate your map with custom pins and paths
 - 🖨️ **Print-ready export** — high-resolution output ready for print or framing
 - 🏔️ **3D relief maps** — any country, province or city cut out along its border, as a picture or a 3D print (`/relief`), with your own colours, light and nameplate, Cambodia's provinces and the world's countries raised by their figures, several places joined, cut into a puzzle or compared side by side, and its own Studio for smoothing and engraving (`/relief/studio`)
+- 🏙️ **City Layers** — any district or commune cut to its border and pulled apart into terrain, rain, streets, greenery, places and buildings (`/city`), with rain puddles, main routes, open views, shade and a 15-minute walk, two places side by side, a poster, a video and one 3D-print plate per layer. Borders of Cambodia are built by `scripts/generate-city-areas.py`
+- 🗝️ **Legends** — beside every map, listing only what it shows, with one switch to hide them all
 - 🔗 **Share links** — every design has a `teetang.art/create?…` link (and QR code) that reopens it
 - 💾 **Autosave** — your poster is kept in the browser and restored on your next visit
 - 📱 **PWA** — installable on desktop and mobile, works offline

@@ -40,6 +40,9 @@ import {
   type ReliefSettings,
 } from "@/features/relief/reliefSettings";
 import { slug } from "@/features/relief/slug";
+import MapLegend from "@/features/legend/MapLegend";
+import { useLegendOpen } from "@/features/legend/useLegendOpen";
+import { bandLegend, filamentLegend } from "@/features/legend/reliefLegend";
 import { useReliefModel } from "@/features/relief/useReliefModel";
 import BandColours from "@/features/studio/BandColours";
 import { build3mf, type PrintPart } from "@/features/studio/meshJobs";
@@ -130,6 +133,19 @@ function ReliefStudioApp() {
       ...plate.map((part) => ({ ...part, color: filaments[part.id] })),
     ];
   }, [mesh, label, byHeight, colourParts, filaments]);
+
+  const [legendOpen, setLegendOpen] = useLegendOpen();
+  const legend = useMemo(
+    () =>
+      !mesh
+        ? []
+        : [
+            byHeight
+              ? bandLegend(print.colors.slice(0, print.bands), changes, bottomMm, topMm, t)
+              : filamentLegend(filaments, t),
+          ],
+    [mesh, byHeight, print.colors, print.bands, changes, bottomMm, topMm, filaments, t],
+  );
 
   useEffect(() => {
     if (!scene || !mesh || !shown.length) return;
@@ -363,6 +379,12 @@ function ReliefStudioApp() {
             </output>
           </label>
         </section>
+        <MapLegend
+          groups={legend}
+          open={legendOpen}
+          onOpen={setLegendOpen}
+          className="map-legend--over map-legend--studio"
+        />
 
         <section className="studio-panel">
           <div className="plate-place relief-studio-place">
