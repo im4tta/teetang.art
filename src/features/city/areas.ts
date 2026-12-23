@@ -4,6 +4,7 @@
  * OpenStreetMap.
  */
 import { latToY, lonToX, plateBounds, xToLon, yToLat, type PlateBounds } from "../plate/geo";
+import { sourceById } from "../plate/elevationSources";
 import { boxOf, decodeRing, loadPlace, type FoundPlace } from "../relief/places";
 import { once } from "../relief/cambodia";
 import { MOST_KM, type Spot } from "./citySettings";
@@ -119,3 +120,10 @@ export function spotFound({ place, rings, label }: FoundPlace): Spot {
 export const widthOf = (rings: Rings) => squareAround(rings).sizeMeters / 1000;
 
 export const widthOfArea = async (area: string) => widthOf((await ringsOf(area)).rings);
+
+/** Samples per side of the ground a city is loaded with. */
+export const GROUND_CELLS = 256;
+
+/** Laser survey in the United States, the best worldwide radar elsewhere. */
+export const groundSource = (bounds: PlateBounds): string =>
+  sourceById("usgs3dep")?.covers(bounds) ? "usgs3dep" : "copernicus";

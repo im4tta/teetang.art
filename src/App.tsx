@@ -3,12 +3,13 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import HomePage from "@/pages/HomePage";
 import { loadEditorPage } from "@/pages/editorLoader";
+import { loadCityPage } from "@/pages/cityLoader";
 import { loadPlatePage } from "@/pages/plateLoader";
 
 const EditorPage = lazy(loadEditorPage);
 const PlatePage = lazy(loadPlatePage);
 const StudioPage = lazy(() => import("@/pages/StudioPage"));
-const CityPage = lazy(() => import("@/pages/CityPage"));
+const CityPage = lazy(loadCityPage);
 const ReliefPage = lazy(() => import("@/pages/ReliefPage"));
 const ReliefStudioPage = lazy(() => import("@/pages/ReliefStudioPage"));
 const TranslationsPage = lazy(() => import("@/pages/TranslationsPage"));

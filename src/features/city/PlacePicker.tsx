@@ -1,18 +1,12 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { useI18n } from "@/context/i18n/context";
-import { searchLocations } from "@/services/container";
-import { loadPlaces, searchOsmPlaces, type ReliefPlace } from "../relief/places";
-import { loadAreas, provinceOf, spotFound, spotOf, widthOf, widthOfArea } from "./areas";
+import { loadPlaces, type ReliefPlace } from "../relief/places";
+import { loadAreas, provinceOf, spotOf, widthOfArea } from "./areas";
 import { MOST_KM, type Spot } from "./citySettings";
+import { findSpots, type Found } from "./findSpots";
 
 type Areas = Awaited<ReturnType<typeof loadAreas>>;
-interface Found {
-  spot: Spot;
-  detail: string;
-}
-/** Fine enough for a neighbourhood's streets. */
-const DETAIL = 0.00005;
 
 /** Province, district and commune in Cambodia, or a search anywhere else. */
 export default function PlacePicker({
@@ -81,21 +75,7 @@ export default function PlacePicker({
     if (text.length < 2) return;
     setFound("searching");
     try {
-      const bordered = (await searchOsmPlaces(text, undefined, DETAIL))
-        .filter(({ rings }) => widthOf(rings) <= MOST_KM && widthOf(rings) >= 0.2)
-        .map((place) => ({ spot: spotFound(place), detail: place.label }));
-      const points = bordered.length
-        ? []
-        : (await searchLocations(text, 4)).map((place) => ({
-            spot: {
-              name: place.shortLabel,
-              nameKm: place.nameKm ?? place.shortLabel,
-              lat: place.lat,
-              lon: place.lon,
-            },
-            detail: t("city.pick.noBorder"),
-          }));
-      const all = [...bordered, ...points];
+      const all = await findSpots(text, t);
       setFound(all.length ? all : "none");
     } catch {
       setFound("failed");

@@ -205,3 +205,7 @@ export function writeCity(settings: CitySettings) {
 }
 
 export const cityLink = (settings: CitySettings) => `${SITE_URL}/city?${toQuery(settings)}`;
+
+/** Opens a place with everything else as usual. */
+export const cityPath = (spot: Spot) =>
+  `/city?${toQuery({ ...DEFAULT_CITY, spot: { name: spot.name, nameKm: spot.nameKm, lat: spot.lat, lon: spot.lon, area: spot.area } })}`;

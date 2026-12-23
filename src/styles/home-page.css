@@ -1274,3 +1274,241 @@ html[data-display-mode="standalone"] .home-page {
     padding: 16px;
   }
 }
+
+/* ── Type your city ── */
+.home-search {
+  position: relative;
+  max-width: 620px;
+  margin: 0 auto 28px;
+  text-align: left;
+}
+
+.home-search__box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 18px;
+  border: 2px solid var(--home-color-accent);
+  border-radius: 14px;
+  background: var(--home-bg-secondary);
+  color: var(--home-text-primary);
+}
+
+.home-search__box:focus-within {
+  box-shadow: 0 0 0 4px var(--home-accent-glow);
+}
+
+/* Said twice over: the editor, fetched in the background, styles every field and button. */
+.home-search .home-search__box input[type="search"][type] {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: 18px;
+}
+
+.home-search .home-search__box input[type="search"]::placeholder {
+  color: var(--home-text-secondary);
+  opacity: 1;
+}
+
+.home-search .home-search__box button[type="submit"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--home-color-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-search__box button:disabled {
+  opacity: 0.6;
+}
+
+.home-search__found {
+  position: absolute;
+  top: 74px;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--home-border-color);
+  border-radius: 14px;
+  background: var(--home-bg-secondary);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 35%);
+  list-style: none;
+}
+
+.home-search__found a,
+.home-search .home-search__found button[type="button"],
+.home-search__note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--home-text-primary);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.home-search__note {
+  cursor: default;
+}
+
+.home-search .home-search__found :is(a, button[type]):is(:hover, :focus-visible) {
+  background: var(--home-bg-primary);
+}
+
+.home-search__found svg {
+  flex: none;
+  color: var(--home-color-gold);
+}
+
+.home-search__found strong {
+  flex: none;
+  max-width: 60%;
+}
+
+.home-search__found a span {
+  overflow: hidden;
+  color: var(--home-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-search__spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--home-border-color);
+  border-top-color: var(--home-color-accent);
+  border-radius: 50%;
+  animation: home-spin 0.8s linear infinite;
+}
+
+@keyframes home-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.home-search__try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--home-text-secondary);
+  font-size: 14px;
+}
+
+.home-search__try a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--home-border-color);
+  border-radius: 99px;
+  color: var(--home-text-primary);
+  text-decoration: none;
+}
+
+.home-search__try a:hover {
+  border-color: var(--home-color-accent);
+}
+
+.home-hero-shot {
+  display: block;
+  max-width: 760px;
+  margin: 0 auto 36px;
+}
+
+.home-hero-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--home-border-color);
+  border-radius: 16px;
+}
+
+.home-more {
+  margin-bottom: 14px;
+  color: var(--home-text-secondary);
+  font-size: 14px;
+}
+
+.home-theme-toggle.home-lang-toggle {
+  display: inline-flex;
+  width: auto;
+  padding: 0 12px;
+  border-radius: 99px;
+  white-space: nowrap;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 14px;
+}
+
+.home-theme-toggle.home-lang-toggle--bar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .home-theme-toggle.home-lang-toggle {
+    display: none;
+  }
+
+  .home-theme-toggle.home-lang-toggle--bar {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  .home-mobile-menu-btn {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* The display face has no Khmer letters. */
+:lang(km) .home-hero-title {
+  font-family: "Kantumruy Pro", sans-serif;
+  font-weight: 700;
+  font-size: clamp(34px, 6vw, 56px);
+  line-height: 1.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-search__spinner {
+    animation: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .home-search .home-search__box button span {
+    display: none;
+  }
+}

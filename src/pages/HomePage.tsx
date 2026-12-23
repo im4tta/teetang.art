@@ -3,13 +3,12 @@ import { Link } from "react-router-dom";
 import { REPO_URL } from "@/services/config";
 import { preloadEditorPage, preloadEditorWhenIdle } from "@/pages/editorLoader";
 import { preloadPlatePage } from "@/pages/plateLoader";
+import { preloadCityPage } from "@/pages/cityLoader";
+import { homeEn, homeKm } from "@/context/i18n/home";
+import { useI18n, WordsProvider } from "@/context/i18n/words";
+import type { TranslationKey } from "@/context/i18n/types";
+import CitySearch from "@/components/home/CitySearch";
 
-/** Starts loading the page a link leads to as soon as someone points at or focuses it. */
-function preloadFor(target: EventTarget) {
-  if (!(target instanceof Element)) return;
-  if (target.closest('a[href^="/create"]')) preloadEditorPage();
-  if (target.closest('a[href^="/plate"]')) preloadPlatePage();
-}
 import { readDraftTitle } from "@/context/posterDraft";
 import WhatsNew from "@/components/home/WhatsNew";
 import "@/styles/home-page.css";
@@ -31,6 +30,14 @@ import {
   Mountain,
   X,
 } from "lucide-react";
+
+/** Starts loading the page a link leads to as soon as someone points at or focuses it. */
+function preloadFor(target: EventTarget) {
+  if (!(target instanceof Element)) return;
+  if (target.closest('a[href^="/create"]')) preloadEditorPage();
+  if (target.closest('a[href^="/plate"]')) preloadPlatePage();
+  if (target.closest('a[href^="/city"], .home-search')) preloadCityPage();
+}
 
 const provincesData = [
   { kh: "ភ្នំពេញ", en: "Phnom Penh" },
@@ -116,35 +123,22 @@ function readPrefersDark(): boolean {
   return !window.matchMedia("(prefers-color-scheme: light)").matches;
 }
 
+const CARDS = [
+  { icon: MapIcon, title: "home.card.editor", text: "home.card.editor.text" },
+  { icon: Languages, title: "home.card.letters", text: "home.card.letters.text" },
+  { icon: QrCode, title: "home.card.qr", text: "home.card.qr.text" },
+] as const;
+
 function CarouselFeatured() {
-  const cards = [
-    {
-      icon: MapIcon,
-      title: "Live Editor",
-      kh: "ផ្ទាំងរចនាបែបងាយស្រួល",
-      desc: "អ្នកអាចប្តូរឈ្មោះខេត្ត ប្តូរចំណងជើងជាភាសាខ្មែរ ឬអង់គ្លេស និងផ្លាស់ប្តូរទម្រង់ស៊ុមបានភ្លាមៗដោយគ្មានការពិបាក។",
-    },
-    {
-      icon: Languages,
-      title: "Full Khmer Typography",
-      kh: "គាំទ្រអក្សរខ្មែរ",
-      desc: "មានពុម្ពអក្សរខ្មែរស្អាតៗ និងត្រឹមត្រូវតាមបែបបទខ្មែរ សម្រាប់បង្ហាញឈ្មោះខេត្ត និងចំណងជើងផ្សេងៗយ៉ាងស្រស់បំព្រង។",
-    },
-    {
-      icon: QrCode,
-      title: "Integrated QR Code",
-      kh: "ភ្ជាប់ QR កូដងាយៗ",
-      desc: "អាចបន្ថែមរូបសញ្ញា QR Code ភ្ជាប់ទៅកាន់ផែនទីពិតប្រាកដ ដើម្បីបង្ហាញភ្ញៀវ ឬមិត្តភក្តិឱ្យរកទីតាំងឃើញលឿនរហ័ស។",
-    },
-  ];
+  const { t } = useI18n();
   const [idx, setIdx] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
     if (isPaused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setIdx((current) => (current + 1) % cards.length), 5000);
+    const timer = window.setInterval(() => setIdx((current) => (current + 1) % CARDS.length), 5000);
     return () => window.clearInterval(timer);
-  }, [cards.length, isPaused]);
+  }, [CARDS.length, isPaused]);
 
   return (
     <div
@@ -160,29 +154,27 @@ function CarouselFeatured() {
       }}
     >
       <div className="home-carousel-track" style={{ transform: `translateX(-${idx * 100}%)` }}>
-        {cards.map((card, i) => {
+        {CARDS.map((card, i) => {
           const IC = card.icon;
           return (
             <div key={i} className="home-carousel-card" aria-hidden={i !== idx}>
               <div className="home-carousel-icon-box">
                 <IC size={22} />
               </div>
-              <h3 className="home-carousel-title">
-                {card.title} <span>{card.kh}</span>
-              </h3>
-              <p className="home-carousel-desc">{card.desc}</p>
+              <h3 className="home-carousel-title">{t(card.title)}</h3>
+              <p className="home-carousel-desc">{t(card.text)}</p>
             </div>
           );
         })}
       </div>
       <div className="home-carousel-dots" aria-label="Choose a feature">
-        {cards.map((card, i) => (
+        {CARDS.map((card, i) => (
           <button
             key={card.title}
             type="button"
             className={`home-carousel-dot${i === idx ? " active" : ""}`}
             onClick={() => setIdx(i)}
-            aria-label={`Show ${card.title}`}
+            aria-label={`Show ${t(card.title)}`}
             aria-current={i === idx ? "true" : undefined}
           />
         ))}
@@ -210,7 +202,22 @@ function scrollToTop() {
   }
 }
 
-export default function HomePage() {
+function LanguageButton({ className = "" }) {
+  const { lang, toggleLang } = useI18n();
+  return (
+    <button
+      type="button"
+      className={`home-theme-toggle home-lang-toggle ${className}`}
+      onClick={toggleLang}
+      aria-label={lang === "en" ? "Switch to Khmer" : "ប្ដូរទៅអង់គ្លេស"}
+    >
+      <Languages size={18} aria-hidden="true" /> {lang === "en" ? "ខ្មែរ" : "English"}
+    </button>
+  );
+}
+
+function Home() {
+  const { t, lang } = useI18n();
   const [isDark, setIsDark] = useState(readPrefersDark);
   const [draftTitle] = useState(readDraftTitle);
   const [isNavOpen, setIsNavOpen] = useState(false);
@@ -260,7 +267,7 @@ export default function HomePage() {
     } catch {
       // Not remembered; the toggle still works for this visit.
     }
-    triggerToast(`ប្តូរទៅកាន់ស្ទីល ${next ? "ងងឹត (Dark Mode)" : "ភ្លឺ (Light Mode)"}`);
+    triggerToast(t(next ? "home.theme.dark" : "home.theme.light"));
   };
 
   useEffect(() => preloadEditorWhenIdle(), []);
@@ -314,6 +321,7 @@ export default function HomePage() {
             </span>
           </Link>
 
+          <LanguageButton className="home-lang-toggle--bar" />
           <button
             ref={menuButtonRef}
             type="button"
@@ -328,14 +336,15 @@ export default function HomePage() {
 
           <div id="home-navigation" className={`home-nav-menu${isNavOpen ? " is-open" : ""}`}>
             <a href="#studio" className="home-nav-item" onClick={() => setIsNavOpen(false)}>
-              សាកល្បងរចនា
+              {t("home.nav.try")}
             </a>
             <a href="#features" className="home-nav-item" onClick={() => setIsNavOpen(false)}>
-              មុខងារពិសេស
+              {t("home.nav.features")}
             </a>
             <a href="#usecases" className="home-nav-item" onClick={() => setIsNavOpen(false)}>
-              អត្ថប្រយោជន៍
+              {t("home.nav.uses")}
             </a>
+            <LanguageButton />
             <button
               type="button"
               className="home-theme-toggle"
@@ -345,7 +354,7 @@ export default function HomePage() {
               {isDark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
             <Link to="/create" className="home-cta-button" onClick={() => setIsNavOpen(false)}>
-              <Sparkles size={16} /> បង្កើតផែនទីឥឡូវនេះ
+              <Sparkles size={16} /> {t("home.nav.create")}
             </Link>
           </div>
         </div>
@@ -354,47 +363,37 @@ export default function HomePage() {
       {/* Hero */}
       <section className="home-hero">
         <div className="container">
-          <Link to="/city" className="home-new-pill">
-            <span className="home-new-pill__tag">ថ្មី 2.6</span>
-            <span>ស្រទាប់ទីក្រុង 3D · ទឹកភ្លៀង ផ្លូវ ម្លប់ និងអគារ</span>
-            <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-          <div className="home-badge">
-            <span className="home-badge-dot" />
-            <span>ឥតគិតថ្លៃ ១០០% & Open Source សម្រាប់ខ្មែរគ្រប់រូប</span>
-          </div>
-
           <h1 className="home-hero-title">
-            Your place. <em>Your map.</em> Your story.
+            {t("home.title.1")} <em>{t("home.title.2")}</em>
           </h1>
-          <p className="home-hero-subtitle-kh">ទីតាំង — បង្កើតផ្ទាំងសិល្បៈផែនទីដ៏ស្រស់ស្អាតបំផុតសម្រាប់អ្នក</p>
-          <p className="home-hero-desc">
-            រចនា និងបោះពុម្ពផ្ទាំងផែនទីបង្ហាញទីតាំងដ៏ប្រណីតពីគ្រប់ទីកន្លែងក្នុងប្រទេសកម្ពុជា ឬជុំវិញពិភពលោក។ សាមញ្ញ
-            ងាយស្រួលប្រើប្រាស់ និងមិនចាំបាច់មានជំនាញរចនាទាល់តែសោះ។
-          </p>
+          <p className="home-hero-desc">{t("home.lead")}</p>
+          <CitySearch />
+          <Link to="/city" className="home-hero-shot" aria-label={t("home.shot")}>
+            <img
+              src="/assets/updates/type-your-city.webp"
+              alt=""
+              width={900}
+              height={585}
+              decoding="async"
+            />
+          </Link>
 
+          <p className="home-more">{t("home.more")}</p>
           <div className="home-hero-actions">
-            <Link to="/create" className="home-btn home-btn-primary">
+            <Link to="/create" className="home-btn home-btn-secondary">
               <MousePointer2 size={20} />{" "}
-              {draftTitle ? `បន្តរចនាផ្ទាំង ${draftTitle}` : "សាកល្បងរចនាឥឡូវនេះ"}
+              {draftTitle ? t("home.continue").replace("{name}", draftTitle) : t("home.go.poster")}
             </Link>
             <Link to="/plate" className="home-btn home-btn-secondary">
-              <Mountain size={20} /> ផ្ទាំងដី 3D
+              <Mountain size={20} /> {t("home.go.plate")}
             </Link>
             <Link to="/relief" className="home-btn home-btn-secondary">
-              <Globe2 size={20} /> ផែនទីប្រទេស និងខេត្ត 3D
+              <Globe2 size={20} /> {t("home.go.relief")}
             </Link>
-            <Link to="/city" className="home-btn home-btn-secondary">
-              <Layers size={20} /> ស្រទាប់ទីក្រុង 3D · ថ្មី
-            </Link>
-            <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="home-btn home-btn-secondary"
-            >
-              <ExternalLink size={20} /> ចូលរួមអភិវឌ្ឍន៍លើ GitHub
-            </a>
+          </div>
+          <div className="home-badge">
+            <span className="home-badge-dot" />
+            <span>{t("home.free")}</span>
           </div>
         </div>
       </section>
@@ -403,16 +402,16 @@ export default function HomePage() {
       <section className="home-stats-bar" data-reveal>
         <div className="container home-stats-grid">
           <div className="home-stat-cell">
-            <span className="home-stat-num">៨ +</span>
-            <span className="home-stat-label">ស៊ុមស្អាតៗ</span>
+            <span className="home-stat-num">{t("home.stat.eight")}</span>
+            <span className="home-stat-label">{t("home.stat.frames")}</span>
           </div>
           <div className="home-stat-cell">
-            <span className="home-stat-num">ចម្រុះ</span>
-            <span className="home-stat-label">ពណ៌ប្លែកៗជាច្រើន</span>
+            <span className="home-stat-num">{t("home.stat.many")}</span>
+            <span className="home-stat-label">{t("home.stat.colours")}</span>
           </div>
           <div className="home-stat-cell">
-            <span className="home-stat-num">២៥ ខេត្ត</span>
-            <span className="home-stat-label">ជ្រើសរើសបានគ្រប់ខេត្ត</span>
+            <span className="home-stat-num">{t("home.stat.world")}</span>
+            <span className="home-stat-label">{t("home.stat.places")}</span>
           </div>
         </div>
       </section>
@@ -423,9 +422,7 @@ export default function HomePage() {
       <section id="studio" className="home-steps-section" data-reveal>
         <div className="container">
           <div className="home-section-header">
-            <p className="home-section-sub">
-              សាកល្បងរចនាផ្ទាំងប័ណ្ណផែនទីរបស់អ្នកភ្លាមៗនៅលើវេបសាយនេះ រួចផ្លាស់ប្តូរការកំណត់ទៅតាមចិត្ត!
-            </p>
+            <p className="home-section-sub">{t("home.try.text")}</p>
           </div>
 
           {/* Sample Gallery */}
@@ -462,7 +459,7 @@ export default function HomePage() {
                   to={`/create?city=${encodeURIComponent(sample.city)}&theme=${sample.theme}`}
                   className="home-btn home-btn-primary home-sample-button"
                 >
-                  <Zap size={14} /> បង្កើតភ្លាមៗ
+                  <Zap size={14} /> {t("home.sample.make")}
                 </Link>
               </div>
             ))}
@@ -479,16 +476,16 @@ export default function HomePage() {
             }}
           >
             {[
-              { label: "ភ្នំពេញ ស្ទីល Copper", city: "Phnom Penh", theme: "copper", icon: MapPin },
+              { label: t("home.quick.1"), city: "Phnom Penh", theme: "copper", icon: MapPin },
               {
-                label: "ភ្នំពេញ & បារីស ស្ទីល Ruby",
+                label: t("home.quick.2"),
                 city: "Phnom Penh",
                 theme: "ruby",
                 icon: Sparkles,
               },
-              { label: "កំពត ស្ទីល Ink", city: "Kampot", theme: "japanese-ink", icon: Zap },
+              { label: t("home.quick.3"), city: "Kampot", theme: "japanese-ink", icon: Zap },
               {
-                label: "ភ្នំពេញ&ប៉ារីស ស្ទីល Tonle Sap",
+                label: t("home.quick.4"),
                 city: "Phnom Penh",
                 theme: "tonle_sap",
                 icon: MapPin,
@@ -522,17 +519,15 @@ export default function HomePage() {
                 <MapIcon size={22} />
               </div>
               <h3 className="home-feat-title" style={{ justifyContent: "center" }}>
-                ចាប់ផ្តើមរចនាឥឡូវនេះ
+                {t("home.start")}
               </h3>
-              <p className="home-feat-desc">
-                ជ្រើសរើសទីតាំងដែលអ្នកចូលចិត្ត ប្តូរពណ៌ និងប្លាស់ប្តូររចនាសម្ព័ន្ធផ្ទាំងផែនទីរបស់អ្នកយ៉ាងងាយស្រួល។
-              </p>
+              <p className="home-feat-desc">{t("home.start.text")}</p>
               <Link
                 to="/create"
                 className="home-btn home-btn-primary"
                 style={{ width: "100%", justifyContent: "center", marginTop: 12 }}
               >
-                <ArrowRight size={18} /> ចូលទៅកាន់ Studio
+                <ArrowRight size={18} /> {t("home.start.go")}
               </Link>
             </div>
           </div>
@@ -543,11 +538,9 @@ export default function HomePage() {
       <section id="features" className="home-features" data-reveal>
         <div className="container">
           <div className="home-section-header">
-            <span className="home-section-tag">មុខងារសំខាន់ៗ</span>
-            <h2 className="home-section-h">រៀបចំឡើងសាមញ្ញបំផុត</h2>
-            <p className="home-section-sub">
-              មុខងារងាយស្រួល មិនស្មុគស្មាញ ដើម្បីឱ្យខ្មែរគ្រប់រូបអាចប្រើបានយ៉ាងរហ័ស។
-            </p>
+            <span className="home-section-tag">{t("home.features")}</span>
+            <h2 className="home-section-h">{t("home.features.title")}</h2>
+            <p className="home-section-sub">{t("home.features.text")}</p>
           </div>
 
           <CarouselFeatured />
@@ -558,27 +551,27 @@ export default function HomePage() {
       <section id="steps" className="home-steps-section" data-reveal>
         <div className="container">
           <div className="home-section-header">
-            <span className="home-section-tag">ដំណើរការ</span>
-            <h2 className="home-section-h">៣ ជំហានងាយៗ</h2>
-            <p className="home-section-sub">ការរចនាសាមញ្ញបំផុត ដោយគ្រាន់តែធ្វើតាមជំហានងាយៗទាំងនេះ៖</p>
+            <span className="home-section-tag">{t("home.steps")}</span>
+            <h2 className="home-section-h">{t("home.steps.title")}</h2>
+            <p className="home-section-sub">{t("home.steps.text")}</p>
           </div>
 
           <div className="home-steps-grid">
             {[
               {
                 num: "01",
-                title: "ស្វែងរកទីតាំង",
-                desc: "ជ្រើសរើសខេត្ត-ក្រុង ឬវាយបញ្ចូលឈ្មោះទីកន្លែងដែលអ្នកចង់បង្ហាញនៅលើផែនទី។",
+                title: t("home.step.1"),
+                desc: t("home.step.1.desc"),
               },
               {
                 num: "02",
-                title: "រៀបចំតាមចិត្ត",
-                desc: "ជ្រើសរើសពណ៌ រូបរាងស៊ុម និងកែសម្រួលដូរចំណងជើងជាភាសាខ្មែរយ៉ាងងាយ។",
+                title: t("home.step.2"),
+                desc: t("home.step.2.desc"),
               },
               {
                 num: "03",
-                title: "រក្សាទុក និងប្រើប្រាស់",
-                desc: "ប្រើប្រាស់សម្រាប់ចែករំលែក ឬជាការចងចាំ គំរូផែនទីដ៏ស្រស់ស្អាតដោយគ្មានភាពស្មុគស្មាញ។",
+                title: t("home.step.3"),
+                desc: t("home.step.3.desc"),
               },
             ].map((s, i) => (
               <div key={i} className="home-step-card">
@@ -595,38 +588,36 @@ export default function HomePage() {
       <section id="usecases" className="home-features" data-reveal>
         <div className="container">
           <div className="home-section-header">
-            <span className="home-section-tag">ការប្រើប្រាស់</span>
-            <h2 className="home-section-h">ប្រើប្រាស់បានគ្រប់តម្រូវការ</h2>
-            <p className="home-section-sub">
-              អ្នកអាចរៀបចំផ្ទាំងផែនទីស្អាតៗទាំងនេះ សម្រាប់សម្រួលការងារប្រចាំថ្ងៃ និងពិធីការផ្សេងៗ។
-            </p>
+            <span className="home-section-tag">{t("home.uses")}</span>
+            <h2 className="home-section-h">{t("home.uses.title")}</h2>
+            <p className="home-section-sub">{t("home.uses.text")}</p>
           </div>
 
           <div className="home-usecase-grid">
             {[
               {
                 color: "#e74c3c",
-                tag: "កម្មវិធីផ្សេងៗ",
-                kh: "ពិធីមង្គលការ និងពិធីជប់លៀង",
-                desc: "រៀបចំស្លាកបង្ហាញទីតាំងដ៏ស្រស់ស្អាតសម្រាប់ភ្ញៀវកិត្តិយសរបស់អ្នក ងាយស្រួលស្កែនរកផ្លូវធ្វើដំណើរទៅដល់កន្លែងកម្មវិធីភ្លាមៗ។",
+                tag: t("home.use.1"),
+                kh: t("home.use.1.kh"),
+                desc: t("home.use.1.desc"),
               },
               {
                 color: "var(--home-color-gold)",
-                tag: "អាជីវកម្មខ្នាតតូច",
-                kh: "ហាងកាហ្វេ ហាងទំនិញ និងសណ្ឋាគារ",
-                desc: "តុបតែងហាងទំនិញរបស់អ្នកជាមួយនឹងផ្ទាំងផែនទីដ៏ទាក់ទាញ ដើម្បីជួយដល់អតិថិជនក្នុងការស្វែងរកហាងកាន់តែងាយស្រួល។",
+                tag: t("home.use.2"),
+                kh: t("home.use.2.kh"),
+                desc: t("home.use.2.desc"),
               },
               {
                 color: "#2e86de",
-                tag: "សាលា និងអង្គការ",
-                kh: "ផែនទីតំបន់ និងដំណើរកម្សាន្ត",
-                desc: "ប្រើប្រាស់សម្រាប់របាយការណ៍ការងារ បទបង្ហាញ សកម្មភាពសង្គម ឬផែនទីសាលារៀន ស្ថាប័ននានាយាងមានរបៀបរៀបរយ។",
+                tag: t("home.use.3"),
+                kh: t("home.use.3.kh"),
+                desc: t("home.use.3.desc"),
               },
               {
                 color: "#2ed573",
-                tag: "ទេសចរណ៍ និងការចងចាំ",
-                kh: "មគ្គុទ្ទេសក៍ និងការគាំទ្រ",
-                desc: "បង្ហាញពីទីតាំងបេតិកភណ្ឌប្រវត្តិសាស្ត្រ តំបន់កម្សាន្ត ឬកន្លែងដើរលេងដែលអ្នកចង់ណែនាំទៅកាន់អ្នកដទៃ។",
+                tag: t("home.use.4"),
+                kh: t("home.use.4.kh"),
+                desc: t("home.use.4.desc"),
               },
             ].map((uc, i) => (
               <div key={i} className="home-uc-card">
@@ -647,10 +638,8 @@ export default function HomePage() {
         <div className="container">
           <div className="home-section-header">
             <span className="home-section-tag">Kingdom Of Wonder</span>
-            <h2 className="home-section-h">គ្រប់ដីខ្មែរ គ្រប់រឿងរ៉ាវ</h2>
-            <p className="home-section-sub">
-              ជ្រើសរើសខេត្ត-ក្រុងរបស់អ្នក ហើយចាប់ផ្តើមរចនាផែនទីដែលបានកំណត់ទីតាំងរួចជាស្រេច៖
-            </p>
+            <h2 className="home-section-h">{t("home.provinces")}</h2>
+            <p className="home-section-sub">{t("home.provinces.text")}</p>
           </div>
 
           <div className="home-provinces-container">
@@ -661,7 +650,7 @@ export default function HomePage() {
                 className="home-province-chip"
                 aria-label={`Create a map for ${prov.en}`}
               >
-                {prov.kh}
+                {lang === "km" ? prov.kh : prov.en}
                 <ArrowRight size={13} aria-hidden="true" />
               </Link>
             ))}
@@ -672,11 +661,8 @@ export default function HomePage() {
       {/* Community */}
       <section className="home-community-banner" data-reveal>
         <div className="container">
-          <h2 className="home-banner-h">រួមគ្នាកសាងបច្ចេកវិទ្យាខ្មែរ</h2>
-          <p className="home-banner-sub">
-            គម្រោងនេះជាកម្មវិធីកូដចំហរ (Open Source) ដើម្បីជួយដល់ការរចនារបស់ប្រជាជនខ្មែរទាំងអស់គ្នា។
-            សូមចូលរួមចំណែកជាមួយពួកយើង!
-          </p>
+          <h2 className="home-banner-h">{t("home.community")}</h2>
+          <p className="home-banner-sub">{t("home.community.text")}</p>
           <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 16 }}>
             <a
               href={REPO_URL}
@@ -684,10 +670,10 @@ export default function HomePage() {
               rel="noreferrer"
               className="home-btn home-btn-github"
             >
-              <ExternalLink size={20} /> ចូលទៅកាន់ GitHub Repository
+              <ExternalLink size={20} /> {t("home.community.go")}
             </a>
             <Link to="/create" className="home-btn home-btn-primary">
-              <Sparkles size={20} /> ចាប់ផ្តើមរចនាឥឡូវនេះ
+              <Sparkles size={20} /> {t("home.start")}
             </Link>
           </div>
         </div>
@@ -697,13 +683,12 @@ export default function HomePage() {
       <footer className="home-footer">
         <div className="container home-footer-container">
           <div className="home-footer-left">
-            រៀបចំឡើងដោយក្តីស្រឡាញ់ពីប្រទេសកម្ពុជា · <a href="https://teetang.art">teetang.art</a> · MIT
-            License ·{" "}
+            {t("home.footer.made")} · <a href="https://teetang.art">teetang.art</a> · MIT License ·{" "}
             <a href={REPO_URL} target="_blank" rel="noreferrer">
               GitHub
             </a>
           </div>
-          <div className="home-footer-right">© 2026 សិល្បៈផែនទី — Tee Tang Art. រក្សាសិទ្ធិគ្រប់យ៉ាង។</div>
+          <div className="home-footer-right">© 2026 Tee Tang Art</div>
         </div>
       </footer>
 
@@ -723,5 +708,16 @@ export default function HomePage() {
         </svg>
       </button>
     </div>
+  );
+}
+
+/** Without the rest of the site's, which would double what a first visit downloads. */
+const HOME_WORDS = { en: homeEn, km: homeKm };
+
+export default function HomePage() {
+  return (
+    <WordsProvider words={HOME_WORDS}>
+      <Home />
+    </WordsProvider>
   );
 }
