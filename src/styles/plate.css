@@ -531,7 +531,7 @@
   gap: 8px;
   padding: 6px 6px 6px 16px;
   border: 2px solid var(--plate-ink);
-  border-radius: var(--plate-radius);
+  border-radius: var(--plate-radius, 16px);
   background: var(--plate-raised);
 }
 

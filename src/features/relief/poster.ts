@@ -1,5 +1,6 @@
 /** The page as a picture: caption and flag over the model, 4:5, ready to post or frame. */
-import type { Caption } from "./reliefSettings";
+import type { LabelFont } from "../plate/extras";
+import type { Caption, PosterFormat } from "./reliefSettings";
 
 const FLAGS = import.meta.glob<string>("../../../node_modules/flag-icons/flags/4x3/*.svg", {
   query: "?url&no-inline",
@@ -26,9 +27,27 @@ async function loadFlag(url: string): Promise<HTMLImageElement | null> {
   }
 }
 
-export const POSTER = { width: 2400, height: 3000 };
-export const POSTER_PAPER = "#f3f2ee";
-const INK = "#3f3f3e";
+const SIZES: Record<PosterFormat, [number, number]> = {
+  "4x5": [2400, 3000],
+  "1x1": [2400, 2400],
+  "9x16": [2160, 3840],
+  "16x9": [3840, 2160],
+};
+/** The title's face; the smaller lines stay in Inter except for serif and mono. */
+export const TITLE_FONTS: Record<LabelFont, { title: string; weight: number; small: string }> = {
+  display: { title: '"Bebas Neue"', weight: 400, small: '"Inter"' },
+  grotesk: { title: '"Space Grotesk"', weight: 700, small: '"Inter"' },
+  serif: { title: 'Georgia, "Times New Roman"', weight: 700, small: 'Georgia, "Times New Roman"' },
+  mono: { title: '"JetBrains Mono"', weight: 500, small: '"JetBrains Mono"' },
+};
+export interface PosterStyle {
+  format: PosterFormat;
+  paper: string;
+  ink: string;
+  words: boolean;
+  font: LabelFont;
+  size: number;
+}
 const KHMER = /[\u1780-\u17ff]/;
 
 export async function drawPoster(
@@ -36,30 +55,34 @@ export async function drawPoster(
   flag: string | null,
   model: (width: number, height: number) => HTMLCanvasElement,
   credit: string,
+  style: PosterStyle,
 ): Promise<Blob | null> {
-  const { width, height } = POSTER;
+  const [width, height] = SIZES[style.format];
+  // Words were laid out for a 2400 × 3000 sheet; wide sheets have less height for them.
+  const unit = Math.min(width / 2400, height / 2400) * style.size;
+  const face = TITLE_FONTS[style.font];
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = POSTER_PAPER;
+  ctx.fillStyle = style.paper;
   ctx.fillRect(0, 0, width, height);
 
   const words = `${caption.kicker}${caption.title}${caption.line}`;
   await Promise.race([
     Promise.all([
-      document.fonts.load('400 200px "Bebas Neue"', words),
-      document.fonts.load('500 60px "Inter"', words),
+      document.fonts.load(`${face.weight} 200px ${face.title}`, words),
+      document.fonts.load(`500 60px ${face.small}`, words),
       ...(KHMER.test(words) ? [document.fonts.load('700 200px "Kantumruy Pro"', words)] : []),
     ]).catch(() => undefined),
     new Promise((resolve) => setTimeout(resolve, 3000)),
   ]);
 
   const line = (text: string, px: number, weight: number, spacing: number, y: number) => {
-    ctx.fillStyle = INK;
+    ctx.fillStyle = style.ink;
     ctx.textAlign = "center";
     // Spacing would pull Khmer letters out of their clusters.
     const gap = KHMER.test(text) ? 0 : spacing;
     const set = (size: number) => {
-      ctx.font = `${weight} ${size}px "Inter", "Kantumruy Pro", "Noto Sans Khmer", sans-serif`;
+      ctx.font = `${weight} ${size}px ${face.small}, "Kantumruy Pro", "Noto Sans Khmer", sans-serif`;
       ctx.letterSpacing = `${size * gap}px`;
     };
     set(px);
@@ -68,16 +91,18 @@ export async function drawPoster(
     ctx.fillText(text.toLocaleUpperCase(), width / 2, y);
     ctx.letterSpacing = "0px";
   };
-  line(caption.kicker, 76, 400, 0.14, 300);
+  // Baselines from the top of the sheet.
+  const at = (y: number) => 224 * (unit / style.size) + (y - 224) * unit;
+  if (style.words) line(caption.kicker, 76 * unit, 400, 0.14, at(300));
 
-  const image = flag ? await loadFlag(flag) : null;
+  const image = flag && style.words ? await loadFlag(flag) : null;
   const khmer = KHMER.test(caption.title);
-  let size = khmer ? 210 : 300;
+  let size = (khmer ? 210 : style.font === "display" ? 300 : 220) * unit;
   const title = khmer ? caption.title : caption.title.toLocaleUpperCase();
   const set = () => {
     ctx.font = khmer
       ? `700 ${size}px "Kantumruy Pro", "Noto Sans Khmer", sans-serif`
-      : `400 ${size}px "Bebas Neue", "Kantumruy Pro", Impact, sans-serif`;
+      : `${face.weight} ${size}px ${face.title}, "Kantumruy Pro", Impact, sans-serif`;
   };
   const parts = () => {
     const text = ctx.measureText(title).width;
@@ -94,10 +119,10 @@ export async function drawPoster(
   }
   const { text, flagHeight, flagWidth, gap, all } = parts();
   const left = (width - all) / 2;
-  const baseline = 560;
+  const baseline = at(560);
   ctx.textAlign = "left";
-  ctx.fillStyle = INK;
-  ctx.fillText(title, left, baseline);
+  ctx.fillStyle = style.ink;
+  if (style.words) ctx.fillText(title, left, baseline);
   if (image) {
     const top = baseline - flagHeight + (khmer ? size * 0.12 : 0);
     ctx.save();
@@ -107,14 +132,15 @@ export async function drawPoster(
     ctx.drawImage(image, left + text + gap, top, flagWidth, flagHeight);
     ctx.restore();
   }
-  line(caption.line, 56, 500, 0.05, 690);
+  if (style.words) line(caption.line, 56 * unit, 500, 0.05, at(690));
 
-  const top = 760;
+  const top = style.words ? at(760) : 90;
   const space = height - top - 90;
   ctx.drawImage(model(width, space), 0, top);
   ctx.textAlign = "center";
   ctx.font = '400 26px "Inter", sans-serif';
-  ctx.fillStyle = "#8d8a83";
+  ctx.fillStyle = style.ink;
+  ctx.globalAlpha = 0.6;
   ctx.fillText(credit, width / 2, height - 44, width * 0.94);
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
 }

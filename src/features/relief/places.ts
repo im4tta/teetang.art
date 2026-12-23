@@ -20,20 +20,44 @@ export interface ReliefPlace {
   region?: string;
   capital?: string;
   people?: number;
+  /** The year `people` is for. */
+  peopleYear?: number;
   founded?: string;
   /** Another spelling people may search for. */
   other?: string;
+  /** The province a Cambodian district is in. */
+  parent?: string;
+  parentKm?: string;
 }
 
 interface PlacesFile {
-  countries: { id: string; name: string; region: string; capital?: string; people?: number }[];
-  regions: [id: string, country: string, name: string, other?: string, nameKm?: string][];
+  /** The year of the populations that do not carry their own. */
+  peopleYear: number;
+  countries: {
+    id: string;
+    name: string;
+    region: string;
+    capital?: string;
+    people?: number;
+    /** 0 when it is an old estimate, shown without a year. */
+    year?: number;
+  }[];
+  regions: [
+    id: string,
+    country: string,
+    name: string,
+    other?: string,
+    nameKm?: string,
+    people?: number,
+  ][];
+  /** Cambodia's districts, on their 2014 outlines. */
+  districts?: [id: string, province: string, name: string, nameKm: string][];
 }
-type PackedShape = { p: number; r: string[] };
+export type PackedShape = { p: number; r: string[] };
 
 export const isOsmId = (id: string) => /^[RW]\d{1,12}$/.test(id);
 /** Cambodia's provinces ship from OpenStreetMap; the other built-in borders are Natural Earth's. */
-export const bordersFromOsm = (id: string) => isOsmId(id) || /^KH-/.test(id);
+export const bordersFromOsm = (id: string) => isOsmId(id) || /^KH-\d{1,2}$/.test(id);
 export const isPlaceId = (id: unknown): id is string =>
   typeof id === "string" && (isOsmId(id) || /^[A-Z]{2,3}(-[A-Z0-9]{1,5})?$/.test(id));
 
@@ -48,7 +72,8 @@ let index: Promise<ReliefPlace[]> | null = null;
 /** Every bundled place, countries first. */
 export function loadPlaces(): Promise<ReliefPlace[]> {
   index ??= getJson<PlacesFile>("/borders/places.json").then(
-    ({ countries, regions }) => {
+    ({ countries, regions, peopleYear, districts = [] }) => {
+      const provinces = new Map(regions.map((region) => [region[0], region]));
       const names = new Map(countries.map((country) => [country.id, country.name]));
       const khmer = (() => {
         try {
@@ -65,17 +90,28 @@ export function loadPlaces(): Promise<ReliefPlace[]> {
       return [
         ...countries.map((country) => ({
           ...country,
+          peopleYear: country.people ? (country.year ?? peopleYear) || undefined : undefined,
           nameKm: inKhmer(country.id),
           countryCode: country.id.length === 2 ? country.id : "",
           country: country.name,
         })),
-        ...regions.map(([id, country, name, other, nameKm]) => ({
+        ...regions.map(([id, country, name, other, nameKm, people]) => ({
           id,
           name,
           other,
           nameKm,
+          ...(people ? { people, peopleYear } : {}),
           countryCode: country.length === 2 ? country : "",
           country: names.get(country) ?? "",
+        })),
+        ...districts.map(([id, parent, name, nameKm]) => ({
+          id,
+          name,
+          nameKm,
+          parent,
+          parentKm: provinces.get(parent)?.[4],
+          countryCode: "KH",
+          country: `${provinces.get(parent)?.[2] ?? ""}, ${names.get("KH") ?? "Cambodia"}`,
         })),
       ];
     },
@@ -235,6 +271,22 @@ export async function searchOsmPlaces(query: string, signal?: AbortSignal): Prom
   return keep(await getJson<NominatimPlace[]>(url, signal));
 }
 
+/** The province, state or district you are standing in. */
+export async function placeAt(lat: number, lon: number): Promise<string | null> {
+  // About a kilometre is close enough to find a province; no need to send more.
+  const at = `lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
+  const entry = await getJson<NominatimPlace>(
+    `${NOMINATIM}/reverse?${NOMINATIM_FIELDS}&zoom=5&${at}`,
+  );
+  // The outline that ships with the app, when it has this province.
+  const iso = entry.address?.["ISO3166-2-lvl4"];
+  if (iso && (await loadPlaces()).some((place) => place.id === iso)) return iso;
+  return keep([entry])[0]?.place.id ?? null;
+}
+
+export const loadShapes = (file: string, signal?: AbortSignal) =>
+  getJson<Record<string, PackedShape>>(`/borders/${file}.json`, signal);
+
 /** A place and its outline from its id. */
 export async function loadPlace(
   id: string,
@@ -255,8 +307,12 @@ export async function loadPlace(
   const place = (await loadPlaces()).find((entry) => entry.id === id);
   if (!place) throw new Error("unknown-place");
   // Regions sit in their country's file.
-  const file = isCountry(place) ? id : place.countryCode || id.slice(0, 3);
-  const shapes = await getJson<Record<string, PackedShape>>(`/borders/${file}.json`, signal);
+  const file = place.parent
+    ? "KH-districts"
+    : isCountry(place)
+      ? id
+      : place.countryCode || id.slice(0, 3);
+  const shapes = await loadShapes(file, signal);
   const shape = shapes[id];
   if (!shape) throw new Error("no-border");
   return { place, rings: shape.r.map((ring) => decodeRing(ring, shape.p)) };

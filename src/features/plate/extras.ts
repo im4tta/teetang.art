@@ -50,6 +50,10 @@ export interface LabelContent {
   compass: boolean;
   /** A scale bar: its distance and its length as a share of the plate's width. */
   scale: { text: string; fraction: number } | null;
+  /** Width as a share of the plate, text size (1 is normal), and a line around the edge. */
+  width?: number;
+  size?: number;
+  frame?: boolean;
 }
 
 /** A closed solid whose top is a grid with texture coordinates. */
@@ -68,6 +72,8 @@ export interface LabelSolid extends GridSolid {
   /** Top of the nameplate around the letters. */
   top: number;
   rect: { x0: number; z0: number; width: number; depth: number };
+  /** Which cells of the top the letters cover, row 0 on the far side, and whether they stand up. */
+  mask: { cells: Uint8Array; cols: number; rows: number; raised: boolean };
 }
 
 export interface PinSolid {
@@ -116,16 +122,24 @@ interface Layout {
   /** Room for the north arrow on the left and the scale bar on the right. */
   left: number;
   right: number;
+  title: number;
+  line: number;
 }
 
+const FRAME_LINE = 0.0045;
+
 function layoutFor(content: LabelContent): Layout {
+  const size = content.size ?? 1;
+  const [title, line] = [TITLE_SIZE * size, LINE_SIZE * size];
   const lines = content.lines.length;
-  const textDepth = TITLE_SIZE + lines * LINE_SIZE * LINE_GAP;
+  const textDepth = title + lines * line * LINE_GAP;
   return {
-    width: LABEL_WIDTH,
+    width: content.width ?? LABEL_WIDTH,
     depth: PAD * 2 + textDepth + 0.006,
     left: content.compass ? 0.085 : 0,
     right: content.scale ? Math.max(0.085, content.scale.fraction + PAD * 0.5) : 0,
+    title,
+    line,
   };
 }
 
@@ -167,19 +181,30 @@ function drawLabel(
 
   // Title, in capitals for Latin scripts.
   const title = content.title.toLocaleUpperCase();
-  fitText(title, style.title, TITLE_SIZE, style.spacing);
-  ctx.fillText(title, centre, u(top + TITLE_SIZE * 0.8));
+  fitText(title, style.title, layout.title, style.spacing);
+  ctx.fillText(title, centre, u(top + layout.title * 0.8));
 
   // Smaller lines, slightly thickened so they survive a 0.4 mm nozzle.
-  let y = top + TITLE_SIZE + LINE_SIZE * 0.95;
+  let y = top + layout.title + layout.line * 0.95;
   for (const line of content.lines) {
-    const px = fitText(line, style.body, LINE_SIZE, style.spacing * 0.6);
+    const px = fitText(line, style.body, layout.line, style.spacing * 0.6);
     ctx.lineWidth = px * 0.05;
     ctx.fillText(line, centre, u(y));
     ctx.strokeText(line, centre, u(y));
-    y += LINE_SIZE * LINE_GAP;
+    y += layout.line * LINE_GAP;
   }
   ctx.letterSpacing = "0px";
+  if (content.frame) {
+    ctx.lineJoin = "miter";
+    ctx.lineWidth = u(FRAME_LINE);
+    ctx.strokeRect(
+      u(PAD * 0.4),
+      u(offset + PAD * 0.4),
+      u(layout.width - PAD * 0.8),
+      u(layout.depth - PAD * 0.8),
+    );
+    ctx.lineJoin = "round";
+  }
 
   const blockTop = offset + PAD;
   const blockHeight = layout.depth - PAD * 2;
@@ -344,7 +369,10 @@ function southEdge(geometry: Pick<PlateGeometry, "outline">, halfWidth: number):
 function buildLabel(
   geometry: Pick<PlateGeometry, "outline" | "baseDepth">,
   content: LabelContent,
-  options: Pick<ExtrasOptions, "raised" | "widthMm" | "reliefMm" | "cellsPerUnit">,
+  options: Pick<ExtrasOptions, "raised" | "widthMm" | "reliefMm" | "cellsPerUnit"> & {
+    /** Thickness of the nameplate; chosen from the base when left out. */
+    thickMm?: number;
+  },
 ): LabelSolid {
   const layout = layoutFor(content);
   const [near, far] = southEdge(geometry, layout.width / 2);
@@ -356,7 +384,9 @@ function buildLabel(
   const box = geometry.baseDepth;
   const bottom = -box;
   const relief = options.reliefMm / options.widthMm;
-  const plinth = Math.min(box, Math.max(box * 0.55, relief + 2 / options.widthMm, 0.02));
+  const plinth = options.thickMm
+    ? Math.max(options.thickMm, options.raised ? 1 : options.reliefMm + 1) / options.widthMm
+    : Math.min(box, Math.max(box * 0.55, relief + 2 / options.widthMm, 0.02));
   const top = bottom + plinth;
 
   const cols = Math.max(8, Math.round(rect.width * options.cellsPerUnit));
@@ -376,7 +406,14 @@ function buildLabel(
   const textureScale = Math.min(4096 / rect.width, Math.max(1600, options.cellsPerUnit * 3));
   const texture = canvasOf(rect.width * textureScale, rect.depth * textureScale);
   drawLabel(texture.getContext("2d")!, content, layout, texture.width / rect.width, offset);
-  return { ...solid, texture, top, rect };
+  const cells = new Uint8Array(cols * rows);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const at = (di: number, dj: number) => alpha[((j + dj) * (cols + 1) + i + di) * 4 + 3];
+      cells[j * cols + i] = at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) > 510 ? 1 : 0;
+    }
+  }
+  return { ...solid, texture, top, rect, mask: { cells, cols, rows, raised: options.raised } };
 }
 
 function buildPin(geometry: PlateGeometry, widthMm: number): PinSolid {
@@ -437,13 +474,20 @@ function cone(
 /** A nameplate on its own, its far edge at `z`, for models that are not a plate. */
 export async function buildNameplate(
   content: LabelContent,
-  options: { z: number; baseDepth: number; widthMm: number; reliefMm: number },
+  options: {
+    z: number;
+    baseDepth: number;
+    widthMm: number;
+    reliefMm: number;
+    raised?: boolean;
+    thickMm?: number;
+  },
 ): Promise<LabelSolid> {
   await loadFonts(content);
   return buildLabel(
     { outline: new Float32Array([0, options.z]), baseDepth: options.baseDepth },
     content,
-    { ...options, raised: true, cellsPerUnit: Math.min(1000, options.widthMm / 0.2) },
+    { raised: true, ...options, cellsPerUnit: Math.min(1000, options.widthMm / 0.2) },
   );
 }
 

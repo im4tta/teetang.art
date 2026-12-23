@@ -4,7 +4,7 @@ import type { HeightGrid } from "../plate/elevationCore";
 import type { Rings } from "./places";
 import { CITY, HIGH, LAND, SEA, type ReliefMesh, type RegionFields } from "./reliefModel";
 
-export const RELIEF_LOOKS = ["satellite", "green", "desert", "filament"] as const;
+export const RELIEF_LOOKS = ["satellite", "green", "desert", "custom", "data", "filament"] as const;
 export type ReliefLook = (typeof RELIEF_LOOKS)[number];
 
 /** Filaments of the multi-colour file: base, land, city and water, to fit a four-slot printer. */
@@ -12,10 +12,26 @@ export const DEFAULT_COLORS = "6f5138-5f8f45-c9c3b8-2674a8";
 export const isColors = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{6}(-[0-9a-f]{6}){3}$/i.test(value);
 
-/** Colour of each part; mountains share the base's filament, and the nameplate the city's. */
-export function filamentsOf(colors: string) {
+/** Low, middle and high ground of the "My colours" look. */
+export const DEFAULT_RAMP = "8fae5d-c9a66b-f2eee4";
+export const isRamp = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9a-f]{6}(-[0-9a-f]{6}){2}$/i.test(value);
+
+/**
+ * Colour of each part. Mountains share the base's filament; the nameplate takes
+ * the cities' and its letters the base's unless they have their own.
+ */
+export function filamentsOf(colors: string, plate = "", letters = "") {
   const [base, land, city, water] = colors.split("-").map((hex) => `#${hex}`);
-  return { base, land, high: base, city, water, label: city };
+  return {
+    base,
+    land,
+    high: base,
+    city,
+    water,
+    label: plate ? `#${plate}` : city,
+    letters: letters ? `#${letters}` : base,
+  };
 }
 export type Filaments = ReturnType<typeof filamentsOf>;
 
@@ -129,6 +145,10 @@ export interface PaintInput {
   bounds: PlateBounds;
   /** Colours of the "Print colours" look. */
   filaments: Filaments;
+  /** The "My colours" look, and colours that replace a look's own (hex without "#", or empty). */
+  ramp: string;
+  colors: { water: string; sea: string; road: string; city: string };
+  snow: boolean;
   /** Map imagery and masks over the same square, when they have loaded. */
   satellite?: HTMLCanvasElement | null;
   water?: HTMLCanvasElement | null;
@@ -163,7 +183,25 @@ export function paintSurface(input: PaintInput, size: number): HTMLCanvasElement
   const water = pixels(input.water, size);
   const urban = pixels(input.urban, size);
   const roads = pixels(input.roads, size);
-  const style = RAMPS[look === "desert" ? "desert" : "green"];
+  const own = input.ramp.split("-").map((hex) => rgb(`#${hex}`));
+  const style: { low: Ramp; steep: Rgb } =
+    look === "custom"
+      ? {
+          low: [
+            [0, own[0]],
+            [0.5, own[1]],
+            [1, own[2]],
+          ],
+          steep: mix(own[1], [0, 0, 0], 0.35),
+        }
+      : RAMPS[look === "desert" ? "desert" : "green"];
+  const chosen = (hex: string, fallback: Rgb) => (hex ? rgb(`#${hex}`) : fallback);
+  const { colors } = input;
+  const fresh = chosen(colors.water, FRESH);
+  const roadway = chosen(colors.road, rgb("#e9e4d8"));
+  const city = colors.city ? rgb(`#${colors.city}`) : null;
+  const deep = chosen(colors.sea, DEEP);
+  const shallow = colors.sea ? mix(deep, [255, 255, 255], 0.3) : SHALLOW;
   const range = Math.max(1, mesh.max - mesh.min);
   const metresPerPixel = input.bounds.sizeMeters / size;
   // Permanent snow: about 5,000 m in the tropics, down to the ground near the poles.
@@ -198,12 +236,13 @@ export function paintSurface(input: PaintInput, size: number): HTMLCanvasElement
       if (land <= 0) {
         const far = bilinear(fields.offshore, fields.size, fx, fy);
         const wide = noise(px / 60, py / 60);
-        color = mix(SHALLOW, DEEP, clamp01(0.25 + (far - 0.5) / 4) * 0.85 + wide * 0.15);
+        color = mix(shallow, deep, clamp01(0.25 + (far - 0.5) / 4) * 0.85 + wide * 0.15);
       } else {
         const gx = px * gridStep;
         const gy = py * gridStep;
         const h = bilinear(heights.heights, heights.size, gx, gy);
-        if (satellite) {
+        // Where a piece of imagery is missing, the painted ground stands in.
+        if (satellite && satellite[k + 3] > 250) {
           // Satellite mosaics are dark and flat for a model: lift and saturate them.
           const base: Rgb = [satellite[k], satellite[k + 1], satellite[k + 2]];
           const grey = base[0] * 0.3 + base[1] * 0.59 + base[2] * 0.11;
@@ -233,17 +272,20 @@ export function paintSurface(input: PaintInput, size: number): HTMLCanvasElement
           );
           const shade = 0.86 + grain * 0.28;
           color = [color[0] * shade, color[1] * shade, color[2] * shade];
-          const snow = clamp01((h - snowLine) / 400 + (grain - 0.5) * 0.8);
-          color = mix(color, SNOW, snow);
+          if (input.snow) {
+            color = mix(color, SNOW, clamp01((h - snowLine) / 400 + (grain - 0.5) * 0.8));
+          }
         }
-        if (urban && urban[k] > 20 && !satellite) {
+        if (urban && urban[k] > 20 && (!satellite || city)) {
           // Rooftops: small light and grey blocks.
           const block = noiseTable[(((py >> 1) & 63) << 6) | ((px >> 1) & 63)];
-          const roof = mix(rgb("#8f887c"), rgb("#ddd6c8"), block);
+          const roof = city
+            ? mix(city, [255, 255, 255], block * 0.25)
+            : mix(rgb("#8f887c"), rgb("#ddd6c8"), block);
           color = mix(color, roof, (urban[k] / 255) * 0.85);
         }
-        if (roads && roads[k] > 8) color = mix(color, rgb("#e9e4d8"), (roads[k] / 255) * 0.75);
-        if (water && water[k] > 8) color = mix(color, FRESH, water[k] / 255);
+        if (roads && roads[k] > 8) color = mix(color, roadway, (roads[k] / 255) * 0.75);
+        if (water && water[k] > 8) color = mix(color, fresh, water[k] / 255);
       }
       data[k] = color[0];
       data[k + 1] = color[1];

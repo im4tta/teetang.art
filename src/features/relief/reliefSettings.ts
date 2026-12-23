@@ -1,7 +1,16 @@
 /** Choices on the relief-map page, its captions, its share link and saved draft. */
 import { SITE_URL } from "@/services/share/shareSheet";
 import { isCountry, isPlaceId, type ReliefPlace } from "./places";
-import { DEFAULT_COLORS, RELIEF_LOOKS, isColors, type ReliefLook } from "./reliefPaint";
+import { LABEL_FONTS, type LabelFont } from "../plate/extras";
+import { METRICS, type Metric } from "./cambodia";
+import {
+  DEFAULT_COLORS,
+  DEFAULT_RAMP,
+  isRamp,
+  RELIEF_LOOKS,
+  isColors,
+  type ReliefLook,
+} from "./reliefPaint";
 
 export type CaptionLang = "en" | "km";
 export type ReliefSplit = "map" | "height";
@@ -28,13 +37,64 @@ export interface ReliefSettings {
   cities: boolean;
   roads: boolean;
   flag: boolean;
+  /** Colours are hex without "#"; an empty one keeps the look's own. */
+  ramp: string;
+  waterColor: string;
+  seaColor: string;
+  roadColor: string;
+  cityColor: string;
+  sideColor: string;
+  snow: boolean;
+  /** Cambodia: the figure shown, whether it raises the ground, and its colours. */
+  metric: Metric;
+  raise: boolean;
+  dataLow: string;
+  dataHigh: string;
+  values: boolean;
+  /** Cambodia: provinces or districts outlined, mountains and heritage named, canals drawn. */
+  lines: boolean;
+  peaks: boolean;
+  sites: boolean;
+  canals: boolean;
+  /** Picture: tone of the map, 1 is as it comes. */
+  bright: number;
+  contrast: number;
+  saturation: number;
+  /** Where the light comes from: degrees from north, and above the ground. */
+  sunFrom: number;
+  sunHigh: number;
+  light: number;
+  shadow: number;
+  paper: string;
+  ink: string;
+  words: boolean;
+  wordsFont: LabelFont;
+  wordsSize: number;
+  format: PosterFormat;
+  /** The nameplate in front. */
   nameplate: boolean;
+  plateColor: string;
+  letterColor: string;
+  plateFont: LabelFont;
+  plateRaised: boolean;
+  plateWidth: number;
+  plateText: number;
+  /** Millimetres: letter height or depth, thickness (0 chooses), and distance to the model. */
+  plateRelief: number;
+  plateThick: number;
+  plateGap: number;
+  plateLines: boolean;
+  plateFrame: boolean;
+  plateCompass: boolean;
   captionLang: CaptionLang;
   /** Your own words; null keeps the ones written for the place. */
   kicker: string | null;
   title: string | null;
   line: string | null;
 }
+
+export const POSTER_FORMATS = ["4x5", "1x1", "9x16", "16x9"] as const;
+export type PosterFormat = (typeof POSTER_FORMATS)[number];
 
 export const SEA_MAX = 0.4;
 export const RELIEF_MAX_MM = 40;
@@ -62,7 +122,48 @@ export const DEFAULT_RELIEF: ReliefSettings = {
   cities: true,
   roads: true,
   flag: true,
+  ramp: DEFAULT_RAMP,
+  waterColor: "",
+  seaColor: "",
+  roadColor: "",
+  cityColor: "",
+  sideColor: "",
+  snow: true,
+  metric: "dens",
+  raise: true,
+  dataLow: "f3e3b3",
+  dataHigh: "a3271f",
+  values: true,
+  lines: false,
+  peaks: false,
+  sites: false,
+  canals: false,
+  bright: 1,
+  contrast: 1,
+  saturation: 1,
+  sunFrom: 51,
+  sunHigh: 56,
+  light: 1,
+  shadow: 0.2,
+  paper: "f3f2ee",
+  ink: "3f3f3e",
+  words: true,
+  wordsFont: "display",
+  wordsSize: 1,
+  format: "4x5",
   nameplate: false,
+  plateColor: "",
+  letterColor: "",
+  plateFont: "display",
+  plateRaised: true,
+  plateWidth: 0.84,
+  plateText: 1,
+  plateRelief: 0.8,
+  plateThick: 0,
+  plateGap: 6,
+  plateLines: true,
+  plateFrame: false,
+  plateCompass: false,
   captionLang: "en",
   kicker: null,
   title: null,
@@ -88,7 +189,48 @@ const LINK: Record<keyof ReliefSettings, string> = {
   cities: "city",
   roads: "road",
   flag: "flag",
+  ramp: "rc",
+  waterColor: "wc",
+  seaColor: "sc",
+  roadColor: "rd",
+  cityColor: "cc",
+  sideColor: "bc",
+  snow: "snow",
+  metric: "m",
+  raise: "up",
+  dataLow: "dl",
+  dataHigh: "dh",
+  values: "val",
+  lines: "bl",
+  peaks: "pk",
+  sites: "hs",
+  canals: "cn",
+  bright: "br",
+  contrast: "co",
+  saturation: "sa",
+  sunFrom: "sf",
+  sunHigh: "su",
+  light: "li",
+  shadow: "sh",
+  paper: "bg",
+  ink: "ink",
+  words: "words",
+  wordsFont: "wf",
+  wordsSize: "ws",
+  format: "fmt",
   nameplate: "np",
+  plateColor: "npc",
+  letterColor: "npl",
+  plateFont: "npf",
+  plateRaised: "npr",
+  plateWidth: "npw",
+  plateText: "nps",
+  plateRelief: "nph",
+  plateThick: "npt",
+  plateGap: "npg",
+  plateLines: "npx",
+  plateFrame: "npb",
+  plateCompass: "npn",
   captionLang: "cl",
   kicker: "k",
   title: "t",
@@ -112,6 +254,14 @@ function sanitize(input: Partial<Record<keyof ReliefSettings, unknown>>): Relief
   };
   const text = (key: keyof ReliefSettings) =>
     typeof input[key] === "string" ? (input[key] as string).slice(0, 90) : null;
+  const color = (key: keyof ReliefSettings) => {
+    const raw = input[key];
+    return typeof raw === "string" && /^[0-9a-f]{6}$/i.test(raw)
+      ? raw.toLowerCase()
+      : (d[key] as string);
+  };
+  const font = (key: "wordsFont" | "plateFont") =>
+    LABEL_FONTS.includes(input[key] as LabelFont) ? (input[key] as LabelFont) : d[key];
   const cells = Number(input.cells);
   const sea = num("sea", -1, SEA_MAX);
   return {
@@ -131,7 +281,50 @@ function sanitize(input: Partial<Record<keyof ReliefSettings, unknown>>): Relief
     cities: flag("cities"),
     roads: flag("roads"),
     flag: flag("flag"),
+    ramp: isRamp(input.ramp) ? input.ramp.toLowerCase() : d.ramp,
+    waterColor: color("waterColor"),
+    seaColor: color("seaColor"),
+    roadColor: color("roadColor"),
+    cityColor: color("cityColor"),
+    sideColor: color("sideColor"),
+    snow: flag("snow"),
+    metric: METRICS.includes(input.metric as Metric) ? (input.metric as Metric) : d.metric,
+    raise: flag("raise"),
+    dataLow: color("dataLow"),
+    dataHigh: color("dataHigh"),
+    values: flag("values"),
+    lines: flag("lines"),
+    peaks: flag("peaks"),
+    sites: flag("sites"),
+    canals: flag("canals"),
+    bright: num("bright", 0.5, 1.6),
+    contrast: num("contrast", 0.5, 1.6),
+    saturation: num("saturation", 0, 2),
+    sunFrom: num("sunFrom", 0, 360),
+    sunHigh: num("sunHigh", 25, 85),
+    light: num("light", 0.4, 1.6),
+    shadow: num("shadow", 0, 0.6),
+    paper: color("paper"),
+    ink: color("ink"),
+    words: flag("words"),
+    wordsFont: font("wordsFont"),
+    wordsSize: num("wordsSize", 0.5, 1.4),
+    format: POSTER_FORMATS.includes(input.format as PosterFormat)
+      ? (input.format as PosterFormat)
+      : d.format,
     nameplate: flag("nameplate"),
+    plateColor: color("plateColor"),
+    letterColor: color("letterColor"),
+    plateFont: font("plateFont"),
+    plateRaised: flag("plateRaised"),
+    plateWidth: num("plateWidth", 0.4, 1),
+    plateText: num("plateText", 0.6, 1.8),
+    plateRelief: num("plateRelief", 0.4, 3),
+    plateThick: num("plateThick", 0, 20),
+    plateGap: num("plateGap", 0, 30),
+    plateLines: flag("plateLines"),
+    plateFrame: flag("plateFrame"),
+    plateCompass: flag("plateCompass"),
     captionLang: input.captionLang === "km" ? "km" : "en",
     kicker: text("kicker"),
     title: text("title"),
@@ -185,7 +378,7 @@ export interface Caption {
   line: string;
 }
 
-const REGIONS_KM: Record<string, string> = {
+export const REGIONS_KM: Record<string, string> = {
   "Southeast Asia": "អាស៊ីអាគ្នេយ៍",
   "Eastern Asia": "អាស៊ីបូព៌ា",
   "Southern Asia": "អាស៊ីខាងត្បូង",
@@ -228,7 +421,9 @@ export function placeCaption(
     facts.push(`${km ? "រដ្ឋធានី" : "Capital"}: ${capital}`);
   }
   if (place.people) {
-    facts.push(`${km ? "ប្រជាជន" : "Population"}: ${people(place.people, lang)}`);
+    facts.push(
+      `${km ? "ប្រជាជន" : "Population"}: ${people(place.people, lang)}${place.peopleYear ? ` (${place.peopleYear})` : ""}`,
+    );
   }
   if (place.founded) facts.push(`${km ? "បង្កើត" : "Founded"}: ${place.founded}`);
   if (!facts.length) {
@@ -242,7 +437,9 @@ export function placeCaption(
         ? (REGIONS_KM[region] ?? region)
         : region
       : km
-        ? countryKm || place.country
+        ? place.parentKm
+          ? `${place.parentKm}, ${countryKm || "កម្ពុជា"}`
+          : countryKm || place.country
         : place.country,
     title: km ? place.nameKm || place.name : place.name,
     line: facts.join(" • "),

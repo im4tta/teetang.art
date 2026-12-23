@@ -145,6 +145,11 @@
   padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px);
 }
 
+/* A row that scrolls sideways may shrink to nothing in a column with a fixed height. */
+.studio-panel > * {
+  flex-shrink: 0;
+}
+
 .studio-section {
   border: 1px solid var(--plate-line);
   border-radius: var(--plate-radius);

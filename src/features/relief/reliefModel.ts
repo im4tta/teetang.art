@@ -163,6 +163,8 @@ export function regionFields(coverage: Float32Array, size: number, join: number)
 }
 
 export interface ReliefInput {
+  /** Fixed heights for the bottom and top of the relief, in place of the land's own. */
+  levels?: [number, number];
   fields: RegionFields;
   /** Heights over the same square; any size. */
   heights: HeightGrid;
@@ -301,6 +303,7 @@ export function buildReliefMesh(input: ReliefInput): ReliefMesh {
     }
     [min, max] = [floor, ceiling];
   }
+  if (input.levels) [min, max] = input.levels;
   const range = Math.max(1, max - min);
   const reliefMm = input.reliefMm || autoReliefMm(range, sizeMeters, unitMm);
 

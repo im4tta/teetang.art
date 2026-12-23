@@ -9,9 +9,21 @@ import { BASEMAPS } from "../plate/basemaps";
 import { loadRoads, loadTileDrape, loadUrbanMask, loadWaterMask, maskToGrid } from "../plate/drape";
 import { loadHeightGrid } from "../plate/elevation";
 import type { HeightGrid } from "../plate/elevationCore";
-import { buildNameplate, type LabelSolid } from "../plate/extras";
+import { buildNameplate, type LabelFont, type LabelSolid } from "../plate/extras";
 import { editTerrain, printSoups } from "../plate/printModel";
 import { inspectParts, type PartReport, type PrintPart } from "../studio/meshJobs";
+import {
+  METRIC_INFO,
+  RAISED_METRES,
+  hasFigures,
+  isCambodian,
+  loadCambodia,
+  loadCanals,
+  metricFor,
+  raisedGround,
+  regionGrid,
+  type CambodiaData,
+} from "./cambodia";
 import { flagUrl } from "./poster";
 import {
   FRAME_MARGIN,
@@ -25,7 +37,7 @@ import {
 } from "./places";
 import { buildReliefMesh, colourModel, regionFields, solidModel } from "./reliefModel";
 import { filamentsOf, outlineCoverage, type Filaments } from "./reliefPaint";
-import { labelSoup } from "./ReliefScene";
+import { labelSoup, nameplateParts } from "./nameplateParts";
 import { placeCaption, type ReliefSettings } from "./reliefSettings";
 
 const CHECK_DELAY_MS = 500;
@@ -127,6 +139,47 @@ export function useReliefModel(
   }, [bounds, placeId, wanted, attempt]);
 
   const shown = useDeferredValue(settings);
+
+  // ── Cambodia's own figures, places and canals ──
+  const wantsData =
+    isCambodian(placeId) &&
+    (settings.look === "data" || settings.lines || settings.peaks || settings.sites);
+  const [cambodia, setCambodia] = useState<{ id: string; data: CambodiaData } | null>(null);
+  const [canals, setCanals] = useState<Awaited<ReturnType<typeof loadCanals>> | null>(null);
+  const [dataFailed, setDataFailed] = useState(false);
+  useEffect(() => {
+    if (!wantsData) return;
+    let cancelled = false;
+    loadCambodia(placeId).then(
+      (data) => {
+        if (cancelled) return;
+        setCambodia({ id: placeId, data });
+        setDataFailed(false);
+      },
+      () => !cancelled && setDataFailed(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsData, placeId, attempt]);
+  const wantsCanals = isCambodian(placeId) && settings.canals;
+  useEffect(() => {
+    if (!wantsCanals || canals) return;
+    let cancelled = false;
+    loadCanals().then(
+      (value) => !cancelled && setCanals(value),
+      () => !cancelled && setDataFailed(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsCanals, canals, attempt]);
+  const data = wantsData && cambodia?.id === placeId ? cambodia.data : null;
+  /** The figure on show, where this place has one. */
+  const metric =
+    data && data.regions.length && shown.look === "data" && hasFigures(placeId)
+      ? metricFor(data, shown.metric)
+      : null;
   const size = site?.heights.size ?? 0;
   const coverage = useMemo(
     () => (site ? outlineCoverage(site.rings, site.bounds, size) : null),
@@ -146,9 +199,11 @@ export function useReliefModel(
   );
   const unitMm = shown.widthMm * FRAME_MARGIN;
 
-  const waterLayer = shown.water ? layers.water : null;
-  const urbanLayer = shown.cities ? layers.urban : null;
-  const roadLayer = shown.roads ? layers.roads : null;
+  const raised = metric !== null && shown.raise;
+  // Lakes, towns and roads would only hide the figures.
+  const waterLayer = metric ? null : shown.water ? layers.water : null;
+  const urbanLayer = metric ? null : shown.cities ? layers.urban : null;
+  const roadLayer = metric ? null : shown.roads ? layers.roads : null;
   const waterGrid = useMemo(
     () => (waterLayer && size ? maskToGrid(waterLayer, size) : null),
     [waterLayer, size],
@@ -174,14 +229,21 @@ export function useReliefModel(
       }),
     [site, shown.smooth],
   );
+  const raisedHeights = useMemo(() => {
+    if (!raised || !site || !data || !metric || !size) return null;
+    const ids = regionGrid(data.regions, site.bounds, size);
+    return raisedGround(ids, data.regions, metric, size);
+  }, [raised, site, data, metric, size]);
   const mesh = useMemo(
     () =>
       site && fields && heights
         ? buildReliefMesh({
             fields,
-            heights,
-            trimLow: shown.trimLow,
-            trimHigh: shown.trimHigh,
+            heights: raisedHeights ?? heights,
+            // Figures keep their true proportions.
+            ...(raisedHeights
+              ? { levels: [0, RAISED_METRES] as [number, number] }
+              : { trimLow: shown.trimLow, trimHigh: shown.trimHigh }),
             reliefMm: shown.reliefMm,
             unitMm,
             baseMm: shown.baseMm,
@@ -194,6 +256,7 @@ export function useReliefModel(
       site,
       fields,
       heights,
+      raisedHeights,
       shown.trimLow,
       shown.trimHigh,
       shown.reliefMm,
@@ -224,38 +287,79 @@ export function useReliefModel(
         : { kicker: "", title: "", line: "" },
     [site, settings.captionLang, countryKm],
   );
+  const figure = metric ? METRIC_INFO[metric] : null;
+  const figureLine = figure && (settings.captionLang === "km" ? figure.km : figure.en);
   const caption = {
     kicker: settings.kicker ?? written.kicker,
     title: settings.title ?? written.title,
-    line: settings.line ?? written.line,
+    line: settings.line ?? figureLine ?? written.line,
   };
   const flag = settings.flag && site ? flagUrl(site.place.countryCode) : null;
 
   const plateKey =
     shown.nameplate && mesh && caption.title.trim()
-      ? JSON.stringify([caption, mesh.extent.z1, mesh.baseDepth, unitMm])
+      ? JSON.stringify([
+          caption,
+          mesh.extent.z1,
+          mesh.baseDepth,
+          unitMm,
+          {
+            font: shown.plateFont,
+            raised: shown.plateRaised,
+            width: shown.plateWidth,
+            size: shown.plateText,
+            reliefMm: shown.plateRelief,
+            thickMm: shown.plateThick,
+            gapMm: shown.plateGap,
+            lines: shown.plateLines,
+            frame: shown.plateFrame,
+            compass: shown.plateCompass,
+          },
+        ])
       : "";
   useEffect(() => {
     let cancelled = false;
     if (!plateKey) {
       queueMicrotask(() => !cancelled && setLabel(null));
     } else {
-      const [words, south, baseDepth, widthMm] = JSON.parse(plateKey) as [
+      const [words, south, baseDepth, widthMm, plate] = JSON.parse(plateKey) as [
         typeof caption,
         number,
         number,
         number,
+        {
+          font: LabelFont;
+          raised: boolean;
+          width: number;
+          size: number;
+          reliefMm: number;
+          thickMm: number;
+          gapMm: number;
+          lines: boolean;
+          frame: boolean;
+          compass: boolean;
+        },
       ];
       buildNameplate(
         {
           title: words.title,
-          lines: [words.kicker, words.line].filter((text) => text.trim()),
-          font: "display",
-          compass: false,
+          lines: plate.lines ? [words.kicker, words.line].filter((text) => text.trim()) : [],
+          font: plate.font,
+          compass: plate.compass,
           scale: null,
+          width: plate.width,
+          size: plate.size,
+          frame: plate.frame,
         },
-        // A separate piece, 6 mm in front of the model.
-        { z: south + 6 / widthMm, baseDepth, widthMm, reliefMm: 0.8 },
+        {
+          // With no gap it tucks under the edge, so both print as one piece.
+          z: south + plate.gapMm / widthMm,
+          baseDepth,
+          widthMm,
+          reliefMm: plate.reliefMm,
+          raised: plate.raised,
+          thickMm: plate.thickMm || undefined,
+        },
       ).then(
         (value) => !cancelled && setLabel(value),
         () => !cancelled && setLabel(null),
@@ -267,7 +371,10 @@ export function useReliefModel(
   }, [plateKey]);
 
   // ── Printing ──
-  const filaments = useMemo(() => filamentsOf(shown.colors), [shown.colors]);
+  const filaments = useMemo(
+    () => filamentsOf(shown.colors, shown.plateColor, shown.letterColor),
+    [shown.colors, shown.plateColor, shown.letterColor],
+  );
   const solid = useMemo<PrintPart[]>(() => {
     if (!mesh) return [];
     const parts: { id: string; soup: Float32Array }[] = [{ id: "terrain", soup: solidModel(mesh) }];
@@ -306,10 +413,20 @@ export function useReliefModel(
     : null;
 
   const osmBorders = bordersFromOsm(placeId);
+  const district = /^KH-\d{3,}$/.test(placeId);
   const credit = [
     imagery && settings.look === "satellite" && layers.satellite ? SATELLITE.credit : "",
     `${t("relief.terrain")}: ${site?.heights.meta?.label ?? "AWS Terrain Tiles"}`,
-    `${t("relief.borders")}: ${osmBorders ? "© OpenStreetMap" : "Natural Earth"}`,
+    `${t("relief.borders")}: ${
+      district
+        ? "2014, imeta.cam"
+        : osmBorders || (placeId === "KH" && metric)
+          ? "© OpenStreetMap"
+          : "Natural Earth"
+    }`,
+    figure ? `${t("relief.figures")}: ${figure.source}, imeta.cam` : "",
+    data && (shown.peaks || shown.sites) ? `${t("relief.names")}: imeta.cam` : "",
+    wantsCanals && canals ? `${t("relief.canals")}: MOWRAM, imeta.cam` : "",
     !osmBorders && (waterLayer || urbanLayer || roadLayer) ? "© OpenStreetMap" : "",
   ]
     .filter(Boolean)
@@ -319,11 +436,13 @@ export function useReliefModel(
   const colourParts = useCallback((): { id: keyof Filaments; soup: Float32Array }[] => {
     if (!mesh) return [];
     const parts: { id: keyof Filaments; soup: Float32Array }[] = colourModel(mesh, unitMm);
-    if (label) parts.push({ id: "label", soup: labelSoup(label) });
+    if (label) parts.push(...nameplateParts(label, mesh.baseDepth));
     return parts;
   }, [mesh, label, unitMm]);
 
   return {
+    /** The settings the model was built from; they trail the controls while it is busy. */
+    shown,
     site,
     load,
     retry,
@@ -350,6 +469,11 @@ export function useReliefModel(
     dims,
     credit,
     // What is on screen matches what the settings ask for.
+    data,
+    metric,
+    raised: raisedHeights !== null,
+    canals: wantsCanals ? canals : null,
+    dataFailed: dataFailed && (wantsData || wantsCanals),
     settled: load.status === "ready" && placeId === settings.place,
   };
 }

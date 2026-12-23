@@ -18,28 +18,85 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
+  LineBasicMaterial,
+  LineSegments,
   Scene,
   ShadowMaterial,
+  Sprite,
+  SpriteMaterial,
   Vector3,
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { LabelSolid } from "../plate/extras";
+import type { Pin } from "./cambodia";
+import { labelSoup } from "./nameplateParts";
 import { openEdges, type ReliefMesh } from "./reliefModel";
 
 // Plain sRGB throughout, as in the plate's scenes.
 ColorManagement.enabled = false;
 
 const FOV = 24;
-const SUN = new Vector3(1.0, 1.9, -0.8);
+const SUN_FAR = 2.3;
+const SUN_LIGHT = 2.6;
+const PLATE_LIGHT = 0.8;
 const VIEW = new Vector3(-0.22, 1, 0.92).normalize();
 
-/** The nameplate as plain triangles. */
-export function labelSoup({ surface, index, shell }: LabelSolid): Float32Array {
-  const soup = new Float32Array(index.length * 3 + shell.length);
-  index.forEach((v, k) => soup.set(surface.subarray(v * 3, v * 3 + 3), k * 3));
-  soup.set(shell, index.length * 3);
-  return soup;
+export type ReliefView = "angle" | "top" | "front";
+const VIEWS: Record<ReliefView, Vector3> = {
+  angle: VIEW,
+  // Not quite straight down, so north stays at the top.
+  top: new Vector3(0, 1, 0.001).normalize(),
+  front: new Vector3(0, 0.32, 1).normalize(),
+};
+
+export interface ReliefStyle {
+  /** One colour for the sides, or null for cut earth. */
+  side: string | null;
+  bright: number;
+  contrast: number;
+  saturation: number;
+  /** Degrees: the light's bearing from north, and its height above the ground. */
+  sunFrom: number;
+  sunHigh: number;
+  light: number;
+  shadow: number;
+}
+
+/** Height of a two-line label, in plate units and in pixels, and how many mountains to name. */
+const LABEL_HIGH = 0.047;
+const LABEL_PIXELS = 116;
+const MOST_PEAKS = 10;
+/** How far height and depth move a point up the screen in the standard view. */
+const VIEW_RISE = Math.hypot(VIEW.x, VIEW.z);
+const VIEW_DEPTH = VIEW.y;
+
+const PIN_MARKS = { peak: "▲ ", site: "◆ ", value: "" };
+
+function drawPin(pin: Pin): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d")!;
+  const face = '"Inter", "Kantumruy Pro", "Noto Sans Khmer", sans-serif';
+  const [big, small] = [`700 40px ${face}`, `600 34px ${face}`];
+  const title = PIN_MARKS[pin.kind] + pin.title;
+  ctx.font = big;
+  let wide = ctx.measureText(title).width;
+  ctx.font = small;
+  wide = Math.max(wide, ctx.measureText(pin.detail).width);
+  canvas.width = Math.ceil(wide + 40);
+  canvas.height = pin.detail ? 116 : 72;
+  ctx.fillStyle = "rgb(255 255 255 / 90%)";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 18);
+  ctx.fill();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#1c1b19";
+  ctx.font = big;
+  ctx.fillText(title, canvas.width / 2, 50);
+  ctx.font = small;
+  ctx.fillStyle = "#55514a";
+  ctx.fillText(pin.detail, canvas.width / 2, 98);
+  return canvas;
 }
 
 export class ReliefScene {
@@ -58,10 +115,26 @@ export class ReliefScene {
   );
   private readonly plate = new Mesh(
     new BufferGeometry(),
-    new MeshStandardMaterial({ color: 0x8a8378, roughness: 0.8, metalness: 0 }),
+    new MeshStandardMaterial({ roughness: 0.8, metalness: 0 }),
   );
+  /** The nameplate's top, where the letters have a colour of their own. */
+  private readonly plateTop = new Mesh(
+    new BufferGeometry(),
+    new MeshStandardMaterial({ roughness: 0.8, metalness: 0 }),
+  );
+  private readonly pins = new Group();
+  private readonly stems = new LineSegments(
+    new BufferGeometry(),
+    new LineBasicMaterial({ color: 0x2b2a27 }),
+  );
+  private points: Float32Array = new Float32Array(0);
+  private pinList: Pin[] = [];
+  private pinTops: Vector3[] = [];
+  private pinRound = 0;
+  private readonly sunAt = new Vector3(1.0, 1.9, -0.8);
+  private readonly tone = { uTone: { value: new Vector3(1, 1, 1) } };
   private readonly ground: Mesh<PlaneGeometry, ShadowMaterial>;
-  private readonly sun = new DirectionalLight(0xfff3e2, 2.6);
+  private readonly sun = new DirectionalLight(0xfff3e2, SUN_LIGHT);
   private readonly sideUniforms = {
     uDepth: { value: 0.05 },
     uPlain: { value: 0 },
@@ -121,18 +194,34 @@ export class ReliefScene {
         );
     };
 
+    // Brightness, contrast and saturation of the painted map.
+    this.surface.material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.tone);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform vec3 uTone;")
+        .replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+          vec3 toned = (diffuseColor.rgb - 0.5) * uTone.y + 0.5;
+          toned = mix(vec3(dot(toned, vec3(0.299, 0.587, 0.114))), toned, uTone.z);
+          diffuseColor.rgb = clamp(toned * uTone.x, 0.0, 1.0);`,
+        );
+    };
+
     this.ground = new Mesh(new PlaneGeometry(6, 6), new ShadowMaterial({ opacity: 0.2 }));
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.receiveShadow = true;
-    for (const mesh of [this.surface, this.sides, this.plate]) {
+    for (const mesh of [this.surface, this.sides, this.plate, this.plateTop]) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.model.add(mesh);
     }
-    this.plate.visible = false;
-    this.scene.add(this.model, this.ground);
+    this.plate.visible = this.plateTop.visible = false;
+    this.stems.visible = false;
+    this.stems.frustumCulled = false;
+    this.scene.add(this.model, this.ground, this.stems, this.pins);
     this.scene.add(new HemisphereLight(0xffffff, 0xb8b0a2, 1.5), new AmbientLight(0xffffff, 0.35));
-    this.sun.position.copy(SUN);
+    this.sun.position.copy(this.sunAt);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.radius = 9;
@@ -195,6 +284,7 @@ export class ReliefScene {
 
   setModel(mesh: ReliefMesh, label: LabelSolid | null) {
     const { points, triangles, baseDepth, extent } = mesh;
+    this.points = points;
     const uvs = new Float32Array((points.length / 3) * 2);
     for (let k = 0; k < uvs.length / 2; k++) {
       uvs[k * 2] = points[k * 3] + 0.5;
@@ -229,9 +319,15 @@ export class ReliefScene {
     this.replace(this.sides, sides);
     this.sideUniforms.uDepth.value = baseDepth;
 
-    this.plate.visible = label !== null;
+    this.plate.visible = this.plateTop.visible = label !== null;
     if (label) {
-      const soup = labelSoup(label);
+      const top = new BufferGeometry();
+      top.setAttribute("position", new BufferAttribute(label.surface, 3));
+      top.setAttribute("uv", new BufferAttribute(label.uvs, 2));
+      top.setIndex(new BufferAttribute(label.index, 1));
+      top.computeVertexNormals();
+      this.replace(this.plateTop, top);
+      const soup = labelSoup({ ...label, index: new Uint32Array(0) });
       const geometry = new BufferGeometry();
       geometry.setAttribute("position", new BufferAttribute(soup, 3));
       geometry.computeVertexNormals();
@@ -246,9 +342,13 @@ export class ReliefScene {
       this.hull.push(new Vector3(points[p], points[p + 1], points[p + 2]));
       this.hull.push(new Vector3(points[p], -baseDepth, points[p + 2]));
       // Where its shadow falls, so the picture does not cut it off.
-      const reach = (points[p + 1] + baseDepth) / SUN.y;
+      const reach = (points[p + 1] + baseDepth) / this.sunAt.y;
       this.hull.push(
-        new Vector3(points[p] - SUN.x * reach, -baseDepth, points[p + 2] - SUN.z * reach),
+        new Vector3(
+          points[p] - this.sunAt.x * reach,
+          -baseDepth,
+          points[p + 2] - this.sunAt.z * reach,
+        ),
       );
     }
     this.hull.push(new Vector3((extent.x0 + extent.x1) / 2, extent.top, extent.z0));
@@ -257,8 +357,92 @@ export class ReliefScene {
       this.hull.push(new Vector3(x0, -baseDepth, z0 + depth));
       this.hull.push(new Vector3(x0 + width, -baseDepth, z0 + depth));
     }
+    this.standPins();
     if (this.touched) this.wake(0);
     else this.resetView();
+  }
+
+  /** Labels on stems over the model; they are part of the picture too. */
+  async setPins(pins: Pin[]) {
+    const round = ++this.pinRound;
+    if (pins.length) {
+      const words = pins.map((pin) => pin.title + pin.detail).join("");
+      await Promise.race([
+        Promise.all([
+          document.fonts.load('700 40px "Inter"', words),
+          document.fonts.load('700 40px "Kantumruy Pro"', words),
+        ]).catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]);
+    }
+    if (this.disposed || round !== this.pinRound) return;
+    this.pinList = pins;
+    this.standPins();
+    if (this.touched) this.wake(0);
+    else this.resetView();
+  }
+
+  private clearPins() {
+    for (const sprite of this.pins.children as Sprite[]) {
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+    }
+    this.pins.clear();
+  }
+
+  /** Stands each label over the ground under it, leaving out those that would cover another. */
+  private standPins() {
+    this.clearPins();
+    this.pinTops = [];
+    const { points } = this;
+    const lines: number[] = [];
+    // Small screens need larger labels to stay readable.
+    const scale = Math.min(1.9, Math.max(1, 720 / (this.canvas.clientWidth || 720)));
+    const taken: { x: number; v: number; wide: number; high: number }[] = [];
+    let peaks = 0;
+    for (const pin of points.length ? this.pinList : []) {
+      if (pin.kind === "peak" && peaks >= MOST_PEAKS) continue;
+      let near = Infinity;
+      let ground = 0;
+      for (let k = 0; k < points.length; k += 3) {
+        const away = (points[k] - pin.x) ** 2 + (points[k + 2] - pin.z) ** 2;
+        if (away < near) [near, ground] = [away, points[k + 1]];
+      }
+      const top = ground + (pin.kind === "value" ? 0.012 : 0.03);
+      const canvas = drawPin(pin);
+      const high = LABEL_HIGH * scale * (canvas.height / LABEL_PIXELS);
+      const wide = (high * canvas.width) / canvas.height;
+      // Up and down the screen in the standard view.
+      const spot = { x: pin.x, v: top * VIEW_RISE + high / 2 - pin.z * VIEW_DEPTH, wide, high };
+      const covers = (o: typeof spot) =>
+        Math.abs(o.x - spot.x) < (o.wide + wide) / 2 &&
+        Math.abs(o.v - spot.v) < (o.high + high) / 2;
+      if (taken.some(covers)) continue;
+      taken.push(spot);
+      if (pin.kind === "peak") peaks++;
+      const sprite = new Sprite(
+        new SpriteMaterial({
+          map: new CanvasTexture(canvas),
+          transparent: true,
+          depthTest: false,
+        }),
+      );
+      sprite.scale.set(wide, high, 1);
+      sprite.center.set(0.5, 0);
+      sprite.position.set(pin.x, top, pin.z);
+      sprite.renderOrder = 10;
+      this.pins.add(sprite);
+      lines.push(pin.x, ground, pin.z, pin.x, top, pin.z);
+      this.pinTops.push(
+        new Vector3(pin.x - wide / 2, top + high, pin.z),
+        new Vector3(pin.x + wide / 2, top + high, pin.z),
+      );
+    }
+    this.stems.geometry.dispose();
+    this.stems.geometry = new BufferGeometry();
+    this.stems.geometry.setAttribute("position", new BufferAttribute(new Float32Array(lines), 3));
+    this.stems.visible = lines.length > 0;
+    this.canvas.dataset.pins = String(this.pins.children.length);
   }
 
   private replace(mesh: Mesh, geometry: BufferGeometry) {
@@ -266,7 +450,48 @@ export class ReliefScene {
     mesh.geometry = geometry;
   }
 
-  setSurface(canvas: HTMLCanvasElement, plainSides: boolean) {
+  /** Paints the nameplate: its own colour, and the letters'. */
+  setPlateColours(label: LabelSolid, plate: string, letters: string) {
+    const { width, height } = label.texture;
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(label.texture, 0, 0);
+    ctx.globalCompositeOperation = "source-in";
+    ctx.fillStyle = letters;
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = plate;
+    ctx.fillRect(0, 0, width, height);
+    const { material } = this.plateTop;
+    material.map?.dispose();
+    const texture = new CanvasTexture(canvas);
+    // Its texture coordinates run down the label, like the canvas.
+    texture.flipY = false;
+    texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    if (!material.map) material.needsUpdate = true;
+    material.map = texture;
+    // The studio lights add up to more than one: held back, a colour looks as it was picked.
+    material.color.setScalar(PLATE_LIGHT);
+    this.plate.material.color.set(plate).multiplyScalar(PLATE_LIGHT);
+    this.wake(0);
+  }
+
+  setStyle(style: ReliefStyle) {
+    this.tone.uTone.value.set(style.bright, style.contrast, style.saturation);
+    this.sideUniforms.uPlain.value = style.side ? 1 : 0;
+    if (style.side) this.sideUniforms.uPlainColor.value.set(style.side);
+    const from = (style.sunFrom * Math.PI) / 180;
+    const high = (style.sunHigh * Math.PI) / 180;
+    this.sunAt
+      .set(Math.sin(from) * Math.cos(high), Math.sin(high), -Math.cos(from) * Math.cos(high))
+      .multiplyScalar(SUN_FAR);
+    this.sun.position.copy(this.sunAt);
+    this.sun.intensity = SUN_LIGHT * style.light;
+    this.ground.material.opacity = style.shadow;
+    this.wake(0);
+  }
+
+  setSurface(canvas: HTMLCanvasElement) {
     const { material } = this.surface;
     material.map?.dispose();
     const texture = new CanvasTexture(canvas);
@@ -274,13 +499,13 @@ export class ReliefScene {
     const first = material.map === null;
     material.map = texture;
     if (first) material.needsUpdate = true;
-    this.sideUniforms.uPlain.value = plainSides ? 1 : 0;
     this.wake(0);
   }
 
   /** Moves the camera along its line of sight until the model fills the frame. */
   private frameModel(camera: PerspectiveCamera, direction: Vector3, target: Vector3) {
-    if (!this.hull.length) return;
+    const hull = [...this.hull, ...this.pinTops];
+    if (!hull.length) return;
     const vertical = Math.tan((camera.fov * Math.PI) / 360);
     const point = new Vector3();
     // Two rounds: centre what is seen, then fit it.
@@ -291,7 +516,7 @@ export class ReliefScene {
       camera.updateMatrixWorld();
       const box = [Infinity, -Infinity, Infinity, -Infinity];
       let grow = -Infinity;
-      for (const corner of this.hull) {
+      for (const corner of hull) {
         point.copy(corner).applyMatrix4(camera.matrixWorldInverse);
         const x = point.x / -point.z;
         const y = point.y / -point.z;
@@ -315,13 +540,16 @@ export class ReliefScene {
     camera.lookAt(target);
   }
 
-  resetView = () => {
-    this.touched = false;
+  resetView = () => this.setView("angle");
+
+  setView(view: ReliefView) {
+    // A resize keeps the standard view fitted, and leaves a chosen one alone.
+    this.touched = view !== "angle";
     const target = new Vector3();
-    this.frameModel(this.camera, VIEW, target);
+    this.frameModel(this.camera, VIEWS[view], target);
     this.controls.target.copy(target);
     this.wake(400);
-  };
+  }
 
   /** Turns and tilts by degrees, and zooms, for the keyboard. */
   nudge(turn: number, tilt: number, zoom: number) {
@@ -363,7 +591,11 @@ export class ReliefScene {
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.surface.material.map?.dispose();
-    for (const mesh of [this.surface, this.sides, this.plate, this.ground]) {
+    this.plateTop.material.map?.dispose();
+    this.clearPins();
+    this.stems.geometry.dispose();
+    this.stems.material.dispose();
+    for (const mesh of [this.surface, this.sides, this.plate, this.plateTop, this.ground]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }

@@ -56,7 +56,7 @@ test.describe("relief map", () => {
     await openRelief(page, "?place=KH&d=192");
     await expect(page.locator(".relief-caption__title")).toContainText("Cambodia");
     await expect(page.locator(".relief-caption__line")).toHaveText(
-      "Capital: Phnom Penh • Population: ~17.6 million",
+      "Capital: Phnom Penh • Population: ~18.1 million (2026)",
     );
     await expect(page.locator(".relief-caption__title img")).toBeVisible();
     await expect(page.locator(".studio-check")).toHaveAttribute("data-ok", "true", {
@@ -78,7 +78,10 @@ test.describe("relief map", () => {
   }) => {
     await openRelief(page, "?place=KH&d=192");
     await page.getByRole("combobox").fill("សៀមរាប");
-    await page.getByRole("option", { name: /Siem Reap/ }).click();
+    await page
+      .getByRole("option", { name: /Siem Reap.*Cambodia/ })
+      .first()
+      .click();
     await expect(page.locator('.relief-canvas[data-place="KH-17"]')).toHaveAttribute(
       "data-ready",
       "true",
@@ -123,6 +126,154 @@ test.describe("relief map", () => {
     for (const part of ["Base", "Land", "Water"]) {
       expect(model).toContain(`type="model" name="${part}"`);
     }
+  });
+
+  test("a satellite tile that will not load leaves no black square", async ({ page }) => {
+    await serveTiles(page);
+    let refused = 0;
+    await page.route(/tiles\.maps\.eox\.at.*\/g\/\d+\/\d+\/\d+\.jpg$/, (route) => {
+      const [, y, x] = /(\d+)\/(\d+)\.jpg$/.exec(route.request().url())!.map(Number);
+      if ((x + y) % 3) return route.fallback();
+      refused++;
+      return route.abort();
+    });
+    // White sides and no shadow: anything black is a hole in the picture.
+    await page.goto("/relief?place=KH&d=192&look=satellite&bc=ffffff&sh=0&words=0");
+    const canvas = page.locator(".relief-canvas");
+    await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
+    await expect.poll(() => refused).toBeGreaterThan(2);
+    await expect(page.locator(".relief-credit")).toContainText("Sentinel", { timeout: 20_000 });
+    await page.waitForTimeout(1_000);
+    const shot = (await canvas.screenshot()).toString("base64");
+    const { black, green } = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const ctx = Object.assign(document.createElement("canvas"), {
+        width: image.width,
+        height: image.height,
+      }).getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      const { data: px } = ctx.getImageData(0, 0, image.width, image.height);
+      let [black, green] = [0, 0];
+      for (let k = 0; k < px.length; k += 4) {
+        if (Math.max(px[k], px[k + 1], px[k + 2]) < 24) black++;
+        if (px[k + 1] > px[k] + 25) green++;
+      }
+      return { black, green };
+    }, shot);
+    expect(green).toBeGreaterThan(5_000);
+    expect(black).toBeLessThan(50);
+  });
+
+  test("the nameplate takes its own colours, font and style into the print", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openRelief(page, "?place=KH-17&d=192");
+    await page.getByLabel("Add a nameplate").check();
+    await page.getByLabel("Plate", { exact: true }).fill("#112233");
+    await page.getByLabel("Letters", { exact: true }).fill("#ffcc00");
+    const plate = page.locator("details", { has: page.getByLabel("Add a nameplate") });
+    await plate.getByRole("button", { name: "Serif" }).click();
+    await page.getByLabel("Frame", { exact: true }).check();
+    await page.locator("#np-gap").fill("0");
+    await expect(page.locator(".studio-check")).toHaveAttribute("data-ok", "true", {
+      timeout: 30_000,
+    });
+    const raised = readModel((await save(page, "Download 3MF")).file);
+    expect(openEdges(raised)).toMatchObject({ Nameplate: 0, "Nameplate letters": 0 });
+    expect(raised.toLowerCase()).toContain("#112233");
+    expect(raised.toLowerCase()).toContain("#ffcc00");
+
+    await plate.getByRole("button", { name: "Engraved" }).click();
+    await expect(page.getByText("Engraved letters are hollows")).toBeVisible();
+    await page.waitForTimeout(1_500);
+    const engraved = readModel((await save(page, "Download 3MF")).file);
+    expect(engraved).not.toContain("Nameplate letters");
+    expect(openEdges(engraved)).toMatchObject({ Nameplate: 0 });
+
+    // A reload keeps it, and one button puts everything back.
+    await page.goto("/relief");
+    await expect(page.getByLabel("Frame", { exact: true })).toBeChecked();
+    await expect(page.getByLabel("Plate", { exact: true })).toHaveValue("#112233");
+    await page.getByRole("button", { name: "Reset all settings" }).click();
+    await expect(page.getByLabel("Add a nameplate")).not.toBeChecked();
+    await expect(page.locator(".relief-caption__title")).toContainText("Siem Reap");
+  });
+
+  for (const [device, width, height] of [
+    ["a computer", 1440, 900],
+    ["a phone", 390, 844],
+  ] as const) {
+    test(`the Locations button finds a province on ${device}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openRelief(page, "?place=KH&d=192");
+      await page.getByRole("button", { name: "Locations", exact: true }).click();
+      const sheet = page.getByRole("dialog", { name: "Locations" });
+      await sheet.getByRole("button", { name: "Cambodia" }).click();
+      await expect(sheet.getByRole("button", { name: "All of Cambodia" })).toBeVisible();
+      expect((await auditTouchSizes(page)).smallTargets).toEqual([]);
+      await sheet.getByRole("button", { name: "Kampot", exact: true }).click();
+      await expect(sheet.getByRole("button", { name: "Tuek Chhou" })).toBeVisible();
+      await sheet.getByRole("button", { name: "All of Kampot" }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(page.locator(".relief-caption__title")).toContainText("Kampot", {
+        timeout: 25_000,
+      });
+      await expect(page.locator(".relief-caption__line")).toContainText("(2026)");
+    });
+  }
+
+  test("Cambodia's provinces rise by their figures, and print closed", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openRelief(page, "?place=KH&d=192");
+    await page.getByRole("button", { name: "Statistics" }).click();
+    const canvas = page.locator(".relief-canvas");
+    await expect(page.locator(".relief-caption__line")).toHaveText("People per km², 2026");
+    await expect(canvas).toHaveAttribute("data-pins", /^[1-9]\d$/, { timeout: 20_000 });
+    await expect(page.locator(".relief-credit")).toContainText("National Institute of Statistics");
+    await expect(page.locator(".studio-check")).toHaveAttribute("data-ok", "true", {
+      timeout: 30_000,
+    });
+    const model = readModel((await save(page, "Download 3MF")).file);
+    expect(Object.values(openEdges(model)).every((open) => open === 0)).toBe(true);
+
+    // A province shows its districts, which have fewer figures; other countries have none.
+    await page.goto("/relief?place=KH-17&d=192&look=data&m=pop");
+    await expect(page.getByRole("button", { name: "Rain", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+      { timeout: 25_000 },
+    );
+    await expect(page.getByRole("button", { name: "Density" })).toHaveCount(0);
+    await page.goto("/relief?place=PH&d=192&look=data");
+    await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
+    await expect(page.getByRole("button", { name: "Statistics" })).toHaveCount(0);
+  });
+
+  test("a district is cut out, with its mountains named", async ({ page }) => {
+    await openRelief(page, "?place=KH-0702&d=192");
+    await expect(page.locator(".relief-caption__kicker")).toHaveText("Kampot, Cambodia");
+    await expect(page.locator(".relief-credit")).toContainText("2014");
+    await expect(page.locator(".relief-canvas")).not.toHaveAttribute("data-pins", /^[1-9]/);
+    await page.getByLabel("Highest mountains").check();
+    await expect(page.locator(".relief-canvas")).toHaveAttribute("data-pins", /^[1-9]/, {
+      timeout: 15_000,
+    });
+  });
+
+  test("colours, light and picture shape travel in a link", async ({ page }) => {
+    await openRelief(
+      page,
+      "?place=KH-7&d=192&look=custom&rc=ff0000-00ff00-0000ff&bg=202020&fmt=16x9",
+    );
+    await expect(page.getByRole("button", { name: "My colours" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByLabel("Low ground", { exact: true })).toHaveValue("#ff0000");
+    await expect(page.locator(".relief-stage")).toHaveCSS("background-color", "rgb(32, 32, 32)");
+    const picture = await save(page, "Download picture (PNG)");
+    expect([picture.file.readUInt32BE(16), picture.file.readUInt32BE(20)]).toEqual([3840, 2160]);
   });
 
   test("your own words go on the picture and in the saved draft", async ({ page }) => {
@@ -256,7 +407,7 @@ test.describe("relief map", () => {
 
     await page.locator("#rs-trim-high").fill("0.3");
     await page.locator("#rs-smooth").fill("2");
-    await page.locator(".studio-bands input[type=color]").last().fill("#ff8800");
+    await page.getByLabel("Water", { exact: true }).first().fill("#ff8800");
     await page.locator("summary", { hasText: "Underneath" }).click();
     await page.getByLabel("Message under the base").fill("Siem Reap");
     await page.getByLabel("QR code to this map").check();
