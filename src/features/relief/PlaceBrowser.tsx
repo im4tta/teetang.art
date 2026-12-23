@@ -30,6 +30,11 @@ export default function PlaceBrowser({
     const groups = new Map<string, ReliefPlace[]>();
     const regions = new Map<string, ReliefPlace[]>();
     for (const place of places) {
+      if (place.parent) {
+        if (!regions.has(place.parent)) regions.set(place.parent, []);
+        regions.get(place.parent)!.push(place);
+        continue;
+      }
       const map = isCountry(place) ? groups : regions;
       const key = isCountry(place) ? place.region! : place.country;
       if (!map.has(key)) map.set(key, []);
@@ -45,6 +50,7 @@ export default function PlaceBrowser({
 
   const name = (place: ReliefPlace) => (lang === "km" && place.nameKm) || place.name;
   const country = opened ? places.find((place) => place.id === opened) : null;
+  const currentParent = places.find((place) => place.id === current)?.parent;
   const choose = (id: string) => {
     onSelect(id);
     onClose();
@@ -83,15 +89,38 @@ export default function PlaceBrowser({
       <ReliefSearch onSelect={choose} />
       {country ? (
         <section className="relief-places">
-          <button type="button" className="relief-places__back" onClick={() => setOpened(null)}>
-            <ArrowLeft size={18} aria-hidden="true" /> {t("relief.allCountries")}
+          <button
+            type="button"
+            className="relief-places__back"
+            onClick={() =>
+              setOpened(country.countryCode === "KH" && !isCountry(country) ? "KH" : null)
+            }
+          >
+            <ArrowLeft size={18} aria-hidden="true" />{" "}
+            {t(isCountry(country) ? "relief.allCountries" : "relief.allProvinces")}
           </button>
           <ul>
             <li className="relief-places__whole">
               {item(country, t("relief.wholeCountry").replace("{name}", name(country)))}
             </li>
-            {(regions.get(country.name) ?? []).map((place) => (
-              <li key={place.id}>{item(place)}</li>
+            {(regions.get(isCountry(country) ? country.name : country.id) ?? []).map((place) => (
+              <li key={place.id}>
+                {regions.has(place.id) ? (
+                  <button
+                    type="button"
+                    className="relief-place"
+                    aria-current={
+                      place.id === current || currentParent === place.id ? "true" : undefined
+                    }
+                    onClick={() => setOpened(place.id)}
+                  >
+                    <span>{name(place)}</span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                ) : (
+                  item(place)
+                )}
+              </li>
             ))}
           </ul>
         </section>

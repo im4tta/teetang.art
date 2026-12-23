@@ -2,6 +2,7 @@
 import { SITE_URL } from "@/services/share/shareSheet";
 import { isCountry, isPlaceId, type ReliefPlace } from "./places";
 import { LABEL_FONTS, type LabelFont } from "../plate/extras";
+import { METRICS, type Metric } from "./cambodia";
 import {
   DEFAULT_COLORS,
   DEFAULT_RAMP,
@@ -44,6 +45,17 @@ export interface ReliefSettings {
   cityColor: string;
   sideColor: string;
   snow: boolean;
+  /** Cambodia: the figure shown, whether it raises the ground, and its colours. */
+  metric: Metric;
+  raise: boolean;
+  dataLow: string;
+  dataHigh: string;
+  values: boolean;
+  /** Cambodia: provinces or districts outlined, mountains and heritage named, canals drawn. */
+  lines: boolean;
+  peaks: boolean;
+  sites: boolean;
+  canals: boolean;
   /** Picture: tone of the map, 1 is as it comes. */
   bright: number;
   contrast: number;
@@ -117,6 +129,15 @@ export const DEFAULT_RELIEF: ReliefSettings = {
   cityColor: "",
   sideColor: "",
   snow: true,
+  metric: "dens",
+  raise: true,
+  dataLow: "f3e3b3",
+  dataHigh: "a3271f",
+  values: true,
+  lines: false,
+  peaks: false,
+  sites: false,
+  canals: false,
   bright: 1,
   contrast: 1,
   saturation: 1,
@@ -175,6 +196,15 @@ const LINK: Record<keyof ReliefSettings, string> = {
   cityColor: "cc",
   sideColor: "bc",
   snow: "snow",
+  metric: "m",
+  raise: "up",
+  dataLow: "dl",
+  dataHigh: "dh",
+  values: "val",
+  lines: "bl",
+  peaks: "pk",
+  sites: "hs",
+  canals: "cn",
   bright: "br",
   contrast: "co",
   saturation: "sa",
@@ -258,6 +288,15 @@ function sanitize(input: Partial<Record<keyof ReliefSettings, unknown>>): Relief
     cityColor: color("cityColor"),
     sideColor: color("sideColor"),
     snow: flag("snow"),
+    metric: METRICS.includes(input.metric as Metric) ? (input.metric as Metric) : d.metric,
+    raise: flag("raise"),
+    dataLow: color("dataLow"),
+    dataHigh: color("dataHigh"),
+    values: flag("values"),
+    lines: flag("lines"),
+    peaks: flag("peaks"),
+    sites: flag("sites"),
+    canals: flag("canals"),
     bright: num("bright", 0.5, 1.6),
     contrast: num("contrast", 0.5, 1.6),
     saturation: num("saturation", 0, 2),
@@ -398,7 +437,9 @@ export function placeCaption(
         ? (REGIONS_KM[region] ?? region)
         : region
       : km
-        ? countryKm || place.country
+        ? place.parentKm
+          ? `${place.parentKm}, ${countryKm || "កម្ពុជា"}`
+          : countryKm || place.country
         : place.country,
     title: km ? place.nameKm || place.name : place.name,
     line: facts.join(" • "),

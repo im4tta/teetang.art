@@ -4,7 +4,7 @@ import type { HeightGrid } from "../plate/elevationCore";
 import type { Rings } from "./places";
 import { CITY, HIGH, LAND, SEA, type ReliefMesh, type RegionFields } from "./reliefModel";
 
-export const RELIEF_LOOKS = ["satellite", "green", "desert", "custom", "filament"] as const;
+export const RELIEF_LOOKS = ["satellite", "green", "desert", "custom", "data", "filament"] as const;
 export type ReliefLook = (typeof RELIEF_LOOKS)[number];
 
 /** Filaments of the multi-colour file: base, land, city and water, to fit a four-slot printer. */

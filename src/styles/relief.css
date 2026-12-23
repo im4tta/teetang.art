@@ -324,3 +324,9 @@
 .studio-panel .relief-studio-place {
   display: block;
 }
+
+/* Every figure in view, on every screen. */
+.studio-panel .relief-metrics {
+  flex-wrap: wrap;
+  overflow: visible;
+}

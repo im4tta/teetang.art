@@ -78,7 +78,10 @@ test.describe("relief map", () => {
   }) => {
     await openRelief(page, "?place=KH&d=192");
     await page.getByRole("combobox").fill("សៀមរាប");
-    await page.getByRole("option", { name: /Siem Reap/ }).click();
+    await page
+      .getByRole("option", { name: /Siem Reap.*Cambodia/ })
+      .first()
+      .click();
     await expect(page.locator('.relief-canvas[data-place="KH-17"]')).toHaveAttribute(
       "data-ready",
       "true",
@@ -209,7 +212,9 @@ test.describe("relief map", () => {
       await sheet.getByRole("button", { name: "Cambodia" }).click();
       await expect(sheet.getByRole("button", { name: "All of Cambodia" })).toBeVisible();
       expect((await auditTouchSizes(page)).smallTargets).toEqual([]);
-      await sheet.getByRole("button", { name: "Kampot" }).click();
+      await sheet.getByRole("button", { name: "Kampot", exact: true }).click();
+      await expect(sheet.getByRole("button", { name: "Tuek Chhou" })).toBeVisible();
+      await sheet.getByRole("button", { name: "All of Kampot" }).click();
       await expect(sheet).toHaveCount(0);
       await expect(page.locator(".relief-caption__title")).toContainText("Kampot", {
         timeout: 25_000,
@@ -217,6 +222,44 @@ test.describe("relief map", () => {
       await expect(page.locator(".relief-caption__line")).toContainText("(2026)");
     });
   }
+
+  test("Cambodia's provinces rise by their figures, and print closed", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openRelief(page, "?place=KH&d=192");
+    await page.getByRole("button", { name: "Statistics" }).click();
+    const canvas = page.locator(".relief-canvas");
+    await expect(page.locator(".relief-caption__line")).toHaveText("People per km², 2026");
+    await expect(canvas).toHaveAttribute("data-pins", /^[1-9]\d$/, { timeout: 20_000 });
+    await expect(page.locator(".relief-credit")).toContainText("National Institute of Statistics");
+    await expect(page.locator(".studio-check")).toHaveAttribute("data-ok", "true", {
+      timeout: 30_000,
+    });
+    const model = readModel((await save(page, "Download 3MF")).file);
+    expect(Object.values(openEdges(model)).every((open) => open === 0)).toBe(true);
+
+    // A province shows its districts, which have fewer figures; other countries have none.
+    await page.goto("/relief?place=KH-17&d=192&look=data&m=pop");
+    await expect(page.getByRole("button", { name: "Rain", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+      { timeout: 25_000 },
+    );
+    await expect(page.getByRole("button", { name: "Density" })).toHaveCount(0);
+    await page.goto("/relief?place=PH&d=192&look=data");
+    await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
+    await expect(page.getByRole("button", { name: "Statistics" })).toHaveCount(0);
+  });
+
+  test("a district is cut out, with its mountains named", async ({ page }) => {
+    await openRelief(page, "?place=KH-0702&d=192");
+    await expect(page.locator(".relief-caption__kicker")).toHaveText("Kampot, Cambodia");
+    await expect(page.locator(".relief-credit")).toContainText("2014");
+    await expect(page.locator(".relief-canvas")).not.toHaveAttribute("data-pins", /^[1-9]/);
+    await page.getByLabel("Highest mountains").check();
+    await expect(page.locator(".relief-canvas")).toHaveAttribute("data-pins", /^[1-9]/, {
+      timeout: 15_000,
+    });
+  });
 
   test("colours, light and picture shape travel in a link", async ({ page }) => {
     await openRelief(

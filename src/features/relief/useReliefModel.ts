@@ -12,6 +12,18 @@ import type { HeightGrid } from "../plate/elevationCore";
 import { buildNameplate, type LabelFont, type LabelSolid } from "../plate/extras";
 import { editTerrain, printSoups } from "../plate/printModel";
 import { inspectParts, type PartReport, type PrintPart } from "../studio/meshJobs";
+import {
+  METRIC_INFO,
+  RAISED_METRES,
+  hasFigures,
+  isCambodian,
+  loadCambodia,
+  loadCanals,
+  metricFor,
+  raisedGround,
+  regionGrid,
+  type CambodiaData,
+} from "./cambodia";
 import { flagUrl } from "./poster";
 import {
   FRAME_MARGIN,
@@ -127,6 +139,47 @@ export function useReliefModel(
   }, [bounds, placeId, wanted, attempt]);
 
   const shown = useDeferredValue(settings);
+
+  // ── Cambodia's own figures, places and canals ──
+  const wantsData =
+    isCambodian(placeId) &&
+    (settings.look === "data" || settings.lines || settings.peaks || settings.sites);
+  const [cambodia, setCambodia] = useState<{ id: string; data: CambodiaData } | null>(null);
+  const [canals, setCanals] = useState<Awaited<ReturnType<typeof loadCanals>> | null>(null);
+  const [dataFailed, setDataFailed] = useState(false);
+  useEffect(() => {
+    if (!wantsData) return;
+    let cancelled = false;
+    loadCambodia(placeId).then(
+      (data) => {
+        if (cancelled) return;
+        setCambodia({ id: placeId, data });
+        setDataFailed(false);
+      },
+      () => !cancelled && setDataFailed(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsData, placeId, attempt]);
+  const wantsCanals = isCambodian(placeId) && settings.canals;
+  useEffect(() => {
+    if (!wantsCanals || canals) return;
+    let cancelled = false;
+    loadCanals().then(
+      (value) => !cancelled && setCanals(value),
+      () => !cancelled && setDataFailed(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsCanals, canals, attempt]);
+  const data = wantsData && cambodia?.id === placeId ? cambodia.data : null;
+  /** The figure on show, where this place has one. */
+  const metric =
+    data && data.regions.length && shown.look === "data" && hasFigures(placeId)
+      ? metricFor(data, shown.metric)
+      : null;
   const size = site?.heights.size ?? 0;
   const coverage = useMemo(
     () => (site ? outlineCoverage(site.rings, site.bounds, size) : null),
@@ -146,9 +199,11 @@ export function useReliefModel(
   );
   const unitMm = shown.widthMm * FRAME_MARGIN;
 
-  const waterLayer = shown.water ? layers.water : null;
-  const urbanLayer = shown.cities ? layers.urban : null;
-  const roadLayer = shown.roads ? layers.roads : null;
+  const raised = metric !== null && shown.raise;
+  // Lakes, towns and roads would only hide the figures.
+  const waterLayer = metric ? null : shown.water ? layers.water : null;
+  const urbanLayer = metric ? null : shown.cities ? layers.urban : null;
+  const roadLayer = metric ? null : shown.roads ? layers.roads : null;
   const waterGrid = useMemo(
     () => (waterLayer && size ? maskToGrid(waterLayer, size) : null),
     [waterLayer, size],
@@ -174,14 +229,21 @@ export function useReliefModel(
       }),
     [site, shown.smooth],
   );
+  const raisedHeights = useMemo(() => {
+    if (!raised || !site || !data || !metric || !size) return null;
+    const ids = regionGrid(data.regions, site.bounds, size);
+    return raisedGround(ids, data.regions, metric, size);
+  }, [raised, site, data, metric, size]);
   const mesh = useMemo(
     () =>
       site && fields && heights
         ? buildReliefMesh({
             fields,
-            heights,
-            trimLow: shown.trimLow,
-            trimHigh: shown.trimHigh,
+            heights: raisedHeights ?? heights,
+            // Figures keep their true proportions.
+            ...(raisedHeights
+              ? { levels: [0, RAISED_METRES] as [number, number] }
+              : { trimLow: shown.trimLow, trimHigh: shown.trimHigh }),
             reliefMm: shown.reliefMm,
             unitMm,
             baseMm: shown.baseMm,
@@ -194,6 +256,7 @@ export function useReliefModel(
       site,
       fields,
       heights,
+      raisedHeights,
       shown.trimLow,
       shown.trimHigh,
       shown.reliefMm,
@@ -224,10 +287,12 @@ export function useReliefModel(
         : { kicker: "", title: "", line: "" },
     [site, settings.captionLang, countryKm],
   );
+  const figure = metric ? METRIC_INFO[metric] : null;
+  const figureLine = figure && (settings.captionLang === "km" ? figure.km : figure.en);
   const caption = {
     kicker: settings.kicker ?? written.kicker,
     title: settings.title ?? written.title,
-    line: settings.line ?? written.line,
+    line: settings.line ?? figureLine ?? written.line,
   };
   const flag = settings.flag && site ? flagUrl(site.place.countryCode) : null;
 
@@ -348,10 +413,20 @@ export function useReliefModel(
     : null;
 
   const osmBorders = bordersFromOsm(placeId);
+  const district = /^KH-\d{3,}$/.test(placeId);
   const credit = [
     imagery && settings.look === "satellite" && layers.satellite ? SATELLITE.credit : "",
     `${t("relief.terrain")}: ${site?.heights.meta?.label ?? "AWS Terrain Tiles"}`,
-    `${t("relief.borders")}: ${osmBorders ? "© OpenStreetMap" : "Natural Earth"}`,
+    `${t("relief.borders")}: ${
+      district
+        ? "2014, imeta.cam"
+        : osmBorders || (placeId === "KH" && metric)
+          ? "© OpenStreetMap"
+          : "Natural Earth"
+    }`,
+    figure ? `${t("relief.figures")}: ${figure.source}, imeta.cam` : "",
+    data && (shown.peaks || shown.sites) ? `${t("relief.names")}: imeta.cam` : "",
+    wantsCanals && canals ? `${t("relief.canals")}: MOWRAM, imeta.cam` : "",
     !osmBorders && (waterLayer || urbanLayer || roadLayer) ? "© OpenStreetMap" : "",
   ]
     .filter(Boolean)
@@ -394,6 +469,11 @@ export function useReliefModel(
     dims,
     credit,
     // What is on screen matches what the settings ask for.
+    data,
+    metric,
+    raised: raisedHeights !== null,
+    canals: wantsCanals ? canals : null,
+    dataFailed: dataFailed && (wantsData || wantsCanals),
     settled: load.status === "ready" && placeId === settings.place,
   };
 }

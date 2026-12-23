@@ -40,6 +40,31 @@
     },
     "steps": [
       {
+        "title": "Cambodia's data in 3D",
+        "km": "ទិន្នន័យកម្ពុជាជា 3D",
+        "image": "/assets/updates/relief-statistics.webp",
+        "link": "/relief?place=KH&look=data",
+        "linkLabel": "See Cambodia in figures",
+        "linkLabelKm": "មើលកម្ពុជាជាតួលេខ",
+        "points": [
+          {
+            "type": "new",
+            "text": "Statistics look: provinces or districts rise by population, density, growth, rain, temperature, schools or dry-season rice. It prints in 3D too.",
+            "km": "រូបរាងស្ថិតិ៖ ខេត្ត ឬស្រុកខ្ពស់ទាបតាមចំនួនប្រជាជន ដង់ស៊ីតេ កំណើន ភ្លៀង សីតុណ្ហភាព សាលារៀន ឬស្រូវប្រាំង។ បោះពុម្ព 3D ក៏បាន។"
+          },
+          {
+            "type": "new",
+            "text": "Name the highest mountains and heritage sites, and draw canals and borders on the map.",
+            "km": "បង្ហាញឈ្មោះភ្នំខ្ពស់ៗ និងបេតិកភណ្ឌ ព្រមទាំងគូរប្រឡាយ និងព្រំលើផែនទី។"
+          },
+          {
+            "type": "new",
+            "text": "197 districts to cut out and print, on their 2014 borders. Data from the Public Data Bot, imeta.cam.",
+            "km": "ស្រុក-ខណ្ឌ ១៩៧ សម្រាប់កាត់ និងបោះពុម្ព តាមព្រំឆ្នាំ ២០១៤។ ទិន្នន័យពី Public Data Bot, imeta.cam។"
+          }
+        ]
+      },
+      {
         "title": "Population figures for 2026",
         "km": "ចំនួនប្រជាជនឆ្នាំ ២០២៦",
         "image": null,

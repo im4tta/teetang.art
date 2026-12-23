@@ -18,13 +18,18 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
+  LineBasicMaterial,
+  LineSegments,
   Scene,
   ShadowMaterial,
+  Sprite,
+  SpriteMaterial,
   Vector3,
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { LabelSolid } from "../plate/extras";
+import type { Pin } from "./cambodia";
 import { labelSoup } from "./nameplateParts";
 import { openEdges, type ReliefMesh } from "./reliefModel";
 
@@ -58,6 +63,42 @@ export interface ReliefStyle {
   shadow: number;
 }
 
+/** Height of a two-line label, in plate units and in pixels, and how many mountains to name. */
+const LABEL_HIGH = 0.047;
+const LABEL_PIXELS = 116;
+const MOST_PEAKS = 10;
+/** How far height and depth move a point up the screen in the standard view. */
+const VIEW_RISE = Math.hypot(VIEW.x, VIEW.z);
+const VIEW_DEPTH = VIEW.y;
+
+const PIN_MARKS = { peak: "▲ ", site: "◆ ", value: "" };
+
+function drawPin(pin: Pin): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d")!;
+  const face = '"Inter", "Kantumruy Pro", "Noto Sans Khmer", sans-serif';
+  const [big, small] = [`700 40px ${face}`, `600 34px ${face}`];
+  const title = PIN_MARKS[pin.kind] + pin.title;
+  ctx.font = big;
+  let wide = ctx.measureText(title).width;
+  ctx.font = small;
+  wide = Math.max(wide, ctx.measureText(pin.detail).width);
+  canvas.width = Math.ceil(wide + 40);
+  canvas.height = pin.detail ? 116 : 72;
+  ctx.fillStyle = "rgb(255 255 255 / 90%)";
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 18);
+  ctx.fill();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#1c1b19";
+  ctx.font = big;
+  ctx.fillText(title, canvas.width / 2, 50);
+  ctx.font = small;
+  ctx.fillStyle = "#55514a";
+  ctx.fillText(pin.detail, canvas.width / 2, 98);
+  return canvas;
+}
+
 export class ReliefScene {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -81,6 +122,15 @@ export class ReliefScene {
     new BufferGeometry(),
     new MeshStandardMaterial({ roughness: 0.8, metalness: 0 }),
   );
+  private readonly pins = new Group();
+  private readonly stems = new LineSegments(
+    new BufferGeometry(),
+    new LineBasicMaterial({ color: 0x2b2a27 }),
+  );
+  private points: Float32Array = new Float32Array(0);
+  private pinList: Pin[] = [];
+  private pinTops: Vector3[] = [];
+  private pinRound = 0;
   private readonly sunAt = new Vector3(1.0, 1.9, -0.8);
   private readonly tone = { uTone: { value: new Vector3(1, 1, 1) } };
   private readonly ground: Mesh<PlaneGeometry, ShadowMaterial>;
@@ -167,7 +217,9 @@ export class ReliefScene {
       this.model.add(mesh);
     }
     this.plate.visible = this.plateTop.visible = false;
-    this.scene.add(this.model, this.ground);
+    this.stems.visible = false;
+    this.stems.frustumCulled = false;
+    this.scene.add(this.model, this.ground, this.stems, this.pins);
     this.scene.add(new HemisphereLight(0xffffff, 0xb8b0a2, 1.5), new AmbientLight(0xffffff, 0.35));
     this.sun.position.copy(this.sunAt);
     this.sun.castShadow = true;
@@ -232,6 +284,7 @@ export class ReliefScene {
 
   setModel(mesh: ReliefMesh, label: LabelSolid | null) {
     const { points, triangles, baseDepth, extent } = mesh;
+    this.points = points;
     const uvs = new Float32Array((points.length / 3) * 2);
     for (let k = 0; k < uvs.length / 2; k++) {
       uvs[k * 2] = points[k * 3] + 0.5;
@@ -304,8 +357,92 @@ export class ReliefScene {
       this.hull.push(new Vector3(x0, -baseDepth, z0 + depth));
       this.hull.push(new Vector3(x0 + width, -baseDepth, z0 + depth));
     }
+    this.standPins();
     if (this.touched) this.wake(0);
     else this.resetView();
+  }
+
+  /** Labels on stems over the model; they are part of the picture too. */
+  async setPins(pins: Pin[]) {
+    const round = ++this.pinRound;
+    if (pins.length) {
+      const words = pins.map((pin) => pin.title + pin.detail).join("");
+      await Promise.race([
+        Promise.all([
+          document.fonts.load('700 40px "Inter"', words),
+          document.fonts.load('700 40px "Kantumruy Pro"', words),
+        ]).catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]);
+    }
+    if (this.disposed || round !== this.pinRound) return;
+    this.pinList = pins;
+    this.standPins();
+    if (this.touched) this.wake(0);
+    else this.resetView();
+  }
+
+  private clearPins() {
+    for (const sprite of this.pins.children as Sprite[]) {
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+    }
+    this.pins.clear();
+  }
+
+  /** Stands each label over the ground under it, leaving out those that would cover another. */
+  private standPins() {
+    this.clearPins();
+    this.pinTops = [];
+    const { points } = this;
+    const lines: number[] = [];
+    // Small screens need larger labels to stay readable.
+    const scale = Math.min(1.9, Math.max(1, 720 / (this.canvas.clientWidth || 720)));
+    const taken: { x: number; v: number; wide: number; high: number }[] = [];
+    let peaks = 0;
+    for (const pin of points.length ? this.pinList : []) {
+      if (pin.kind === "peak" && peaks >= MOST_PEAKS) continue;
+      let near = Infinity;
+      let ground = 0;
+      for (let k = 0; k < points.length; k += 3) {
+        const away = (points[k] - pin.x) ** 2 + (points[k + 2] - pin.z) ** 2;
+        if (away < near) [near, ground] = [away, points[k + 1]];
+      }
+      const top = ground + (pin.kind === "value" ? 0.012 : 0.03);
+      const canvas = drawPin(pin);
+      const high = LABEL_HIGH * scale * (canvas.height / LABEL_PIXELS);
+      const wide = (high * canvas.width) / canvas.height;
+      // Up and down the screen in the standard view.
+      const spot = { x: pin.x, v: top * VIEW_RISE + high / 2 - pin.z * VIEW_DEPTH, wide, high };
+      const covers = (o: typeof spot) =>
+        Math.abs(o.x - spot.x) < (o.wide + wide) / 2 &&
+        Math.abs(o.v - spot.v) < (o.high + high) / 2;
+      if (taken.some(covers)) continue;
+      taken.push(spot);
+      if (pin.kind === "peak") peaks++;
+      const sprite = new Sprite(
+        new SpriteMaterial({
+          map: new CanvasTexture(canvas),
+          transparent: true,
+          depthTest: false,
+        }),
+      );
+      sprite.scale.set(wide, high, 1);
+      sprite.center.set(0.5, 0);
+      sprite.position.set(pin.x, top, pin.z);
+      sprite.renderOrder = 10;
+      this.pins.add(sprite);
+      lines.push(pin.x, ground, pin.z, pin.x, top, pin.z);
+      this.pinTops.push(
+        new Vector3(pin.x - wide / 2, top + high, pin.z),
+        new Vector3(pin.x + wide / 2, top + high, pin.z),
+      );
+    }
+    this.stems.geometry.dispose();
+    this.stems.geometry = new BufferGeometry();
+    this.stems.geometry.setAttribute("position", new BufferAttribute(new Float32Array(lines), 3));
+    this.stems.visible = lines.length > 0;
+    this.canvas.dataset.pins = String(this.pins.children.length);
   }
 
   private replace(mesh: Mesh, geometry: BufferGeometry) {
@@ -367,7 +504,8 @@ export class ReliefScene {
 
   /** Moves the camera along its line of sight until the model fills the frame. */
   private frameModel(camera: PerspectiveCamera, direction: Vector3, target: Vector3) {
-    if (!this.hull.length) return;
+    const hull = [...this.hull, ...this.pinTops];
+    if (!hull.length) return;
     const vertical = Math.tan((camera.fov * Math.PI) / 360);
     const point = new Vector3();
     // Two rounds: centre what is seen, then fit it.
@@ -378,7 +516,7 @@ export class ReliefScene {
       camera.updateMatrixWorld();
       const box = [Infinity, -Infinity, Infinity, -Infinity];
       let grow = -Infinity;
-      for (const corner of this.hull) {
+      for (const corner of hull) {
         point.copy(corner).applyMatrix4(camera.matrixWorldInverse);
         const x = point.x / -point.z;
         const y = point.y / -point.z;
@@ -454,6 +592,9 @@ export class ReliefScene {
     this.controls.dispose();
     this.surface.material.map?.dispose();
     this.plateTop.material.map?.dispose();
+    this.clearPins();
+    this.stems.geometry.dispose();
+    this.stems.material.dispose();
     for (const mesh of [this.surface, this.sides, this.plate, this.plateTop, this.ground]) {
       mesh.geometry.dispose();
       mesh.material.dispose();

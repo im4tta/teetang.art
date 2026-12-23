@@ -29,6 +29,15 @@ import {
   TerrainControls,
   WordFields,
 } from "@/features/relief/panels";
+import {
+  METRIC_INFO,
+  NO_FIGURE,
+  drawOverlay,
+  hasFigures,
+  isCambodian,
+  pinsFor,
+  ranksOf,
+} from "@/features/relief/cambodia";
 import PlaceBrowser from "@/features/relief/PlaceBrowser";
 import ReliefSearch from "@/features/relief/ReliefSearch";
 import { ReliefScene } from "@/features/relief/ReliefScene";
@@ -57,6 +66,13 @@ const SAVE_DELAY_MS = 400;
 /** Painting takes a moment: wait for a dragged colour or slider to rest. */
 const PAINT_DELAY_MS = 120;
 const FORMAT_NAMES = { "4x5": "4:5", "1x1": "1:1", "9x16": "9:16", "16x9": "16:9" };
+
+/** A colour between two, or grey where there is no figure. */
+function between(low: string, high: string, t: number | null): string {
+  if (t === null) return NO_FIGURE;
+  const at = (hex: string, k: number) => parseInt(hex.slice(k * 2, k * 2 + 2), 16);
+  return `rgb(${[0, 1, 2].map((k) => Math.round(at(low, k) + (at(high, k) - at(low, k)) * t)).join(" ")})`;
+}
 
 function initialSettings(): ReliefSettings {
   const settings = readRelief(window.location.search);
@@ -117,6 +133,7 @@ function ReliefApp() {
   const { site, load, retry, missing, placeId, mesh, fields, heights, label, sea, autoSea } = model;
   const { caption, flag, filaments, solid, reports, closed, dims, credit, settled } = model;
   const { satelliteLayer, waterLayer, urbanLayer, roadLayer, shown } = model;
+  const { data, metric, raised, canals, dataFailed } = model;
 
   // ── 3D view ──
   useEffect(() => {
@@ -130,7 +147,8 @@ function ReliefApp() {
     const paint = () => {
       const texture = paintSurface(
         {
-          look: shown.look,
+          // Without figures, as in other countries, the green look stands in.
+          look: shown.look === "data" ? "green" : shown.look,
           filaments,
           ramp: shown.ramp,
           colors: {
@@ -151,6 +169,23 @@ function ReliefApp() {
         },
         window.innerWidth >= 900 ? 2048 : 1024,
       );
+      const ranks = metric && data ? ranksOf(data.regions, metric) : [];
+      drawOverlay(texture, {
+        bounds: site.bounds,
+        fills:
+          metric && data
+            ? data.regions.map(({ rings }, k) => ({
+                rings,
+                color: between(shown.dataLow, shown.dataHigh, ranks[k]),
+              }))
+            : [],
+        outlines:
+          data && (metric || shown.lines)
+            ? data.regions.map(({ rings }) => ({ rings, color: "rgb(255 255 255 / 85%)" }))
+            : [],
+        canals,
+        canalColor: "#37b6e9",
+      });
       scene.setSurface(texture);
     };
     const timer = setTimeout(paint, PAINT_DELAY_MS);
@@ -168,6 +203,12 @@ function ReliefApp() {
     shown.roadColor,
     shown.cityColor,
     shown.snow,
+    shown.dataLow,
+    shown.dataHigh,
+    shown.lines,
+    data,
+    metric,
+    canals,
     filaments,
     satelliteLayer,
     waterLayer,
@@ -177,6 +218,36 @@ function ReliefApp() {
   useEffect(() => {
     if (scene && label) scene.setPlateColours(label, filaments.label, filaments.letters);
   }, [scene, label, filaments.label, filaments.letters]);
+  useEffect(() => {
+    if (!scene) return;
+    if (!data || !site || !fields) {
+      void scene.setPins([]);
+      return;
+    }
+    const across = fields.size - 1;
+    const onLand = (x: number, z: number) =>
+      fields.land[Math.round((z + 0.5) * across) * fields.size + Math.round((x + 0.5) * across)] >
+      0;
+    void scene.setPins(
+      pinsFor(
+        data,
+        site.bounds,
+        onLand,
+        { values: shown.values ? metric : null, peaks: shown.peaks, sites: shown.sites },
+        shown.captionLang,
+      ),
+    );
+  }, [
+    scene,
+    data,
+    site,
+    fields,
+    metric,
+    shown.values,
+    shown.peaks,
+    shown.sites,
+    shown.captionLang,
+  ]);
   const side = settings.sideColor
     ? `#${settings.sideColor}`
     : settings.look === "filament"
@@ -443,7 +514,9 @@ function ReliefApp() {
               <Choice
                 label={t("relief.look")}
                 showLabel={false}
-                options={RELIEF_LOOKS.map((id) => ({ id, text: t(`relief.look.${id}`) }))}
+                options={RELIEF_LOOKS.filter(
+                  (id) => id !== "data" || hasFigures(settings.place),
+                ).map((id) => ({ id, text: t(`relief.look.${id}`) }))}
                 value={settings.look}
                 onChange={(look) => update({ look })}
               />
@@ -452,6 +525,55 @@ function ReliefApp() {
               <>
                 <p className="plate-note">{t("relief.filamentHint")}</p>
                 <FilamentColours settings={settings} filaments={filaments} onChange={update} />
+              </>
+            )}
+            {settings.look === "data" && data && metric && (
+              <>
+                <div
+                  className="plate-chips relief-metrics"
+                  role="group"
+                  aria-label={t("relief.metric")}
+                >
+                  {data.metrics.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className="plate-chip"
+                      aria-pressed={metric === id}
+                      onClick={() => update({ metric: id, line: null })}
+                    >
+                      {t(`relief.metric.${id}`)}
+                    </button>
+                  ))}
+                </div>
+                <p className="plate-note">
+                  {METRIC_INFO[metric][lang === "km" ? "km" : "en"]} · {METRIC_INFO[metric].source}.{" "}
+                  {t(METRIC_INFO[metric].zero ? "relief.metricZero" : "relief.metricLow")}
+                </p>
+                <div className="relief-colors">
+                  <ColorField
+                    label={t("relief.dataLow")}
+                    value={`#${settings.dataLow}`}
+                    onChange={(dataLow) => update({ dataLow })}
+                  />
+                  <ColorField
+                    label={t("relief.dataHigh")}
+                    value={`#${settings.dataHigh}`}
+                    onChange={(dataHigh) => update({ dataHigh })}
+                  />
+                </div>
+                <div className="plate-toggles">
+                  <Switch
+                    label={t("relief.raise")}
+                    checked={settings.raise}
+                    onChange={(raise) => update({ raise })}
+                  />
+                  <Switch
+                    label={t("relief.values")}
+                    checked={settings.values}
+                    onChange={(values) => update({ values })}
+                  />
+                </div>
               </>
             )}
             {settings.look === "custom" && (
@@ -468,23 +590,25 @@ function ReliefApp() {
                 ))}
               </div>
             )}
-            <div className="plate-toggles">
-              {(["water", "cities", "roads"] as const).map((key) => (
-                <Switch
-                  key={key}
-                  label={t(`relief.${key}`)}
-                  checked={settings[key]}
-                  onChange={(on) => update({ [key]: on })}
-                />
-              ))}
-              {settings.look !== "satellite" && settings.look !== "filament" && (
-                <Switch
-                  label={t("relief.snow")}
-                  checked={settings.snow}
-                  onChange={(snow) => update({ snow })}
-                />
-              )}
-            </div>
+            {!metric && (
+              <div className="plate-toggles">
+                {(["water", "cities", "roads"] as const).map((key) => (
+                  <Switch
+                    key={key}
+                    label={t(`relief.${key}`)}
+                    checked={settings[key]}
+                    onChange={(on) => update({ [key]: on })}
+                  />
+                ))}
+                {settings.look !== "satellite" && settings.look !== "filament" && (
+                  <Switch
+                    label={t("relief.snow")}
+                    checked={settings.snow}
+                    onChange={(snow) => update({ snow })}
+                  />
+                )}
+              </div>
+            )}
             {missing.length > 0 && (
               <p className="plate-note" role="status">
                 {t("relief.layersMissing")}{" "}
@@ -508,7 +632,7 @@ function ReliefApp() {
                 reset: () => update({ reliefMm: 0 }),
               }}
             />
-            {mesh && (
+            {mesh && !raised && (
               <p className="plate-note">
                 {t("relief.exaggeration").replace(
                   "{times}",
@@ -537,6 +661,40 @@ function ReliefApp() {
             />
             <p className="plate-note">{t("relief.seaHint")}</p>
           </Section>
+
+          {isCambodian(settings.place) && (
+            <Section title={t("relief.onMap")}>
+              <div className="plate-toggles">
+                {(
+                  [
+                    "peaks",
+                    "sites",
+                    "canals",
+                    ...(hasFigures(settings.place) ? ["lines"] : []),
+                  ] as ("peaks" | "sites" | "canals" | "lines")[]
+                ).map((key) => (
+                  <Switch
+                    key={key}
+                    label={t(
+                      key === "lines" && settings.place !== "KH"
+                        ? "relief.districtLines"
+                        : `relief.${key}`,
+                    )}
+                    checked={settings[key]}
+                    onChange={(on) => update({ [key]: on })}
+                  />
+                ))}
+              </div>
+              <p className="plate-note" role={dataFailed ? "alert" : undefined}>
+                {t(dataFailed ? "relief.dataFailed" : "relief.onMapHint")}{" "}
+                {dataFailed && (
+                  <button type="button" className="relief-link" onClick={retry}>
+                    {t("plate.retry")}
+                  </button>
+                )}
+              </p>
+            </Section>
+          )}
 
           <Section title={t("relief.tone")} open={false}>
             {settings.look !== "filament" && (
