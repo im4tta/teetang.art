@@ -4,7 +4,7 @@ test.describe("what's new", () => {
   test("a returning user sees the release notes once, in their language", async ({ page }) => {
     await page.addInitScript(() => {
       if (!sessionStorage.getItem("seeded")) {
-        localStorage.setItem("last_seen_version", "2.2.0");
+        localStorage.setItem("last_seen_version", "2.3.0");
         localStorage.setItem("teetangart.lang", "km");
         sessionStorage.setItem("seeded", "1");
       }
@@ -29,8 +29,8 @@ test.describe("what's new", () => {
     const releases = page.locator("#whats-new .home-whats-new__release");
     await expect(releases).toHaveCount(2);
     for (const [k, version, link] of [
-      [0, "2.3.0", "/relief"],
-      [1, "2.2.0", "/plate"],
+      [0, "2.4.0", "/relief"],
+      [1, "2.3.0", "/relief"],
     ] as const) {
       const release = releases.nth(k);
       await expect(release).toHaveAttribute("data-version", version);

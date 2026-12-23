@@ -1,5 +1,64 @@
 [
   {
+    "version": "2.4.0",
+    "date": "2026-12-23",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "Relief maps: change everything, and find any location",
+      "titleKm": "ផែនទី 3D៖ កែបានគ្រប់យ៉ាង និងរកទីតាំងណាក៏បាន",
+      "image": "/assets/updates/relief-nameplate.webp",
+      "link": "/relief",
+      "linkLabel": "Open the relief map",
+      "linkLabelKm": "បើកផែនទី 3D",
+      "points": [
+        {
+          "type": "new",
+          "text": "Nameplate controls: plate and letter colours, font, raised or engraved letters, size, thickness, frame and north arrow. The letters print in their own colour.",
+          "km": "កែផ្ទាំងឈ្មោះបាន៖ ពណ៌ផ្ទាំង និងអក្សរ ពុម្ពអក្សរ អក្សរផុស ឬឆ្លាក់ ទំហំ កម្រាស់ ស៊ុម និងព្រួញទិសជើង។ អក្សរបោះពុម្ពជាពណ៌ដាច់ដោយឡែក។"
+        },
+        {
+          "type": "new",
+          "text": "Your own colours for the ground, sea, rivers, roads and cities, plus light, shadow, background and four picture shapes.",
+          "km": "ជ្រើសពណ៌ដី សមុទ្រ ទន្លេ ផ្លូវ និងទីក្រុងដោយខ្លួនឯង ព្រមទាំងពន្លឺ ស្រមោល ផ្ទៃខាងក្រោយ និងទម្រង់រូបភាព ៤ បែប។"
+        },
+        {
+          "type": "new",
+          "text": "A Locations button on computers and phones: look through 240 countries and their provinces, or start from where you are.",
+          "km": "ប៊ូតុងទីតាំងលើកុំព្យូទ័រ និងទូរសព្ទ៖ រកមើលប្រទេស ២៤០ និងខេត្តរបស់គេ ឬចាប់ផ្តើមពីកន្លែងដែលអ្នកនៅ។"
+        },
+        {
+          "type": "fixed",
+          "text": "No more black squares when a piece of satellite imagery fails to load.",
+          "km": "លែងមានការ៉េខ្មៅទៀតហើយ ពេលរូបផ្កាយរណបមួយផ្នែកទាញយកមិនបាន។"
+        }
+      ]
+    },
+    "steps": [
+      {
+        "title": "Population figures for 2026",
+        "km": "ចំនួនប្រជាជនឆ្នាំ ២០២៦",
+        "image": null,
+        "points": [
+          {
+            "type": "improved",
+            "text": "Countries use the United Nations' 2026 projection, or the World Bank's 2025 figure where a newer count differs.",
+            "km": "ប្រទេសនានាប្រើការព្យាករឆ្នាំ ២០២៦ របស់អង្គការសហប្រជាជាតិ ឬតួលេខឆ្នាំ ២០២៥ របស់ធនាគារពិភពលោក ពេលមានការរាប់ថ្មីជាង។"
+          },
+          {
+            "type": "new",
+            "text": "Cambodia's 25 provinces show their 2026 population from the National Institute of Statistics.",
+            "km": "ខេត្ត-រាជធានីទាំង ២៥ បង្ហាញចំនួនប្រជាជនឆ្នាំ ២០២៦ ពីវិទ្យាស្ថានជាតិស្ថិតិ។"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.3.0",
     "date": "2026-12-22",
     "labels": {

@@ -8,8 +8,12 @@
  * https://naturalearth.s3.amazonaws.com/10m_cultural/<layer>.zip):
  *   ne_10m_admin_0_countries, ne_10m_admin_1_states_provinces,
  *   ne_10m_populated_places_simple
- * and population.json, the World Bank's SP.POP.TOTL answer (CC BY 4.0):
- *   https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json&date=2024&per_page=400
+ * and WPP2024_TotalPopulationBySex.csv.gz, the United Nations' World Population Prospects
+ * (CC BY 3.0 IGO; the medium projection for YEAR is used):
+ *   https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_TotalPopulationBySex.csv.gz
+ * and population.json, the World Bank's 2025 figures (CC BY 4.0), used where a newer census has
+ * moved them away from the UN's, and for places the UN leaves out:
+ *   https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json&date=2025&per_page=400
  * and cambodia.geojson: Cambodia's 25 provinces as they are today, from OpenStreetMap
  * (ODbL), one feature each with properties.iso ("KH-1"...). Natural Earth's are older
  * than the 2013 split of Kampong Cham and the growth of Phnom Penh. In ISO order:
@@ -22,6 +26,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import polygonClipping from "polygon-clipping";
 
 const source = process.argv[2];
@@ -261,6 +266,63 @@ const population = new Map(
     row.value,
   ]),
 );
+/** The year every population is for. */
+const YEAR = 2026;
+const [head, ...lines] = gunzipSync(
+  fs.readFileSync(path.join(source, "WPP2024_TotalPopulationBySex.csv.gz")),
+)
+  .toString("utf8")
+  .replace(/^\uFEFF/, "")
+  .split(/\r?\n/);
+// Only names hold commas, inside quotes.
+const cells = (line) => line.match(/("[^"]*"|[^,]*)(,|$)/g).map((cell) => cell.replace(/,$/, ""));
+const column = Object.fromEntries(cells(head).map((name, k) => [name, k]));
+const unPopulation = new Map();
+const unBefore = new Map();
+for (const line of lines) {
+  if (!line.includes(`,${YEAR},`) && !line.includes(`,${YEAR - 1},`)) continue;
+  const row = cells(line);
+  if (row[column.Variant] !== "Medium") continue;
+  const year = Number(row[column.Time]);
+  if (row[column.ISO3_code] && (year === YEAR || year === YEAR - 1)) {
+    (year === YEAR ? unPopulation : unBefore).set(
+      row[column.ISO3_code],
+      Math.round(Number(row[column.PopTotal]) * 1000),
+    );
+  }
+}
+/**
+ * Cambodia's provinces in the same year: National Institute of Statistics,
+ * "Population projection 2020-2033", table 4.27.1, in ISO order.
+ *   https://nis.gov.kh/nis/Population%20Projection/Cambodia_Population_Projection_2020-2033.pdf
+ */
+const PROVINCE_PEOPLE = [
+  987347, // KH-1
+  1142327, // KH-2
+  1030773, // KH-3
+  603746, // KH-4
+  1005264, // KH-5
+  780762, // KH-6
+  680273, // KH-7
+  1376495, // KH-8
+  144230, // KH-9
+  429308, // KH-10
+  105636, // KH-11
+  2614134, // KH-12
+  291922, // KH-13
+  1211692, // KH-14
+  481084, // KH-15
+  249108, // KH-16
+  1161876, // KH-17
+  355209, // KH-18
+  189836, // KH-19
+  601993, // KH-20
+  1032060, // KH-21
+  316221, // KH-22
+  48876, // KH-23
+  86046, // KH-24
+  889926, // KH-25
+];
 const cities = readDbf("ne_10m_populated_places_simple");
 const capitals = new Map(
   cities
@@ -293,13 +355,22 @@ readDbf("ne_10m_admin_0_countries").forEach((row, k) => {
   if (!shape?.r.length) return;
   idOf.set(row.ADM0_A3, id);
   files.set(id, { [id]: shape });
-  const people = population.get(row.ISO_A3_EH) ?? Number(row.POP_EST);
+  const iso = row.ADM0_A3 === "KOS" ? "XKX" : row.ISO_A3_EH;
+  const counted = population.get(iso);
+  const before = unBefore.get(iso);
+  const agree = before && (!counted || Math.abs(counted / before - 1) < 0.02);
+  // [people, year]; the map's own estimate is years old and carries no year.
+  const [people, year] = agree
+    ? [unPopulation.get(iso), YEAR]
+    : counted
+      ? [counted, YEAR - 1]
+      : [Number(row.POP_EST), 0];
   countries.push({
     id,
     name: row.NAME_LONG || row.NAME,
     region: row.SUBREGION.replace("South-Eastern Asia", "Southeast Asia"),
     ...(capital ? { capital: capital.name } : {}),
-    ...(people > 0 ? { people } : {}),
+    ...(people > 0 ? { people, ...(year === YEAR ? {} : { year }) } : {}),
   });
 });
 
@@ -342,7 +413,7 @@ for (const { properties, geometry } of provinces.features) {
   files.get("KH")[iso] = pack(mainPart(rings));
   const [name, khmer] = CAMBODIA[iso];
   const other = OTHER_SPELLINGS[iso] ?? "";
-  regions.push([iso, "KH", name, other, khmer]);
+  regions.push([iso, "KH", name, other, khmer, PROVINCE_PEOPLE[Number(iso.slice(3)) - 1]]);
 }
 
 const byName = (a, b) => a.localeCompare(b, "en");
@@ -350,5 +421,8 @@ countries.sort((a, b) => byName(a.name, b.name));
 regions.sort((a, b) => byName(a[2], b[2]));
 for (const [id, shapes] of files)
   fs.writeFileSync(path.join(out, `${id}.json`), JSON.stringify(shapes));
-fs.writeFileSync(path.join(out, "places.json"), JSON.stringify({ countries, regions }));
+fs.writeFileSync(
+  path.join(out, "places.json"),
+  JSON.stringify({ peopleYear: YEAR, countries, regions }),
+);
 console.log(`${countries.length} countries, ${regions.length} regions`);

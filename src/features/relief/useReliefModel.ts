@@ -9,7 +9,7 @@ import { BASEMAPS } from "../plate/basemaps";
 import { loadRoads, loadTileDrape, loadUrbanMask, loadWaterMask, maskToGrid } from "../plate/drape";
 import { loadHeightGrid } from "../plate/elevation";
 import type { HeightGrid } from "../plate/elevationCore";
-import { buildNameplate, type LabelSolid } from "../plate/extras";
+import { buildNameplate, type LabelFont, type LabelSolid } from "../plate/extras";
 import { editTerrain, printSoups } from "../plate/printModel";
 import { inspectParts, type PartReport, type PrintPart } from "../studio/meshJobs";
 import { flagUrl } from "./poster";
@@ -25,7 +25,7 @@ import {
 } from "./places";
 import { buildReliefMesh, colourModel, regionFields, solidModel } from "./reliefModel";
 import { filamentsOf, outlineCoverage, type Filaments } from "./reliefPaint";
-import { labelSoup } from "./ReliefScene";
+import { labelSoup, nameplateParts } from "./nameplateParts";
 import { placeCaption, type ReliefSettings } from "./reliefSettings";
 
 const CHECK_DELAY_MS = 500;
@@ -233,29 +233,68 @@ export function useReliefModel(
 
   const plateKey =
     shown.nameplate && mesh && caption.title.trim()
-      ? JSON.stringify([caption, mesh.extent.z1, mesh.baseDepth, unitMm])
+      ? JSON.stringify([
+          caption,
+          mesh.extent.z1,
+          mesh.baseDepth,
+          unitMm,
+          {
+            font: shown.plateFont,
+            raised: shown.plateRaised,
+            width: shown.plateWidth,
+            size: shown.plateText,
+            reliefMm: shown.plateRelief,
+            thickMm: shown.plateThick,
+            gapMm: shown.plateGap,
+            lines: shown.plateLines,
+            frame: shown.plateFrame,
+            compass: shown.plateCompass,
+          },
+        ])
       : "";
   useEffect(() => {
     let cancelled = false;
     if (!plateKey) {
       queueMicrotask(() => !cancelled && setLabel(null));
     } else {
-      const [words, south, baseDepth, widthMm] = JSON.parse(plateKey) as [
+      const [words, south, baseDepth, widthMm, plate] = JSON.parse(plateKey) as [
         typeof caption,
         number,
         number,
         number,
+        {
+          font: LabelFont;
+          raised: boolean;
+          width: number;
+          size: number;
+          reliefMm: number;
+          thickMm: number;
+          gapMm: number;
+          lines: boolean;
+          frame: boolean;
+          compass: boolean;
+        },
       ];
       buildNameplate(
         {
           title: words.title,
-          lines: [words.kicker, words.line].filter((text) => text.trim()),
-          font: "display",
-          compass: false,
+          lines: plate.lines ? [words.kicker, words.line].filter((text) => text.trim()) : [],
+          font: plate.font,
+          compass: plate.compass,
           scale: null,
+          width: plate.width,
+          size: plate.size,
+          frame: plate.frame,
         },
-        // A separate piece, 6 mm in front of the model.
-        { z: south + 6 / widthMm, baseDepth, widthMm, reliefMm: 0.8 },
+        {
+          // With no gap it tucks under the edge, so both print as one piece.
+          z: south + plate.gapMm / widthMm,
+          baseDepth,
+          widthMm,
+          reliefMm: plate.reliefMm,
+          raised: plate.raised,
+          thickMm: plate.thickMm || undefined,
+        },
       ).then(
         (value) => !cancelled && setLabel(value),
         () => !cancelled && setLabel(null),
@@ -267,7 +306,10 @@ export function useReliefModel(
   }, [plateKey]);
 
   // ── Printing ──
-  const filaments = useMemo(() => filamentsOf(shown.colors), [shown.colors]);
+  const filaments = useMemo(
+    () => filamentsOf(shown.colors, shown.plateColor, shown.letterColor),
+    [shown.colors, shown.plateColor, shown.letterColor],
+  );
   const solid = useMemo<PrintPart[]>(() => {
     if (!mesh) return [];
     const parts: { id: string; soup: Float32Array }[] = [{ id: "terrain", soup: solidModel(mesh) }];
@@ -319,11 +361,13 @@ export function useReliefModel(
   const colourParts = useCallback((): { id: keyof Filaments; soup: Float32Array }[] => {
     if (!mesh) return [];
     const parts: { id: keyof Filaments; soup: Float32Array }[] = colourModel(mesh, unitMm);
-    if (label) parts.push({ id: "label", soup: labelSoup(label) });
+    if (label) parts.push(...nameplateParts(label, mesh.baseDepth));
     return parts;
   }, [mesh, label, unitMm]);
 
   return {
+    /** The settings the model was built from; they trail the controls while it is busy. */
+    shown,
     site,
     load,
     retry,

@@ -7,6 +7,10 @@ import { tileUrlFor, type Basemap } from "./basemaps";
 import { coveringTiles, tileZoomFor, wrapTileX, type PlateBounds } from "./geo";
 
 const TILE = 256;
+const TILE_ATTEMPTS = 3;
+const TILE_LANES = 12;
+/** How many levels up to look for a coarser picture of a tile that would not load. */
+const COARSER = 3;
 
 const drapeSize = () => (window.innerWidth >= 900 ? 2048 : 1024);
 
@@ -14,14 +18,50 @@ function squareCanvas(size: number) {
   return Object.assign(document.createElement("canvas"), { width: size, height: size });
 }
 
-async function loadTile(url: string, signal?: AbortSignal): Promise<ImageBitmap | null> {
-  try {
-    const response = await fetch(url, { signal, mode: "cors" });
-    return response.ok ? await createImageBitmap(await response.blob()) : null;
-  } catch (error) {
-    if ((error as Error).name === "AbortError") throw error;
-    return null;
+/** How the map's server is doing; when nothing has come after a full round, it is down. */
+interface Health {
+  loaded: number;
+  failed: number;
+}
+
+async function loadTile(
+  url: string,
+  health: Health,
+  signal?: AbortSignal,
+): Promise<ImageBitmap | null> {
+  const down = () => !health.loaded && health.failed >= TILE_LANES;
+  for (let attempt = 0; attempt < TILE_ATTEMPTS && !(attempt && down()); attempt++) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, 300 * 3 ** (attempt - 1)));
+    signal?.throwIfAborted();
+    try {
+      const response = await fetch(url, { signal, mode: "cors" });
+      if (response.ok) {
+        const image = await createImageBitmap(await response.blob());
+        health.loaded++;
+        return image;
+      }
+      // The map has nothing there: asking again will not help.
+      if (response.status === 404 || response.status === 403) return null;
+    } catch (error) {
+      if ((error as Error).name === "AbortError") throw error;
+    }
   }
+  health.failed++;
+  return null;
+}
+
+/** Runs `job` over `items`, a few at a time, so a slow connection is not flooded. */
+async function inTurn<T, R>(items: T[], job: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const k = next++;
+      results[k] = await job(items[k]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(TILE_LANES, items.length) }, lane));
+  return results;
 }
 
 export async function loadTileDrape(
@@ -33,9 +73,10 @@ export async function loadTileDrape(
   const size = drapeSize();
   const zoom = tileZoomFor(bounds, size, map.maxZoom);
   const tiles = coveringTiles(bounds, zoom);
-  const images = await Promise.all(
-    tiles.map(([x, y]) => loadTile(tileUrlFor(map, zoom, wrapTileX(x, zoom), y, day), signal)),
-  );
+  const health: Health = { loaded: 0, failed: 0 };
+  const tile = (z: number, x: number, y: number) =>
+    loadTile(tileUrlFor(map, z, wrapTileX(x, z), y, day), health, signal);
+  const images = await inTurn(tiles, ([x, y]) => tile(zoom, x, y));
   if (images.every((image) => image === null)) {
     throw new Error(`${map.name} is not available right now.`);
   }
@@ -43,13 +84,35 @@ export async function loadTileDrape(
   const ctx = canvas.getContext("2d")!;
   const world = 2 ** zoom * TILE;
   const scale = size / ((bounds.x1 - bounds.x0) * world);
+  const place = (x: number, y: number): [number, number, number, number] => [
+    (x * TILE - bounds.x0 * world) * scale,
+    (y * TILE - bounds.y0 * world) * scale,
+    // Half a pixel of overlap hides seams between tiles.
+    TILE * scale + 0.5,
+    TILE * scale + 0.5,
+  ];
+  // A hole would show as a black square: a coarser picture of the same ground fills it.
+  const coarser = new Map<string, Promise<ImageBitmap | null>>();
+  await Promise.all(
+    tiles.map(async ([x, y], index) => {
+      if (images[index]) return;
+      for (let up = 1; up <= Math.min(COARSER, zoom); up++) {
+        const [px, py] = [Math.floor(x / 2 ** up), Math.floor(y / 2 ** up)];
+        const key = `${up}/${px}/${py}`;
+        if (!coarser.has(key)) coarser.set(key, tile(zoom - up, px, py));
+        const image = await coarser.get(key)!;
+        if (!image) continue;
+        const part = TILE / 2 ** up;
+        const [sx, sy] = [(x - px * 2 ** up) * part, (y - py * 2 ** up) * part];
+        ctx.drawImage(image, sx, sy, part, part, ...place(x, y));
+        return;
+      }
+    }),
+  );
   tiles.forEach(([x, y], index) => {
     const image = images[index];
     if (!image) return;
-    const left = (x * TILE - bounds.x0 * world) * scale;
-    const top = (y * TILE - bounds.y0 * world) * scale;
-    // Half a pixel of overlap hides seams between tiles.
-    ctx.drawImage(image, left, top, TILE * scale + 0.5, TILE * scale + 0.5);
+    ctx.drawImage(image, ...place(x, y));
     image.close();
   });
   return canvas;

@@ -28,7 +28,7 @@
 }
 
 .relief-caption__kicker {
-  font-size: clamp(12px, 1.8vw, 18px);
+  font-size: max(12px, clamp(12px, 1.8vw, 18px) * var(--relief-words, 1));
   letter-spacing: 0.14em;
 }
 
@@ -38,7 +38,7 @@
   justify-content: center;
   gap: 0.2em;
   font-family: "Bebas Neue", "Kantumruy Pro", Impact, sans-serif;
-  font-size: clamp(40px, 9vw, 76px);
+  font-size: calc(clamp(40px, 9vw, 76px) * var(--relief-words, 1));
   font-weight: 400;
   line-height: 1;
 }
@@ -58,7 +58,7 @@
 
 .relief-caption__line {
   text-wrap: balance;
-  font-size: clamp(12px, 1.5vw, 15px);
+  font-size: max(12px, clamp(12px, 1.5vw, 15px) * var(--relief-words, 1));
   font-weight: 500;
   letter-spacing: 0.05em;
 }
@@ -71,7 +71,7 @@
 }
 
 .relief-caption__title[data-script="khmer"] {
-  font-size: clamp(30px, 6.5vw, 54px);
+  font-size: calc(clamp(30px, 6.5vw, 54px) * var(--relief-words, 1));
   font-weight: 700;
 }
 
@@ -92,18 +92,11 @@
   cursor: grabbing;
 }
 
-.relief-reset {
-  position: absolute;
-  right: 10px;
-  bottom: 8px;
-}
-
 .relief-credit {
   flex: none;
   margin: 0;
-  /* Keeps clear of the reset button in the corner, however many lines it takes. */
-  padding: 0 62px 8px;
-  color: #6f6c65;
+  padding: 0 16px 8px;
+  opacity: 0.8;
   font-size: 12px;
   line-height: 1.3;
   text-align: center;
@@ -187,4 +180,147 @@
   .relief-page .studio-main {
     min-height: 0;
   }
+}
+
+/* ── Controls ── */
+
+.relief-colors {
+  display: grid;
+  gap: 4px;
+}
+
+.relief-color {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.relief-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 4px 8px;
+}
+
+.relief-tools .studio-tool {
+  padding: 0 8px;
+  gap: 6px;
+  color: var(--plate-ink);
+}
+
+.relief-tools__text {
+  display: none;
+}
+
+/* ── Browsing places ── */
+
+.relief-places h3 {
+  margin: 0 0 6px;
+  color: var(--plate-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.relief-places ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.relief-places__whole {
+  grid-column: 1 / -1;
+}
+
+.relief-place {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--plate-surface);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.relief-place span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.relief-place img {
+  flex: none;
+  border-radius: 2px;
+}
+
+.relief-place[aria-current="true"] {
+  border-color: var(--plate-ink);
+  font-weight: 700;
+}
+
+.relief-places__back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (min-width: 900px) {
+  .relief-tools {
+    gap: 6px;
+  }
+
+  .relief-tools__text {
+    display: inline;
+  }
+
+  /* A mouse cannot swipe the row: show every place. */
+  .studio-panel .relief-featured {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+
+.relief-caption__title:not([data-font="display"], [data-script="khmer"]) {
+  font-size: calc(clamp(28px, 6.5vw, 56px) * var(--relief-words, 1));
+  line-height: 1.15;
+}
+
+.relief-browse {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+/* Five looks do not fit on one row. */
+.relief-looks .plate-segmented {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.relief-looks .plate-segmented button {
+  flex: 1 1 30%;
+}
+
+.studio-panel .relief-studio-place {
+  display: block;
 }

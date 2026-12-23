@@ -1,510 +1,535 @@
 {
+  "peopleYear": 2026,
   "countries": [
     {
       "id": "AF",
       "name": "Afghanistan",
       "region": "Southern Asia",
       "capital": "Kabul",
-      "people": 42647492
+      "people": 45047069
     },
-    { "id": "AX", "name": "Åland Islands", "region": "Northern Europe", "people": 29884 },
+    {
+      "id": "AX",
+      "name": "Åland Islands",
+      "region": "Northern Europe",
+      "people": 29884,
+      "year": 0
+    },
     {
       "id": "AL",
       "name": "Albania",
       "region": "Southern Europe",
       "capital": "Tirana",
-      "people": 2377128
+      "people": 2349622,
+      "year": 2025
     },
     {
       "id": "DZ",
       "name": "Algeria",
       "region": "Northern Africa",
       "capital": "Algiers",
-      "people": 46814308
+      "people": 48028334
     },
-    { "id": "AS", "name": "American Samoa", "region": "Polynesia", "people": 46765 },
+    { "id": "AS", "name": "American Samoa", "region": "Polynesia", "people": 45319 },
     {
       "id": "AD",
       "name": "Andorra",
       "region": "Southern Europe",
       "capital": "Andorra",
-      "people": 81938
+      "people": 83753
     },
     {
       "id": "AO",
       "name": "Angola",
       "region": "Middle Africa",
       "capital": "Luanda",
-      "people": 37885849
+      "people": 40215179
     },
-    { "id": "AI", "name": "Anguilla", "region": "Caribbean", "people": 14731 },
+    { "id": "AI", "name": "Anguilla", "region": "Caribbean", "people": 14817 },
     {
       "id": "AG",
       "name": "Antigua and Barbuda",
       "region": "Caribbean",
       "capital": "Saint John's",
-      "people": 93772
+      "people": 94626
     },
     {
       "id": "AR",
       "name": "Argentina",
       "region": "South America",
       "capital": "Buenos Aires",
-      "people": 45696159
+      "people": 46003734
     },
     {
       "id": "AM",
       "name": "Armenia",
       "region": "Western Asia",
       "capital": "Yerevan",
-      "people": 3033700
+      "people": 3086600,
+      "year": 2025
     },
-    { "id": "AW", "name": "Aruba", "region": "Caribbean", "people": 108016 },
+    { "id": "AW", "name": "Aruba", "region": "Caribbean", "people": 108164 },
     {
       "id": "AU",
       "name": "Australia",
       "region": "Australia and New Zealand",
       "capital": "Canberra",
-      "people": 27194286
+      "people": 27611026,
+      "year": 2025
     },
     {
       "id": "AT",
       "name": "Austria",
       "region": "Western Europe",
       "capital": "Vienna",
-      "people": 9177982
+      "people": 9107266
     },
     {
       "id": "AZ",
       "name": "Azerbaijan",
       "region": "Western Asia",
       "capital": "Baku",
-      "people": 10202830
+      "people": 10454855
     },
-    { "id": "BS", "name": "Bahamas", "region": "Caribbean", "capital": "Nassau", "people": 401283 },
+    { "id": "BS", "name": "Bahamas", "region": "Caribbean", "capital": "Nassau", "people": 404628 },
     {
       "id": "BH",
       "name": "Bahrain",
       "region": "Western Asia",
       "capital": "Manama",
-      "people": 1588670
+      "people": 1603260,
+      "year": 2025
     },
     {
       "id": "BD",
       "name": "Bangladesh",
       "region": "Southern Asia",
       "capital": "Dhaka",
-      "people": 173562364
+      "people": 177818044
     },
     {
       "id": "BB",
       "name": "Barbados",
       "region": "Caribbean",
       "capital": "Bridgetown",
-      "people": 282467
+      "people": 282724
     },
     {
       "id": "BY",
       "name": "Belarus",
       "region": "Eastern Europe",
       "capital": "Minsk",
-      "people": 9132629
+      "people": 8937018
     },
     {
       "id": "BE",
       "name": "Belgium",
       "region": "Western Europe",
       "capital": "Brussels",
-      "people": 11850296
+      "people": 11774642
     },
     {
       "id": "BZ",
       "name": "Belize",
       "region": "Central America",
       "capital": "Belmopan",
-      "people": 417072
+      "people": 428644
     },
     {
       "id": "BJ",
       "name": "Benin",
       "region": "Western Africa",
       "capital": "Cotonou",
-      "people": 14462724
+      "people": 15170419
     },
-    { "id": "BM", "name": "Bermuda", "region": "Northern America", "people": 64636 },
+    { "id": "BM", "name": "Bermuda", "region": "Northern America", "people": 64459 },
     {
       "id": "BT",
       "name": "Bhutan",
       "region": "Southern Asia",
       "capital": "Thimphu",
-      "people": 791524
+      "people": 802214
     },
     {
       "id": "BO",
       "name": "Bolivia",
       "region": "South America",
       "capital": "La Paz",
-      "people": 12413315
+      "people": 12749291
     },
     {
       "id": "BA",
       "name": "Bosnia and Herzegovina",
       "region": "Southern Europe",
       "capital": "Sarajevo",
-      "people": 3164253
+      "people": 3114242
     },
     {
       "id": "BW",
       "name": "Botswana",
       "region": "Southern Africa",
       "capital": "Gaborone",
-      "people": 2521139
+      "people": 2603388
     },
     {
       "id": "BR",
       "name": "Brazil",
       "region": "South America",
       "capital": "Brasília",
-      "people": 211998573
+      "people": 213562666
     },
     {
       "id": "IO",
       "name": "British Indian Ocean Territory",
       "region": "Seven seas (open ocean)",
-      "people": 3000
+      "people": 3000,
+      "year": 0
     },
-    { "id": "VG", "name": "British Virgin Islands", "region": "Caribbean", "people": 39471 },
+    { "id": "VG", "name": "British Virgin Islands", "region": "Caribbean", "people": 39936 },
     {
       "id": "BN",
       "name": "Brunei Darussalam",
       "region": "Southeast Asia",
       "capital": "Bandar Seri Begawan",
-      "people": 462721
+      "people": 469775
     },
     {
       "id": "BG",
       "name": "Bulgaria",
       "region": "Eastern Europe",
       "capital": "Sofia",
-      "people": 6441421
+      "people": 6430284,
+      "year": 2025
     },
     {
       "id": "BF",
       "name": "Burkina Faso",
       "region": "Western Africa",
       "capital": "Ouagadougou",
-      "people": 23548781
+      "people": 24601700
     },
     {
       "id": "BI",
       "name": "Burundi",
       "region": "Eastern Africa",
       "capital": "Bujumbura",
-      "people": 14047786
+      "people": 14729157
     },
     {
       "id": "KH",
       "name": "Cambodia",
       "region": "Southeast Asia",
       "capital": "Phnom Penh",
-      "people": 17638801
+      "people": 18051219
     },
     {
       "id": "CM",
       "name": "Cameroon",
       "region": "Middle Africa",
       "capital": "Yaoundé",
-      "people": 29123744
+      "people": 30640817
     },
     {
       "id": "CA",
       "name": "Canada",
       "region": "Northern America",
       "capital": "Ottawa",
-      "people": 41262329
+      "people": 41651653,
+      "year": 2025
     },
-    { "id": "KY", "name": "Cayman Islands", "region": "Caribbean", "people": 74457 },
+    { "id": "KY", "name": "Cayman Islands", "region": "Caribbean", "people": 77196 },
     {
       "id": "CF",
       "name": "Central African Republic",
       "region": "Middle Africa",
       "capital": "Bangui",
-      "people": 5330690
+      "people": 5698984
     },
     {
       "id": "TD",
       "name": "Chad",
       "region": "Middle Africa",
       "capital": "N'Djamena",
-      "people": 20299123
+      "people": 21560380
     },
     {
       "id": "CL",
       "name": "Chile",
       "region": "South America",
       "capital": "Santiago",
-      "people": 19764771
+      "people": 19945850
     },
     {
       "id": "CN",
       "name": "China",
       "region": "Eastern Asia",
       "capital": "Beijing",
-      "people": 1408975000
+      "people": 1412914089
     },
     {
       "id": "CO",
       "name": "Colombia",
       "region": "South America",
       "capital": "Bogota",
-      "people": 52886363
+      "people": 53936226
     },
     {
       "id": "KM",
       "name": "Comoros",
       "region": "Eastern Africa",
       "capital": "Moroni",
-      "people": 866628
+      "people": 899010
     },
-    { "id": "CK", "name": "Cook Islands", "region": "Polynesia", "people": 17459 },
+    { "id": "CK", "name": "Cook Islands", "region": "Polynesia", "people": 12826 },
     {
       "id": "CR",
       "name": "Costa Rica",
       "region": "Central America",
       "capital": "San José",
-      "people": 5129910
+      "people": 5174789
     },
     {
       "id": "CI",
       "name": "Côte d'Ivoire",
       "region": "Western Africa",
       "capital": "Abidjan",
-      "people": 31934230
+      "people": 33494346
     },
     {
       "id": "HR",
       "name": "Croatia",
       "region": "Southern Europe",
       "capital": "Zagreb",
-      "people": 3866233
+      "people": 3822345
     },
-    { "id": "CU", "name": "Cuba", "region": "Caribbean", "capital": "Havana", "people": 10979783 },
-    { "id": "CW", "name": "Curaçao", "region": "Caribbean", "people": 155967 },
+    { "id": "CU", "name": "Cuba", "region": "Caribbean", "capital": "Havana", "people": 10892659 },
+    { "id": "CW", "name": "Curaçao", "region": "Caribbean", "people": 157060, "year": 2025 },
     {
       "id": "CY",
       "name": "Cyprus",
       "region": "Western Asia",
       "capital": "Nicosia",
-      "people": 1358282
+      "people": 1382334
     },
     {
       "id": "CZ",
       "name": "Czech Republic",
       "region": "Eastern Europe",
       "capital": "Prague",
-      "people": 10905028
+      "people": 10912670,
+      "year": 2025
     },
     {
       "id": "KP",
       "name": "Dem. Rep. Korea",
       "region": "Eastern Asia",
       "capital": "Pyongyang",
-      "people": 26498823
+      "people": 26633691
     },
     {
       "id": "CD",
       "name": "Democratic Republic of the Congo",
       "region": "Middle Africa",
       "capital": "Kinshasa",
-      "people": 109276265
+      "people": 116452162
     },
     {
       "id": "DK",
       "name": "Denmark",
       "region": "Northern Europe",
       "capital": "København",
-      "people": 5976992
+      "people": 6023520
     },
     {
       "id": "DJ",
       "name": "Djibouti",
       "region": "Eastern Africa",
       "capital": "Djibouti",
-      "people": 1168722
+      "people": 1199459
     },
-    { "id": "DM", "name": "Dominica", "region": "Caribbean", "capital": "Roseau", "people": 66205 },
+    { "id": "DM", "name": "Dominica", "region": "Caribbean", "capital": "Roseau", "people": 65511 },
     {
       "id": "DO",
       "name": "Dominican Republic",
       "region": "Caribbean",
       "capital": "Santo Domingo",
-      "people": 11427557
+      "people": 11609500
     },
     {
       "id": "EC",
       "name": "Ecuador",
       "region": "South America",
       "capital": "Quito",
-      "people": 18135478
+      "people": 18444506
     },
     {
       "id": "EG",
       "name": "Egypt",
       "region": "Northern Africa",
       "capital": "Cairo",
-      "people": 116538258
+      "people": 120101175
     },
     {
       "id": "SV",
       "name": "El Salvador",
       "region": "Central America",
       "capital": "San Salvador",
-      "people": 6338193
+      "people": 6391253
     },
     {
       "id": "GQ",
       "name": "Equatorial Guinea",
       "region": "Middle Africa",
       "capital": "Malabo",
-      "people": 1892516
+      "people": 1984468
     },
     {
       "id": "ER",
       "name": "Eritrea",
       "region": "Eastern Africa",
       "capital": "Asmara",
-      "people": 3535603
+      "people": 3682669
     },
     {
       "id": "EE",
       "name": "Estonia",
       "region": "Northern Europe",
       "capital": "Tallinn",
-      "people": 1372341
+      "people": 1331062
     },
     {
       "id": "ET",
       "name": "Ethiopia",
       "region": "Eastern Africa",
       "capital": "Addis Ababa",
-      "people": 132059767
+      "people": 138902185
     },
-    { "id": "FO", "name": "Faeroe Islands", "region": "Northern Europe", "people": 54623 },
+    {
+      "id": "FO",
+      "name": "Faeroe Islands",
+      "region": "Northern Europe",
+      "people": 54862,
+      "year": 2025
+    },
     {
       "id": "FK",
       "name": "Falkland Islands / Malvinas",
       "region": "South America",
-      "people": 3398
+      "people": 3465
     },
     {
       "id": "FM",
       "name": "Federated States of Micronesia",
       "region": "Micronesia",
       "capital": "Palikir",
-      "people": 113160
+      "people": 114183
     },
-    { "id": "FJ", "name": "Fiji", "region": "Melanesia", "capital": "Suva", "people": 928784 },
+    { "id": "FJ", "name": "Fiji", "region": "Melanesia", "capital": "Suva", "people": 937282 },
     {
       "id": "FI",
       "name": "Finland",
       "region": "Northern Europe",
       "capital": "Helsinki",
-      "people": 5619911
+      "people": 5621739
     },
     {
       "id": "FR",
       "name": "France",
       "region": "Western Europe",
       "capital": "Paris",
-      "people": 68775952
+      "people": 68997455,
+      "year": 2025
     },
-    { "id": "PF", "name": "French Polynesia", "region": "Polynesia", "people": 281807 },
+    { "id": "PF", "name": "French Polynesia", "region": "Polynesia", "people": 283076 },
     {
       "id": "TF",
       "name": "French Southern and Antarctic Lands",
       "region": "Seven seas (open ocean)",
-      "people": 140
+      "people": 140,
+      "year": 0
     },
     {
       "id": "GA",
       "name": "Gabon",
       "region": "Middle Africa",
       "capital": "Libreville",
-      "people": 2538952
+      "people": 2647399
     },
     {
       "id": "GE",
       "name": "Georgia",
       "region": "Western Asia",
       "capital": "Tbilisi",
-      "people": 3912672
+      "people": 3935766,
+      "year": 2025
     },
     {
       "id": "DE",
       "name": "Germany",
       "region": "Western Europe",
       "capital": "Berlin",
-      "people": 83516593
+      "people": 83644258
     },
     {
       "id": "GH",
       "name": "Ghana",
       "region": "Western Africa",
       "capital": "Accra",
-      "people": 34427414
+      "people": 35697557
     },
-    { "id": "GI", "name": "Gibraltar", "region": "Southern Europe", "people": 39329 },
+    { "id": "GI", "name": "Gibraltar", "region": "Southern Europe", "people": 40867 },
     {
       "id": "GR",
       "name": "Greece",
       "region": "Southern Europe",
       "capital": "Athens",
-      "people": 10374050
+      "people": 10369461,
+      "year": 2025
     },
-    { "id": "GL", "name": "Greenland", "region": "Northern America", "people": 56836 },
+    { "id": "GL", "name": "Greenland", "region": "Northern America", "people": 55629 },
     {
       "id": "GD",
       "name": "Grenada",
       "region": "Caribbean",
       "capital": "Saint George's",
-      "people": 117207
+      "people": 117362
     },
-    { "id": "GU", "name": "Guam", "region": "Micronesia", "people": 167777 },
+    { "id": "GU", "name": "Guam", "region": "Micronesia", "people": 170185 },
     {
       "id": "GT",
       "name": "Guatemala",
       "region": "Central America",
       "capital": "Guatemala City",
-      "people": 18406359
+      "people": 18967978
     },
-    { "id": "GG", "name": "Guernsey", "region": "Northern Europe", "people": 62792 },
+    { "id": "GG", "name": "Guernsey", "region": "Northern Europe", "people": 64609 },
     {
       "id": "GN",
       "name": "Guinea",
       "region": "Western Africa",
       "capital": "Conakry",
-      "people": 14754785
+      "people": 15441993
     },
     {
       "id": "GW",
       "name": "Guinea-Bissau",
       "region": "Western Africa",
       "capital": "Bissau",
-      "people": 2201352
+      "people": 2297808
     },
     {
       "id": "GY",
       "name": "Guyana",
       "region": "South America",
       "capital": "Georgetown",
-      "people": 831087
+      "people": 840890
     },
     {
       "id": "HT",
       "name": "Haiti",
       "region": "Caribbean",
       "capital": "Port-au-Prince",
-      "people": 11772557
+      "people": 12037506
     },
     { "id": "HM", "name": "Heard I. and McDonald Islands", "region": "Seven seas (open ocean)" },
     {
@@ -512,885 +537,932 @@
       "name": "Honduras",
       "region": "Central America",
       "capital": "Tegucigalpa",
-      "people": 10825703
+      "people": 11184760
     },
-    { "id": "HK", "name": "Hong Kong", "region": "Eastern Asia", "people": 7524100 },
+    { "id": "HK", "name": "Hong Kong", "region": "Eastern Asia", "people": 7378602 },
     {
       "id": "HU",
       "name": "Hungary",
       "region": "Eastern Europe",
       "capital": "Budapest",
-      "people": 9562065
+      "people": 9585818
     },
     {
       "id": "IS",
       "name": "Iceland",
       "region": "Northern Europe",
       "capital": "Reykjavík",
-      "people": 386506
+      "people": 402329
     },
     {
       "id": "IN",
       "name": "India",
       "region": "Southern Asia",
       "capital": "New Delhi",
-      "people": 1450935791
+      "people": 1476625576
     },
     {
       "id": "ID",
       "name": "Indonesia",
       "region": "Southeast Asia",
       "capital": "Jakarta",
-      "people": 283487931
+      "people": 287886782
     },
     {
       "id": "IR",
       "name": "Iran",
       "region": "Southern Asia",
       "capital": "Tehran",
-      "people": 91567738
+      "people": 93168497
     },
     {
       "id": "IQ",
       "name": "Iraq",
       "region": "Western Asia",
       "capital": "Baghdad",
-      "people": 46042015
+      "people": 48007437
     },
     {
       "id": "IE",
       "name": "Ireland",
       "region": "Northern Europe",
       "capital": "Dublin",
-      "people": 5395980
+      "people": 5475422,
+      "year": 2025
     },
-    { "id": "IM", "name": "Isle of Man", "region": "Northern Europe", "people": 84160 },
+    { "id": "IM", "name": "Isle of Man", "region": "Northern Europe", "people": 84055 },
     {
       "id": "IL",
       "name": "Israel",
       "region": "Western Asia",
       "capital": "Jerusalem",
-      "people": 10002200
+      "people": 10122800,
+      "year": 2025
     },
     {
       "id": "IT",
       "name": "Italy",
       "region": "Southern Europe",
       "capital": "Rome",
-      "people": 58957347
+      "people": 58926166
     },
     {
       "id": "JM",
       "name": "Jamaica",
       "region": "Caribbean",
       "capital": "Kingston",
-      "people": 2839175
+      "people": 2833403
     },
     {
       "id": "JP",
       "name": "Japan",
       "region": "Eastern Asia",
       "capital": "Tokyo",
-      "people": 123975371
+      "people": 122427731
     },
-    { "id": "JE", "name": "Jersey", "region": "Northern Europe", "people": 107800 },
+    { "id": "JE", "name": "Jersey", "region": "Northern Europe", "people": 104106 },
     {
       "id": "JO",
       "name": "Jordan",
       "region": "Western Asia",
       "capital": "Amman",
-      "people": 11552876
+      "people": 11589532
     },
     {
       "id": "KZ",
       "name": "Kazakhstan",
       "region": "Central Asia",
       "capital": "Nur-Sultan",
-      "people": 20592571
+      "people": 21083626
     },
     {
       "id": "KE",
       "name": "Kenya",
       "region": "Eastern Africa",
       "capital": "Nairobi",
-      "people": 56432944
+      "people": 58636412
     },
     {
       "id": "SZ",
       "name": "Kingdom of eSwatini",
       "region": "Southern Africa",
       "capital": "Mbabane",
-      "people": 1242822
+      "people": 1269859
     },
     {
       "id": "KI",
       "name": "Kiribati",
       "region": "Micronesia",
       "capital": "Tarawa",
-      "people": 134518
+      "people": 138445
     },
     {
       "id": "XK",
       "name": "Kosovo",
       "region": "Southern Europe",
       "capital": "Pristina",
-      "people": 1794248
+      "people": 1583956,
+      "year": 2025
     },
     {
       "id": "KW",
       "name": "Kuwait",
       "region": "Western Asia",
       "capital": "Kuwait City",
-      "people": 4897263
+      "people": 4865298,
+      "year": 2025
     },
     {
       "id": "KG",
       "name": "Kyrgyzstan",
       "region": "Central Asia",
       "capital": "Bishkek",
-      "people": 7221868
+      "people": 7400465
     },
     {
       "id": "LA",
       "name": "Lao PDR",
       "region": "Southeast Asia",
       "capital": "Vientiane",
-      "people": 7769819
+      "people": 7974017
     },
     {
       "id": "LV",
       "name": "Latvia",
       "region": "Northern Europe",
       "capital": "Riga",
-      "people": 1869570
+      "people": 1835935
     },
     {
       "id": "LB",
       "name": "Lebanon",
       "region": "Western Asia",
       "capital": "Beirut",
-      "people": 5805962
+      "people": 5897467
     },
     {
       "id": "LS",
       "name": "Lesotho",
       "region": "Southern Africa",
       "capital": "Maseru",
-      "people": 2337423
+      "people": 2389336
     },
     {
       "id": "LR",
       "name": "Liberia",
       "region": "Western Africa",
       "capital": "Monrovia",
-      "people": 5612817
+      "people": 5853949
     },
     {
       "id": "LY",
       "name": "Libya",
       "region": "Northern Africa",
       "capital": "Tripoli",
-      "people": 7381023
+      "people": 7539851
     },
     {
       "id": "LI",
       "name": "Liechtenstein",
       "region": "Western Europe",
       "capital": "Vaduz",
-      "people": 40451
+      "people": 41057,
+      "year": 2025
     },
     {
       "id": "LT",
       "name": "Lithuania",
       "region": "Northern Europe",
       "capital": "Vilnius",
-      "people": 2888278
+      "people": 2889128,
+      "year": 2025
     },
     {
       "id": "LU",
       "name": "Luxembourg",
       "region": "Western Europe",
       "capital": "Luxembourg",
-      "people": 677012
+      "people": 687448
     },
-    { "id": "MO", "name": "Macao", "region": "Eastern Asia", "people": 687000 },
+    { "id": "MO", "name": "Macao", "region": "Eastern Asia", "people": 685900, "year": 2025 },
     {
       "id": "MG",
       "name": "Madagascar",
       "region": "Eastern Africa",
       "capital": "Antananarivo",
-      "people": 31964956
+      "people": 33522052
     },
     {
       "id": "MW",
       "name": "Malawi",
       "region": "Eastern Africa",
       "capital": "Lilongwe",
-      "people": 21655286
+      "people": 22785535
     },
     {
       "id": "MY",
       "name": "Malaysia",
       "region": "Southeast Asia",
       "capital": "Kuala Lumpur",
-      "people": 35557673
+      "people": 36385115
     },
     {
       "id": "MV",
       "name": "Maldives",
       "region": "Southern Asia",
       "capital": "Malé",
-      "people": 527799
+      "people": 531517
     },
     {
       "id": "ML",
       "name": "Mali",
       "region": "Western Africa",
       "capital": "Bamako",
-      "people": 24478595
+      "people": 25932275
     },
     {
       "id": "MT",
       "name": "Malta",
       "region": "Southern Europe",
       "capital": "Valletta",
-      "people": 568847
+      "people": 581252,
+      "year": 2025
     },
     {
       "id": "MH",
       "name": "Marshall Islands",
       "region": "Micronesia",
       "capital": "Majuro",
-      "people": 37548
+      "people": 35075
     },
     {
       "id": "MR",
       "name": "Mauritania",
       "region": "Western Africa",
       "capital": "Nouakchott",
-      "people": 5169395
+      "people": 5461319
     },
     {
       "id": "MU",
       "name": "Mauritius",
       "region": "Eastern Africa",
       "capital": "Port Louis",
-      "people": 1245779
+      "people": 1265059
     },
     {
       "id": "MX",
       "name": "Mexico",
       "region": "Central America",
       "capital": "Mexico City",
-      "people": 130861007
+      "people": 132997658
     },
     {
       "id": "MD",
       "name": "Moldova",
       "region": "Eastern Europe",
       "capital": "Chișinău",
-      "people": 2402060
+      "people": 2377108,
+      "year": 2025
     },
     {
       "id": "MC",
       "name": "Monaco",
       "region": "Western Europe",
       "capital": "Monaco",
-      "people": 38631
+      "people": 38087
     },
     {
       "id": "MN",
       "name": "Mongolia",
       "region": "Eastern Asia",
       "capital": "Ulaanbaatar",
-      "people": 3534503
+      "people": 3556798
     },
     {
       "id": "ME",
       "name": "Montenegro",
       "region": "Southern Europe",
       "capital": "Podgorica",
-      "people": 623525
+      "people": 626233
     },
-    { "id": "MS", "name": "Montserrat", "region": "Caribbean", "people": 4649 },
+    { "id": "MS", "name": "Montserrat", "region": "Caribbean", "people": 4328 },
     {
       "id": "MA",
       "name": "Morocco",
       "region": "Northern Africa",
       "capital": "Rabat",
-      "people": 38081173
+      "people": 38762441
     },
     {
       "id": "MZ",
       "name": "Mozambique",
       "region": "Eastern Africa",
       "capital": "Maputo",
-      "people": 34631766
+      "people": 36639851
     },
     {
       "id": "MM",
       "name": "Myanmar",
       "region": "Southeast Asia",
       "capital": "Yangon",
-      "people": 54500091
+      "people": 55184819
     },
     {
       "id": "NA",
       "name": "Namibia",
       "region": "Southern Africa",
       "capital": "Windhoek",
-      "people": 3030131
+      "people": 3153246
     },
-    { "id": "NR", "name": "Nauru", "region": "Micronesia", "people": 11947 },
+    { "id": "NR", "name": "Nauru", "region": "Micronesia", "people": 12101 },
     {
       "id": "NP",
       "name": "Nepal",
       "region": "Southern Asia",
       "capital": "Kathmandu",
-      "people": 29651054
+      "people": 29629410
     },
     {
       "id": "NL",
       "name": "Netherlands",
       "region": "Western Europe",
       "capital": "Amsterdam",
-      "people": 17993485
+      "people": 18448775
     },
-    { "id": "NC", "name": "New Caledonia", "region": "Melanesia", "people": 292639 },
+    { "id": "NC", "name": "New Caledonia", "region": "Melanesia", "people": 297892 },
     {
       "id": "NZ",
       "name": "New Zealand",
       "region": "Australia and New Zealand",
       "capital": "Wellington",
-      "people": 5290000
+      "people": 5287479
     },
     {
       "id": "NI",
       "name": "Nicaragua",
       "region": "Central America",
       "capital": "Managua",
-      "people": 6916140
+      "people": 7097329
     },
     {
       "id": "NE",
       "name": "Niger",
       "region": "Western Africa",
       "capital": "Niamey",
-      "people": 27032412
+      "people": 28814878
     },
     {
       "id": "NG",
       "name": "Nigeria",
       "region": "Western Africa",
       "capital": "Abuja",
-      "people": 232679478
+      "people": 242431832
     },
-    { "id": "NU", "name": "Niue", "region": "Polynesia", "people": 1620 },
-    { "id": "NF", "name": "Norfolk Island", "region": "Australia and New Zealand", "people": 2169 },
+    { "id": "NU", "name": "Niue", "region": "Polynesia", "people": 1822 },
+    {
+      "id": "NF",
+      "name": "Norfolk Island",
+      "region": "Australia and New Zealand",
+      "people": 2169,
+      "year": 0
+    },
     {
       "id": "MK",
       "name": "North Macedonia",
       "region": "Southern Europe",
       "capital": "Skopje",
-      "people": 1824359
+      "people": 1804063
     },
-    { "id": "CYN", "name": "Northern Cyprus", "region": "Western Asia", "people": 326000 },
-    { "id": "MP", "name": "Northern Mariana Islands", "region": "Micronesia", "people": 44278 },
+    {
+      "id": "CYN",
+      "name": "Northern Cyprus",
+      "region": "Western Asia",
+      "people": 326000,
+      "year": 0
+    },
+    { "id": "MP", "name": "Northern Mariana Islands", "region": "Micronesia", "people": 42914 },
     {
       "id": "NO",
       "name": "Norway",
       "region": "Northern Europe",
       "capital": "Oslo",
-      "people": 5572272
+      "people": 5652989
     },
     {
       "id": "OM",
       "name": "Oman",
       "region": "Western Asia",
       "capital": "Muscat",
-      "people": 5281538
+      "people": 5671458
     },
     {
       "id": "PK",
       "name": "Pakistan",
       "region": "Southern Asia",
       "capital": "Islamabad",
-      "people": 251269164
+      "people": 259299791
     },
-    { "id": "PW", "name": "Palau", "region": "Micronesia", "capital": "Melekeok", "people": 17695 },
-    { "id": "PS", "name": "Palestine", "region": "Western Asia", "people": 5289152 },
+    { "id": "PW", "name": "Palau", "region": "Micronesia", "capital": "Melekeok", "people": 17614 },
+    { "id": "PS", "name": "Palestine", "region": "Western Asia", "people": 5413596, "year": 2025 },
     {
       "id": "PA",
       "name": "Panama",
       "region": "Central America",
       "capital": "Panama City",
-      "people": 4515577
+      "people": 4625718
     },
     {
       "id": "PG",
       "name": "Papua New Guinea",
       "region": "Melanesia",
       "capital": "Port Moresby",
-      "people": 10576502
+      "people": 10947848
     },
     {
       "id": "PY",
       "name": "Paraguay",
       "region": "South America",
       "capital": "Asunción",
-      "people": 6929153
+      "people": 7095279
     },
     {
       "id": "PE",
       "name": "Peru",
       "region": "South America",
       "capital": "Lima",
-      "people": 34217848
+      "people": 34922148
     },
     {
       "id": "PH",
       "name": "Philippines",
       "region": "Southeast Asia",
       "capital": "Manila",
-      "people": 115843670
+      "people": 117724471
     },
-    { "id": "PN", "name": "Pitcairn Islands", "region": "Polynesia", "people": 54 },
+    { "id": "PN", "name": "Pitcairn Islands", "region": "Polynesia", "people": 54, "year": 0 },
     {
       "id": "PL",
       "name": "Poland",
       "region": "Eastern Europe",
       "capital": "Warsaw",
-      "people": 36559233
+      "people": 36415130,
+      "year": 2025
     },
     {
       "id": "PT",
       "name": "Portugal",
       "region": "Southern Europe",
       "capital": "Lisbon",
-      "people": 11295785
+      "people": 11405627,
+      "year": 2025
     },
-    { "id": "PR", "name": "Puerto Rico", "region": "Caribbean", "people": 3202521 },
-    { "id": "QA", "name": "Qatar", "region": "Western Asia", "capital": "Doha", "people": 3143491 },
+    { "id": "PR", "name": "Puerto Rico", "region": "Caribbean", "people": 3222688 },
+    {
+      "id": "QA",
+      "name": "Qatar",
+      "region": "Western Asia",
+      "capital": "Doha",
+      "people": 2873401,
+      "year": 2025
+    },
     {
       "id": "CV",
       "name": "Republic of Cabo Verde",
       "region": "Western Africa",
       "capital": "Praia",
-      "people": 524877
+      "people": 529630
     },
     {
       "id": "KR",
       "name": "Republic of Korea",
       "region": "Eastern Asia",
       "capital": "Seoul",
-      "people": 51751065
+      "people": 51600388
     },
     {
       "id": "CG",
       "name": "Republic of the Congo",
       "region": "Middle Africa",
       "capital": "Brazzaville",
-      "people": 6332961
+      "people": 6637785
     },
     {
       "id": "RO",
       "name": "Romania",
       "region": "Eastern Europe",
       "capital": "Bucharest",
-      "people": 19055364
+      "people": 18800605
     },
     {
       "id": "RU",
       "name": "Russian Federation",
       "region": "Eastern Europe",
       "capital": "Moscow",
-      "people": 143669648
+      "people": 143394458
     },
     {
       "id": "RW",
       "name": "Rwanda",
       "region": "Eastern Africa",
       "capital": "Kigali",
-      "people": 14256567
+      "people": 14889693
     },
-    { "id": "SH", "name": "Saint Helena", "region": "Western Africa", "people": 4534 },
+    { "id": "SH", "name": "Saint Helena", "region": "Western Africa", "people": 5147 },
     {
       "id": "KN",
       "name": "Saint Kitts and Nevis",
       "region": "Caribbean",
       "capital": "Basseterre",
-      "people": 46843
+      "people": 46992
     },
     {
       "id": "LC",
       "name": "Saint Lucia",
       "region": "Caribbean",
       "capital": "Castries",
-      "people": 179744
+      "people": 180488
     },
     {
       "id": "PM",
       "name": "Saint Pierre and Miquelon",
       "region": "Northern America",
-      "people": 5997
+      "people": 5513
     },
     {
       "id": "VC",
       "name": "Saint Vincent and the Grenadines",
       "region": "Caribbean",
       "capital": "Kingstown",
-      "people": 100616
+      "people": 99245
     },
-    { "id": "BL", "name": "Saint-Barthélemy", "region": "Caribbean", "people": 9961 },
-    { "id": "MF", "name": "Saint-Martin", "region": "Caribbean", "people": 26129 },
-    { "id": "WS", "name": "Samoa", "region": "Polynesia", "capital": "Apia", "people": 218019 },
+    { "id": "BL", "name": "Saint-Barthélemy", "region": "Caribbean", "people": 11550 },
+    { "id": "MF", "name": "Saint-Martin", "region": "Caribbean", "people": 23898 },
+    { "id": "WS", "name": "Samoa", "region": "Polynesia", "capital": "Apia", "people": 220528 },
     {
       "id": "SM",
       "name": "San Marino",
       "region": "Southern Europe",
       "capital": "San Marino",
-      "people": 33977
+      "people": 33605
     },
     {
       "id": "ST",
       "name": "São Tomé and Principe",
       "region": "Middle Africa",
       "capital": "São Tomé",
-      "people": 235536
+      "people": 244994
     },
     {
       "id": "SA",
       "name": "Saudi Arabia",
       "region": "Western Asia",
       "capital": "Riyadh",
-      "people": 35300280
+      "people": 36973555,
+      "year": 2025
     },
     {
       "id": "SN",
       "name": "Senegal",
       "region": "Western Africa",
       "capital": "Dakar",
-      "people": 18501984
+      "people": 19366548
     },
     {
       "id": "RS",
       "name": "Serbia",
       "region": "Southern Europe",
       "capital": "Belgrade",
-      "people": 6586476
+      "people": 6549901,
+      "year": 2025
     },
     {
       "id": "SC",
       "name": "Seychelles",
       "region": "Eastern Africa",
       "capital": "Victoria",
-      "people": 121354
+      "people": 122730,
+      "year": 2025
     },
     {
       "id": "SL",
       "name": "Sierra Leone",
       "region": "Western Africa",
       "capital": "Freetown",
-      "people": 8642022
+      "people": 8996745
     },
     {
       "id": "SG",
       "name": "Singapore",
       "region": "Southeast Asia",
       "capital": "Singapore",
-      "people": 6036860
+      "people": 6111175,
+      "year": 2025
     },
-    { "id": "SX", "name": "Sint Maarten", "region": "Caribbean", "people": 43350 },
+    { "id": "SX", "name": "Sint Maarten", "region": "Caribbean", "people": 44447 },
     {
       "id": "SK",
       "name": "Slovakia",
       "region": "Eastern Europe",
       "capital": "Bratislava",
-      "people": 5422069
+      "people": 5451342
     },
     {
       "id": "SI",
       "name": "Slovenia",
       "region": "Southern Europe",
       "capital": "Ljubljana",
-      "people": 2127400
+      "people": 2114573
     },
     {
       "id": "SB",
       "name": "Solomon Islands",
       "region": "Melanesia",
       "capital": "Honiara",
-      "people": 819198
+      "people": 858288
     },
     {
       "id": "SO",
       "name": "Somalia",
       "region": "Eastern Africa",
       "capital": "Mogadishu",
-      "people": 19009151
+      "people": 20305907
     },
     {
       "id": "SOL",
       "name": "Somaliland",
       "region": "Eastern Africa",
       "capital": "Hargeisa",
-      "people": 5096159
+      "people": 5096159,
+      "year": 0
     },
     {
       "id": "ZA",
       "name": "South Africa",
       "region": "Southern Africa",
       "capital": "Cape Town",
-      "people": 64007187
+      "people": 65453084
     },
     {
       "id": "GS",
       "name": "South Georgia and the Islands",
       "region": "Seven seas (open ocean)",
-      "people": 30
+      "people": 30,
+      "year": 0
     },
-    { "id": "SS", "name": "South Sudan", "region": "Eastern Africa", "people": 11943408 },
+    { "id": "SS", "name": "South Sudan", "region": "Eastern Africa", "people": 12436037 },
     {
       "id": "ES",
       "name": "Spain",
       "region": "Southern Europe",
       "capital": "Madrid",
-      "people": 48873996
+      "people": 49359198,
+      "year": 2025
     },
     {
       "id": "LK",
       "name": "Sri Lanka",
       "region": "Southern Asia",
       "capital": "Colombo",
-      "people": 21916000
+      "people": 21756000,
+      "year": 2025
     },
     {
       "id": "SD",
       "name": "Sudan",
       "region": "Northern Africa",
       "capital": "Khartoum",
-      "people": 50448963
+      "people": 53282719
     },
     {
       "id": "SR",
       "name": "Suriname",
       "region": "South America",
       "capital": "Paramaribo",
-      "people": 634431
+      "people": 645256
     },
     {
       "id": "SE",
       "name": "Sweden",
       "region": "Northern Europe",
       "capital": "Stockholm",
-      "people": 10569709
+      "people": 10701047
     },
     {
       "id": "CH",
       "name": "Switzerland",
       "region": "Western Europe",
       "capital": "Bern",
-      "people": 9006644
+      "people": 9007798
     },
     {
       "id": "SY",
       "name": "Syria",
       "region": "Western Asia",
       "capital": "Damascus",
-      "people": 24637063
+      "people": 26472497
     },
     {
       "id": "TW",
       "name": "Taiwan",
       "region": "Eastern Asia",
       "capital": "Taipei",
-      "people": 23568378
+      "people": 23011292
     },
     {
       "id": "TJ",
       "name": "Tajikistan",
       "region": "Central Asia",
       "capital": "Dushanbe",
-      "people": 10590927
+      "people": 10978599
     },
     {
       "id": "TZ",
       "name": "Tanzania",
       "region": "Eastern Africa",
       "capital": "Dar es Salaam",
-      "people": 68560157
+      "people": 72563780
     },
     {
       "id": "TH",
       "name": "Thailand",
       "region": "Southeast Asia",
       "capital": "Bangkok",
-      "people": 71668011
+      "people": 71559614
     },
     {
       "id": "GM",
       "name": "The Gambia",
       "region": "Western Africa",
       "capital": "Banjul",
-      "people": 2759988
+      "people": 2884079
     },
     {
       "id": "TL",
       "name": "Timor-Leste",
       "region": "Southeast Asia",
       "capital": "Dili",
-      "people": 1400638
+      "people": 1436923
     },
     {
       "id": "TG",
       "name": "Togo",
       "region": "Western Africa",
       "capital": "Lomé",
-      "people": 8406558
+      "people": 8591626,
+      "year": 2025
     },
     {
       "id": "TO",
       "name": "Tonga",
       "region": "Polynesia",
       "capital": "Nuku'alofa",
-      "people": 104175
+      "people": 103291
     },
     {
       "id": "TT",
       "name": "Trinidad and Tobago",
       "region": "Caribbean",
       "capital": "Port-of-Spain",
-      "people": 1368333
+      "people": 1367764,
+      "year": 2025
     },
     {
       "id": "TN",
       "name": "Tunisia",
       "region": "Northern Africa",
       "capital": "Tunis",
-      "people": 12277109
+      "people": 12415138
     },
     {
       "id": "TR",
       "name": "Turkey",
       "region": "Western Asia",
       "capital": "Ankara",
-      "people": 85518661
+      "people": 85878556,
+      "year": 2025
     },
     {
       "id": "TM",
       "name": "Turkmenistan",
       "region": "Central Asia",
       "capital": "Ashgabat",
-      "people": 7494498
+      "people": 7736632
     },
-    { "id": "TC", "name": "Turks and Caicos Islands", "region": "Caribbean", "people": 46535 },
-    { "id": "TV", "name": "Tuvalu", "region": "Polynesia", "capital": "Funafuti", "people": 9646 },
+    { "id": "TC", "name": "Turks and Caicos Islands", "region": "Caribbean", "people": 47148 },
+    { "id": "TV", "name": "Tuvalu", "region": "Polynesia", "capital": "Funafuti", "people": 9362 },
     {
       "id": "UG",
       "name": "Uganda",
       "region": "Eastern Africa",
       "capital": "Kampala",
-      "people": 50015092
+      "people": 52761469
     },
     {
       "id": "UA",
       "name": "Ukraine",
       "region": "Eastern Europe",
       "capital": "Kyiv",
-      "people": 37860221
+      "people": 39535849
     },
     {
       "id": "AE",
       "name": "United Arab Emirates",
       "region": "Western Asia",
       "capital": "Abu Dhabi",
-      "people": 10986400
+      "people": 11574682
     },
     {
       "id": "GB",
       "name": "United Kingdom",
       "region": "Northern Europe",
       "capital": "London",
-      "people": 69281000
+      "people": 69931528
     },
     {
       "id": "US",
       "name": "United States",
       "region": "Northern America",
       "capital": "Washington,  D.C.",
-      "people": 340003797
+      "people": 349035494
     },
     {
       "id": "UM",
       "name": "United States Minor Outlying Islands",
       "region": "Seven seas (open ocean)",
-      "people": 300
+      "people": 300,
+      "year": 0
     },
-    { "id": "VI", "name": "United States Virgin Islands", "region": "Caribbean", "people": 104377 },
+    {
+      "id": "VI",
+      "name": "United States Virgin Islands",
+      "region": "Caribbean",
+      "people": 103792,
+      "year": 2025
+    },
     {
       "id": "UY",
       "name": "Uruguay",
       "region": "South America",
       "capital": "Montevideo",
-      "people": 3386588
+      "people": 3382537
     },
     {
       "id": "UZ",
       "name": "Uzbekistan",
       "region": "Central Asia",
       "capital": "Tashkent",
-      "people": 36361859
+      "people": 37724223
     },
     {
       "id": "VU",
       "name": "Vanuatu",
       "region": "Melanesia",
       "capital": "Port Vila",
-      "people": 327777
+      "people": 342564
     },
     {
       "id": "VA",
       "name": "Vatican",
       "region": "Southern Europe",
       "capital": "Vatican City",
-      "people": 825
+      "people": 506
     },
     {
       "id": "VE",
       "name": "Venezuela",
       "region": "South America",
       "capital": "Caracas",
-      "people": 28405543
+      "people": 28633711
     },
     {
       "id": "VN",
       "name": "Vietnam",
       "region": "Southeast Asia",
       "capital": "Hanoi",
-      "people": 100987686
+      "people": 102177431
     },
-    { "id": "WF", "name": "Wallis and Futuna Islands", "region": "Polynesia", "people": 11558 },
-    { "id": "EH", "name": "Western Sahara", "region": "Northern Africa", "people": 603253 },
+    { "id": "WF", "name": "Wallis and Futuna Islands", "region": "Polynesia", "people": 11113 },
+    { "id": "EH", "name": "Western Sahara", "region": "Northern Africa", "people": 610813 },
     {
       "id": "YE",
       "name": "Yemen",
       "region": "Western Asia",
       "capital": "Sanaa",
-      "people": 40583164
+      "people": 42961653
     },
     {
       "id": "ZM",
       "name": "Zambia",
       "region": "Eastern Africa",
       "capital": "Lusaka",
-      "people": 21314956
+      "people": 22521915
     },
     {
       "id": "ZW",
       "name": "Zimbabwe",
       "region": "Eastern Africa",
       "capital": "Harare",
-      "people": 16634373
+      "people": 17273580
     }
   ],
   "regions": [
@@ -1762,7 +1834,7 @@
     ["BIH-4802", "BA", "Banja Luka"],
     ["GM-B", "GM", "Banjul"],
     ["SK-BC", "SK", "Banská Bystrica", "Banskobystrický"],
-    ["KH-1", "KH", "Banteay Meanchey", "", "បន្ទាយមានជ័យ"],
+    ["KH-1", "KH", "Banteay Meanchey", "", "បន្ទាយមានជ័យ", 987347],
     ["ID-BT", "ID", "Banten"],
     ["BF-BAN", "BF", "Banwa"],
     ["DO-03", "DO", "Baoruco", "Bahoruco"],
@@ -1799,7 +1871,7 @@
     ["KG-B", "KG", "Batken"],
     ["TR-72", "TR", "Batman"],
     ["DZ-05", "DZ", "Batna"],
-    ["KH-2", "KH", "Battambang", "", "បាត់ដំបង"],
+    ["KH-2", "KH", "Battambang", "", "បាត់ដំបង", 1142327],
     ["LK-51", "LK", "Batticaloa", "Maḍakalapuva"],
     ["TL-BA", "TL", "Baucau"],
     ["NG-BA", "NG", "Bauchi State", "Bauchi"],
@@ -3155,18 +3227,18 @@
     ["SI-043", "SI", "Kamnik"],
     ["UG-102", "UG", "Kampala"],
     ["TH-62", "TH", "Kamphaeng Phet"],
-    ["KH-3", "KH", "Kampong Cham", "", "កំពង់ចាម"],
-    ["KH-4", "KH", "Kampong Chhnang", "", "កំពង់ឆ្នាំង"],
-    ["KH-5", "KH", "Kampong Speu", "", "កំពង់ស្ពឺ"],
-    ["KH-6", "KH", "Kampong Thom", "", "កំពង់ធំ"],
-    ["KH-7", "KH", "Kampot", "", "កំពត"],
+    ["KH-3", "KH", "Kampong Cham", "", "កំពង់ចាម", 1030773],
+    ["KH-4", "KH", "Kampong Chhnang", "", "កំពង់ឆ្នាំង", 603746],
+    ["KH-5", "KH", "Kampong Speu", "", "កំពង់ស្ពឺ", 1005264],
+    ["KH-6", "KH", "Kampong Thom", "", "កំពង់ធំ", 780762],
+    ["KH-7", "KH", "Kampot", "", "កំពត", 680273],
     ["UG-205", "UG", "Kamuli"],
     ["UG-413", "UG", "Kamwenge"],
     ["JP-14", "JP", "Kanagawa Prefecture", "Kanagawa"],
     ["SI-044", "SI", "Kanal ob Soči", "Kanal"],
     ["TH-71", "TH", "Kanchanaburi"],
     ["AF-KAN", "AF", "Kandahar"],
-    ["KH-8", "KH", "Kandal", "", "កណ្តាល"],
+    ["KH-8", "KH", "Kandal", "", "កណ្តាល", 1376495],
     ["LV-043", "LV", "Kandava", "Kandavas"],
     ["LK-21", "LK", "Kandy", "Mahanuvara"],
     ["TD-KA", "TD", "Kanem"],
@@ -3239,7 +3311,7 @@
     ["GB-KEC", "GB", "Kensington and Chelsea"],
     ["GB-KEN", "GB", "Kent"],
     ["US-KY", "US", "Kentucky"],
-    ["KH-23", "KH", "Kep", "", "កែប"],
+    ["KH-23", "KH", "Kep", "", "កែប", 48876],
     ["IN-KL", "IN", "Kerala"],
     ["MT-22", "MT", "Kerċem"],
     ["ATF-5916", "TF", "Kerguelen Islands", "Archipel des Kerguelen"],
@@ -3321,7 +3393,7 @@
     ["SI-048", "SI", "Kočevje", "Kocevje"],
     ["JP-39", "JP", "Kōchi Prefecture", "Kōchi"],
     ["NG-KO", "NG", "Kogi State", "Kogi"],
-    ["KH-9", "KH", "Koh Kong", "", "កោះកុង"],
+    ["KH-9", "KH", "Koh Kong", "", "កោះកុង", 144230],
     ["IR-18", "IR", "Kohgiluyeh and Boyer-Ahmad", "Kohgiluyeh and Buyer Ahmad"],
     ["ALD-4824", "AX", "Kökar"],
     ["LV-046", "LV", "Koknese", "Kokneses"],
@@ -3374,7 +3446,7 @@
     ["LV-047", "LV", "Krāslava", "Kraslavas"],
     ["RU-KDA", "RU", "Krasnodar Krai", "Krasnodar"],
     ["RU-KYA", "RU", "Krasnoyarsk Krai", "Krasnoyarsk"],
-    ["KH-10", "KH", "Kratie", "", "ក្រចេះ"],
+    ["KH-10", "KH", "Kratie", "", "ក្រចេះ", 429308],
     ["MK-43", "MK", "Kratovo"],
     ["LV-048", "LV", "Krimulda", "Krimuldas"],
     ["MK-44", "MK", "Kriva Palanka"],
@@ -3910,7 +3982,7 @@
     ["IE-MN", "IE", "Monaghan"],
     ["LK-82", "LK", "Monaragala", "Mŏṇarāgala"],
     ["TN-52", "TN", "Monastir"],
-    ["KH-11", "KH", "Mondulkiri", "", "មណ្ឌលគិរី"],
+    ["KH-11", "KH", "Mondulkiri", "", "មណ្ឌលគិរី", 105636],
     ["BT-42", "BT", "Mongar"],
     ["GB-MON", "GB", "Monmouthshire"],
     ["BJ-MO", "BJ", "Mono"],
@@ -4268,7 +4340,7 @@
     ["PH-MDC", "PH", "Occidental Mindoro", "Mindoro Occidental"],
     ["MD-OC", "MD", "Ocnița", "Ocniţa"],
     ["HN-OC", "HN", "Ocotepeque"],
-    ["KH-22", "KH", "Oddar Meanchey", "", "ឧត្តរមានជ័យ"],
+    ["KH-22", "KH", "Oddar Meanchey", "", "ឧត្តរមានជ័យ", 316221],
     ["UA-51", "UA", "Odessa"],
     ["IN-OR", "IN", "Odisha"],
     ["SI-086", "SI", "Odranci"],
@@ -4373,7 +4445,7 @@
     ["BM-PAG", "BM", "Paget Parish", "Paget"],
     ["MY-06", "MY", "Pahang"],
     ["FI-16", "FI", "Päijänne Tavastia", "Päijät-Häme"],
-    ["KH-24", "KH", "Pailin", "", "ប៉ៃលិន"],
+    ["KH-24", "KH", "Pailin", "", "ប៉ៃលិន", 86046],
     ["AF-PKA", "AF", "Paktia", "Paktya"],
     ["AF-PIA", "AF", "Paktika"],
     ["WS-PA", "WS", "Palauli"],
@@ -4462,7 +4534,7 @@
     ["TH-76", "TH", "Phetchaburi"],
     ["TH-66", "TH", "Phichit"],
     ["TH-65", "TH", "Phitsanulok"],
-    ["KH-12", "KH", "Phnom Penh", "", "ភ្នំពេញ"],
+    ["KH-12", "KH", "Phnom Penh", "", "ភ្នំពេញ", 2614134],
     ["LA-PH", "LA", "Phongsaly", "Phôngsali"],
     ["TH-14", "TH", "Phra Nakhon Si Ayutthaya"],
     ["TH-54", "TH", "Phrae"],
@@ -4552,15 +4624,15 @@
     ["CV-PR", "CV", "Praia"],
     ["LC-09", "LC", "Praslin Quarter", "Praslin"],
     ["IT-PO", "IT", "Prato"],
-    ["KH-18", "KH", "Preah Sihanouk", "Sihanoukville", "ព្រះសីហនុ"],
-    ["KH-13", "KH", "Preah Vihear", "", "ព្រះវិហារ"],
+    ["KH-18", "KH", "Preah Sihanouk", "Sihanoukville", "ព្រះសីហនុ", 355209],
+    ["KH-13", "KH", "Preah Vihear", "", "ព្រះវិហារ", 291922],
     ["SI-174", "SI", "Prebold"],
     ["SI-095", "SI", "Preddvor"],
     ["LV-073", "LV", "Preiļi", "Preilu"],
     ["PY-15", "PY", "Presidente Hayes"],
     ["SK-PV", "SK", "Prešov"],
     ["SI-175", "SI", "Prevalje"],
-    ["KH-14", "KH", "Prey Veng", "", "ព្រៃវែង"],
+    ["KH-14", "KH", "Prey Veng", "", "ព្រៃវែង", 1211692],
     ["LV-074", "LV", "Priekule", "Priekules"],
     ["MK-62", "MK", "Prilep"],
     ["HR-08", "HR", "Primorje-Gorski", "Primorsko-Goranska"],
@@ -4584,7 +4656,7 @@
     ["IN-PB", "IN", "Punjab"],
     ["PE-PUN", "PE", "Puno"],
     ["CR-P", "CR", "Puntarenas"],
-    ["KH-15", "KH", "Pursat", "", "ពោធិ៍សាត់"],
+    ["KH-15", "KH", "Pursat", "", "ពោធិ៍សាត់", 481084],
     ["MY-16", "MY", "Putrajaya"],
     ["LK-62", "LK", "Puttalam", "Puttalama"],
     ["CO-PUT", "CO", "Putumayo"],
@@ -4658,7 +4730,7 @@
     ["RS-18", "RS", "Raška", "Raški"],
     ["KP-13", "KP", "Rason", "Rasŏn"],
     ["MH-T", "MH", "Ratak Chain"],
-    ["KH-16", "KH", "Ratanakiri", "", "រតនគិរី"],
+    ["KH-16", "KH", "Ratanakiri", "", "រតនគិរី", 249108],
     ["TH-70", "TH", "Ratchaburi"],
     ["LK-91", "LK", "Ratnapura"],
     ["IT-RA", "IT", "Ravenna"],
@@ -5088,7 +5160,7 @@
     ["CN-SC", "CN", "Sichuan"],
     ["DZ-22", "DZ", "Sidi Bel Abbès"],
     ["TN-43", "TN", "Sidi Bouzid", "Sidi Bou Zid"],
-    ["KH-17", "KH", "Siem Reap", "", "សៀមរាប"],
+    ["KH-17", "KH", "Siem Reap", "", "សៀមរាប", 1161876],
     ["IT-SI", "IT", "Siena"],
     ["WF-SG", "WF", "Sigave"],
     ["MT-55", "MT", "Siġġiewi"],
@@ -5288,7 +5360,7 @@
     ["MK-72", "MK", "Struga"],
     ["MK-73", "MK", "Strumica", "Strumitsa"],
     ["MK-74", "MK", "Studeničani"],
-    ["KH-19", "KH", "Stung Treng", "", "ស្ទឹងត្រែង"],
+    ["KH-19", "KH", "Stung Treng", "", "ស្ទឹងត្រែង", 189836],
     ["AT-6", "AT", "Styria", "Steiermark"],
     ["RO-SV", "RO", "Suceava"],
     ["GT-SU", "GT", "Suchitepéquez"],
@@ -5322,7 +5394,7 @@
     ["GB-STN", "GB", "Sutton"],
     ["KOS-5910", "XK", "Suva Reka"],
     ["NO-21", "NO", "Svalbard"],
-    ["KH-20", "KH", "Svay Rieng", "", "ស្វាយរៀង"],
+    ["KH-20", "KH", "Svay Rieng", "", "ស្វាយរៀង", 601993],
     ["RU-SVE", "RU", "Sverdlovsk"],
     ["SI-181", "SI", "Sveta Ana"],
     ["SI-182", "SI", "Sveti Andraž v Slovenskih Goricah"],
@@ -5366,7 +5438,7 @@
     ["TW-TTT", "TW", "Taitung"],
     ["TH-63", "TH", "Tak"],
     ["SC-23", "SC", "Takamaka"],
-    ["KH-21", "KH", "Takeo", "", "តាកែវ"],
+    ["KH-21", "KH", "Takeo", "", "តាកែវ", 1032060],
     ["AF-TAK", "AF", "Takhar"],
     ["KG-T", "KG", "Talas"],
     ["LV-097", "LV", "Talsi"],
@@ -5412,7 +5484,7 @@
     ["VN-37", "VN", "Tây Ninh"],
     ["MA-03", "MA", "Taza-Al Hoceïma-Taounate", "Taza - Al Hoceima - Taounate"],
     ["GE-TB", "GE", "Tbilisi"],
-    ["KH-25", "KH", "Tboung Khmum", "Tbong Khmum", "ត្បូងឃ្មុំ"],
+    ["KH-25", "KH", "Tboung Khmum", "Tbong Khmum", "ត្បូងឃ្មុំ", 889926],
     ["MK-75", "MK", "Tearce"],
     ["DZ-12", "DZ", "Tébessa"],
     ["IRN-3216", "IR", "Tehran"],

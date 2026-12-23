@@ -2,9 +2,17 @@
  * The 3D Studio for relief maps: the same model as the relief page, on a
  * printer bed, with the tools that matter for printing it.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Camera, CheckCircle2, Grid3x3, Layers, TriangleAlert } from "lucide-react";
+import {
+  ArrowLeft,
+  Camera,
+  CheckCircle2,
+  Grid3x3,
+  Layers,
+  MapPin,
+  TriangleAlert,
+} from "lucide-react";
 import { I18nProvider, useI18n } from "@/context/i18n/context";
 import type { TranslationKey } from "@/context/i18n/types";
 import Toaster from "@/components/ui/Toaster";
@@ -13,12 +21,17 @@ import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { SITE_URL } from "@/services/share/shareSheet";
 import { useWheelScrollsRows } from "@/hooks/useWheelScrollsRows";
 import { printSoups, writeStl } from "@/features/plate/printModel";
-import { Range } from "@/features/relief/controls";
-import { labelSoup } from "@/features/relief/ReliefScene";
-import { roomiestSpot, solidModel } from "@/features/relief/reliefModel";
-import { DEFAULT_COLORS } from "@/features/relief/reliefPaint";
+import { Range, Section } from "@/features/relief/controls";
 import {
-  RELIEF_CELLS,
+  FilamentColours,
+  NameplateControls,
+  TerrainControls,
+  WordFields,
+} from "@/features/relief/panels";
+import PlaceBrowser from "@/features/relief/PlaceBrowser";
+import { nameplateParts } from "@/features/relief/nameplateParts";
+import { roomiestSpot, solidModel } from "@/features/relief/reliefModel";
+import {
   RELIEF_MAX_MM,
   SEA_MAX,
   readRelief,
@@ -46,7 +59,6 @@ import "@/styles/relief.css";
 
 const SAVE_DELAY_MS = 400;
 const VIEWS: StudioView[] = ["iso", "top", "front", "side"];
-const COLOUR_KEYS = ["base", "land", "city", "water"] as const;
 
 function initialSettings(): ReliefSettings {
   const settings = readRelief(window.location.search);
@@ -54,25 +66,6 @@ function initialSettings(): ReliefSettings {
     window.history.replaceState(window.history.state, "", "/relief/studio");
   }
   return settings;
-}
-
-function Section({
-  title,
-  children,
-  open = true,
-}: {
-  title: string;
-  children: ReactNode;
-  open?: boolean;
-}) {
-  return (
-    <details className="studio-section" open={open}>
-      <summary>
-        <span>{title}</span>
-      </summary>
-      <div className="studio-section__body">{children}</div>
-    </details>
-  );
 }
 
 function ReliefStudioApp() {
@@ -84,6 +77,7 @@ function ReliefStudioApp() {
   const [busy, setBusy] = useState<"stl" | "3mf" | "png" | null>(null);
   const [scene, setScene] = useState<StudioScene | null>(null);
   const [failed, setFailed] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useWheelScrollsRows(".plate-segmented, .plate-chips");
 
@@ -129,8 +123,11 @@ function ReliefStudioApp() {
   const shown = useMemo<{ id: string; soup: Float32Array; color?: string }[]>(() => {
     if (!mesh) return [];
     if (!byHeight) return colourParts().map((part) => ({ ...part, color: filaments[part.id] }));
-    const parts = [{ id: "terrain", soup: solidModel(mesh) }];
-    return label ? [...parts, { id: "label", soup: labelSoup(label) }] : parts;
+    const plate = label ? nameplateParts(label, mesh.baseDepth) : [];
+    return [
+      { id: "terrain", soup: solidModel(mesh) },
+      ...plate.map((part) => ({ ...part, color: filaments[part.id] })),
+    ];
   }, [mesh, label, byHeight, colourParts, filaments]);
 
   useEffect(() => {
@@ -202,11 +199,20 @@ function ReliefStudioApp() {
         blob = new Blob([writeStl(parts, `teetang.art ${placeId}`)], { type: "model/stl" });
       } else {
         const parts: PrintPart[] = byHeight
-          ? solid.map((part) => ({
-              ...part,
-              name: t(part.id === "label" ? "relief.part.label" : "relief.terrain"),
-              color: print.colors[part.id === "label" ? Math.min(1, print.bands - 1) : 0],
-            }))
+          ? [
+              ...solid
+                .filter((part) => part.id === "terrain")
+                .map((part) => ({ ...part, name: t("relief.terrain"), color: print.colors[0] })),
+              ...printSoups(
+                label ? nameplateParts(label, mesh.baseDepth) : [],
+                unitMm,
+                mesh.baseDepth,
+              ).map((part) => ({
+                ...part,
+                name: t(`relief.part.${part.id}` as TranslationKey),
+                color: filaments[part.id as "label" | "letters"],
+              })),
+            ]
           : printSoups(colourParts(), unitMm, mesh.baseDepth).map((part) => ({
               ...part,
               name: t(`relief.part.${part.id}` as TranslationKey),
@@ -358,7 +364,7 @@ function ReliefStudioApp() {
         </section>
 
         <section className="studio-panel">
-          <div className="plate-place">
+          <div className="plate-place relief-studio-place">
             <h1
               className="plate-place__name"
               data-script={/[\u1780-\u17ff]/.test(title) ? "khmer" : undefined}
@@ -367,6 +373,15 @@ function ReliefStudioApp() {
             </h1>
             <p className="plate-place__meta">{caption.line}</p>
           </div>
+          <button
+            type="button"
+            className="plate-btn plate-btn--soft"
+            aria-haspopup="dialog"
+            onClick={() => setBrowsing(true)}
+          >
+            <MapPin size={18} aria-hidden="true" />
+            {t("relief.places")}
+          </button>
 
           <Section title={t("studio.size")}>
             <Range
@@ -423,51 +438,7 @@ function ReliefStudioApp() {
           </Section>
 
           <Section title={t("studio.terrain")}>
-            <fieldset className="plate-field">
-              <legend className="plate-field__label">{t("studio.detail")}</legend>
-              <div className="plate-segmented plate-segmented--wide">
-                {RELIEF_CELLS.map(({ cells, id }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={settings.cells === cells}
-                    onClick={() => update({ cells })}
-                  >
-                    {t(`studio.detail.${id}`)}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            <Range
-              id="rs-smooth"
-              label={t("studio.smooth")}
-              value={settings.smooth}
-              display={String(settings.smooth)}
-              min={0}
-              max={6}
-              step={1}
-              onChange={(smooth) => update({ smooth })}
-            />
-            <Range
-              id="rs-trim-low"
-              label={t("studio.trimLow")}
-              value={settings.trimLow}
-              display={`${Math.round(settings.trimLow * 100)}%`}
-              min={0}
-              max={0.8}
-              step={0.01}
-              onChange={(trimLow) => update({ trimLow })}
-            />
-            <Range
-              id="rs-trim-high"
-              label={t("studio.trimHigh")}
-              value={settings.trimHigh}
-              display={`${Math.round(settings.trimHigh * 100)}%`}
-              min={0}
-              max={0.5}
-              step={0.01}
-              onChange={(trimHigh) => update({ trimHigh })}
-            />
+            <TerrainControls settings={settings} onChange={update} />
             <Range
               id="rs-sea"
               label={t("relief.sea")}
@@ -537,62 +508,14 @@ function ReliefStudioApp() {
             ) : (
               <>
                 <p className="plate-note">{t("relief.splitMapHint")}</p>
-                <ul className="studio-bands">
-                  {COLOUR_KEYS.map((key, k) => (
-                    <li key={key} className="studio-band">
-                      <label className="plate-color">
-                        <input
-                          type="color"
-                          value={filaments[key]}
-                          onChange={(event) => {
-                            const colors = settings.colors.split("-");
-                            colors[k] = event.target.value.slice(1);
-                            update({ colors: colors.join("-") });
-                          }}
-                        />
-                        <span className="visually-hidden">{t(`relief.color.${key}`)}</span>
-                      </label>
-                      <span className="studio-band__text" aria-hidden="true">
-                        {t(`relief.color.${key}`)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className="plate-btn plate-btn--soft"
-                  disabled={settings.colors === DEFAULT_COLORS}
-                  onClick={() => update({ colors: DEFAULT_COLORS })}
-                >
-                  {t("relief.resetColours")}
-                </button>
+                <FilamentColours settings={settings} filaments={filaments} onChange={update} />
               </>
             )}
           </Section>
 
-          <Section title={t("plate.adj.nameplate")} open={false}>
-            <label className="plate-switch">
-              <input
-                type="checkbox"
-                checked={settings.nameplate}
-                onChange={(event) => update({ nameplate: event.target.checked })}
-              />
-              <span>{t("relief.nameplate")}</span>
-            </label>
-            {(["kicker", "title", "line"] as const).map((key) => (
-              <label key={key} className="plate-field">
-                <span className="plate-field__label">
-                  {t(key === "title" ? "relief.titleField" : `relief.${key}`)}
-                </span>
-                <input
-                  type="text"
-                  className="plate-input"
-                  value={caption[key]}
-                  maxLength={90}
-                  onChange={(event) => update({ [key]: event.target.value })}
-                />
-              </label>
-            ))}
+          <Section title={t("plate.adj.nameplate")}>
+            <NameplateControls settings={settings} filaments={filaments} onChange={update} />
+            {settings.nameplate && <WordFields caption={caption} onChange={update} />}
           </Section>
 
           <Section title={t("studio.underside")} open={false}>
@@ -706,6 +629,16 @@ function ReliefStudioApp() {
           <p className="plate-note">{model.credit}</p>
         </section>
       </main>
+      {browsing && (
+        <PlaceBrowser
+          current={settings.place}
+          // Words, height and sea belong to the place they were set for.
+          onSelect={(place) =>
+            update({ place, sea: -1, reliefMm: 0, kicker: null, title: null, line: null })
+          }
+          onClose={() => setBrowsing(false)}
+        />
+      )}
       <Toaster />
     </div>
   );

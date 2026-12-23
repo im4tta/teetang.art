@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   CheckCircle2,
   Image as ImageIcon,
+  MapPin,
+  Minus,
+  Plus,
   RotateCcw,
   Share2,
   SlidersHorizontal,
@@ -17,16 +20,25 @@ import { shareOrCopy } from "@/services/share/shareSheet";
 import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { tapFeedback } from "@/utils/haptics";
 import { useWheelScrollsRows } from "@/hooks/useWheelScrollsRows";
+import { LABEL_FONTS } from "@/features/plate/extras";
 import { printSoups, writeStl } from "@/features/plate/printModel";
-import { Range } from "@/features/relief/controls";
+import { Choice, ColorField, Range, Section, Switch } from "@/features/relief/controls";
+import {
+  FilamentColours,
+  NameplateControls,
+  TerrainControls,
+  WordFields,
+} from "@/features/relief/panels";
+import PlaceBrowser from "@/features/relief/PlaceBrowser";
 import ReliefSearch from "@/features/relief/ReliefSearch";
 import { ReliefScene } from "@/features/relief/ReliefScene";
-import { drawPoster } from "@/features/relief/poster";
+import { TITLE_FONTS, drawPoster } from "@/features/relief/poster";
 import { loadPlaces, type ReliefPlace } from "@/features/relief/places";
 import { RELIEF_LOOKS, paintSurface } from "@/features/relief/reliefPaint";
 import {
+  DEFAULT_RELIEF,
   FEATURED,
-  RELIEF_CELLS,
+  POSTER_FORMATS,
   RELIEF_MAX_MM,
   SEA_MAX,
   buildReliefLink,
@@ -42,6 +54,10 @@ import "@/styles/studio.css";
 import "@/styles/relief.css";
 
 const SAVE_DELAY_MS = 400;
+/** Painting takes a moment: wait for a dragged colour or slider to rest. */
+const PAINT_DELAY_MS = 120;
+const FORMAT_NAMES = { "4x5": "4:5", "1x1": "1:1", "9x16": "9:16", "16x9": "16:9" };
+
 function initialSettings(): ReliefSettings {
   const settings = readRelief(window.location.search);
   if (window.location.search) window.history.replaceState(window.history.state, "", "/relief");
@@ -55,6 +71,7 @@ function ReliefApp() {
   const [busy, setBusy] = useState<"stl" | "3mf" | "png" | null>(null);
   const [scene, setScene] = useState<ReliefScene | null>(null);
   const [failed, setFailed] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useWheelScrollsRows(".plate-segmented, .plate-chips");
 
@@ -99,7 +116,7 @@ function ReliefApp() {
   const model = useReliefModel(settings);
   const { site, load, retry, missing, placeId, mesh, fields, heights, label, sea, autoSea } = model;
   const { caption, flag, filaments, solid, reports, closed, dims, credit, settled } = model;
-  const { satelliteLayer, waterLayer, urbanLayer, roadLayer } = model;
+  const { satelliteLayer, waterLayer, urbanLayer, roadLayer, shown } = model;
 
   // ── 3D view ──
   useEffect(() => {
@@ -110,35 +127,65 @@ function ReliefApp() {
   }, [scene, placeId]);
   useEffect(() => {
     if (!scene || !mesh || !fields || !heights || !site) return;
-    const texture = paintSurface(
-      {
-        look: settings.look,
-        filaments,
-        mesh,
-        fields,
-        heights,
-        bounds: site.bounds,
-        satellite: satelliteLayer,
-        water: waterLayer,
-        urban: urbanLayer,
-        roads: roadLayer,
-      },
-      window.innerWidth >= 900 ? 2048 : 1024,
-    );
-    scene.setSurface(texture, settings.look === "filament");
+    const paint = () => {
+      const texture = paintSurface(
+        {
+          look: shown.look,
+          filaments,
+          ramp: shown.ramp,
+          colors: {
+            water: shown.waterColor,
+            sea: shown.seaColor,
+            road: shown.roadColor,
+            city: shown.cityColor,
+          },
+          snow: shown.snow,
+          mesh,
+          fields,
+          heights,
+          bounds: site.bounds,
+          satellite: satelliteLayer,
+          water: waterLayer,
+          urban: urbanLayer,
+          roads: roadLayer,
+        },
+        window.innerWidth >= 900 ? 2048 : 1024,
+      );
+      scene.setSurface(texture);
+    };
+    const timer = setTimeout(paint, PAINT_DELAY_MS);
+    return () => clearTimeout(timer);
   }, [
     scene,
     mesh,
     fields,
     heights,
     site,
-    settings.look,
+    shown.look,
+    shown.ramp,
+    shown.waterColor,
+    shown.seaColor,
+    shown.roadColor,
+    shown.cityColor,
+    shown.snow,
     filaments,
     satelliteLayer,
     waterLayer,
     urbanLayer,
     roadLayer,
   ]);
+  useEffect(() => {
+    if (scene && label) scene.setPlateColours(label, filaments.label, filaments.letters);
+  }, [scene, label, filaments.label, filaments.letters]);
+  const side = settings.sideColor
+    ? `#${settings.sideColor}`
+    : settings.look === "filament"
+      ? filaments.base
+      : null;
+  const { bright, contrast, saturation, sunFrom, sunHigh, light, shadow } = settings;
+  useEffect(() => {
+    scene?.setStyle({ side, bright, contrast, saturation, sunFrom, sunHigh, light, shadow });
+  }, [scene, side, bright, contrast, saturation, sunFrom, sunHigh, light, shadow]);
 
   const download = async (kind: "stl" | "3mf" | "png") => {
     if (!mesh || !scene || busy) return;
@@ -154,6 +201,14 @@ function ReliefApp() {
           flag,
           (width, height) => scene.picture(width, height),
           `${credit} · teetang.art`,
+          {
+            format: settings.format,
+            paper: `#${settings.paper}`,
+            ink: `#${settings.ink}`,
+            words: settings.words,
+            font: settings.wordsFont,
+            size: settings.wordsSize,
+          },
         );
       } else if (kind === "stl") {
         blob = new Blob([writeStl(solid, `teetang.art ${site!.place.id}`)], { type: "model/stl" });
@@ -190,6 +245,15 @@ function ReliefApp() {
     if (outcome === "failed") notify(t("plate.downloadFailed"), { tone: "error" });
   };
 
+  const auto = t("plate.adj.auto");
+  const ramp = settings.ramp.split("-");
+  /** Everything as it came, for the place on screen. */
+  const resetAll = () => {
+    setSettings({ ...DEFAULT_RELIEF, place: settings.place });
+    scene?.resetView();
+    notify(t("relief.resetDone"), { tone: "success" });
+  };
+
   const script = (text: string) => (/[\u1780-\u17ff]/.test(text) ? "khmer" : undefined);
 
   return (
@@ -220,13 +284,28 @@ function ReliefApp() {
       </header>
 
       <main className="studio-main">
-        <section className="studio-stage relief-stage" aria-busy={load.status === "loading"}>
-          {site && (
-            <div className="relief-caption">
+        <section
+          className="studio-stage relief-stage"
+          style={{ background: `#${settings.paper}`, color: `#${settings.ink}` }}
+          aria-busy={load.status === "loading"}
+        >
+          {site && settings.words && (
+            <div
+              className="relief-caption"
+              style={{ "--relief-words": settings.wordsSize } as CSSProperties}
+            >
               <p className="relief-caption__kicker" data-script={script(caption.kicker)}>
                 {caption.kicker}
               </p>
-              <h2 className="relief-caption__title" data-script={script(caption.title)}>
+              <h2
+                className="relief-caption__title"
+                data-script={script(caption.title)}
+                data-font={settings.wordsFont}
+                style={{
+                  fontFamily: `${TITLE_FONTS[settings.wordsFont].title}, "Kantumruy Pro", sans-serif`,
+                  fontWeight: script(caption.title) ? 700 : TITLE_FONTS[settings.wordsFont].weight,
+                }}
+              >
                 <span>{caption.title}</span>
                 {flag && <img src={flag} alt="" />}
               </h2>
@@ -278,21 +357,74 @@ function ReliefApp() {
               {t("plate.noWebgl")}
             </p>
           )}
-          <button
-            type="button"
-            className="plate-icon-btn relief-reset"
-            aria-label={t("relief.reset")}
-            title={t("relief.reset")}
-            onClick={() => scene?.resetView()}
-          >
-            <RotateCcw size={18} aria-hidden="true" />
-          </button>
+          <div className="relief-tools" role="toolbar" aria-label={t("studio.view")}>
+            <button
+              type="button"
+              className="studio-tool"
+              aria-label={t("relief.places")}
+              title={t("relief.places")}
+              aria-haspopup="dialog"
+              onClick={() => setBrowsing(true)}
+            >
+              <MapPin size={18} aria-hidden="true" />
+              <span className="relief-tools__text">{t("relief.places")}</span>
+            </button>
+            {(["angle", "top", "front"] as const).map((view) => (
+              <button
+                key={view}
+                type="button"
+                className="studio-tool"
+                onClick={() => scene?.setView(view)}
+              >
+                {view === "angle" ? "3D" : t(`studio.view.${view}`)}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="studio-tool"
+              aria-label={t("relief.zoomIn")}
+              title={t("relief.zoomIn")}
+              onClick={() => scene?.nudge(0, 0, 0.85)}
+            >
+              <Plus size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="studio-tool"
+              aria-label={t("relief.zoomOut")}
+              title={t("relief.zoomOut")}
+              onClick={() => scene?.nudge(0, 0, 1.18)}
+            >
+              <Minus size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="studio-tool"
+              aria-label={t("relief.reset")}
+              title={t("relief.reset")}
+              onClick={() => scene?.resetView()}
+            >
+              <RotateCcw size={18} aria-hidden="true" />
+            </button>
+          </div>
           {site && <p className="relief-credit">{credit}</p>}
         </section>
 
         <section className="studio-panel">
           <ReliefSearch onSelect={choosePlace} />
-          <div className="plate-chips" role="group" aria-label={t("relief.featured")}>
+          <div
+            className="plate-chips relief-featured"
+            role="group"
+            aria-label={t("relief.featured")}
+          >
+            <button
+              type="button"
+              className="plate-chip relief-browse"
+              aria-haspopup="dialog"
+              onClick={() => setBrowsing(true)}
+            >
+              <MapPin size={16} aria-hidden="true" /> {t("relief.allPlaces")}
+            </button>
             {featured.map((place) => (
               <button
                 key={place.id}
@@ -306,218 +438,323 @@ function ReliefApp() {
             ))}
           </div>
 
-          <details className="studio-section" open>
-            <summary>
-              <span>{t("relief.look")}</span>
-            </summary>
-            <div className="studio-section__body">
-              <div
-                className="plate-segmented plate-segmented--wide"
-                role="group"
-                aria-label={t("relief.look")}
-              >
-                {RELIEF_LOOKS.map((look) => (
-                  <button
-                    key={look}
-                    type="button"
-                    aria-pressed={settings.look === look}
-                    onClick={() => update({ look })}
-                  >
-                    {t(`relief.look.${look}`)}
-                  </button>
-                ))}
-              </div>
-              {settings.look === "filament" && (
+          <Section title={t("relief.look")}>
+            <div className="relief-looks">
+              <Choice
+                label={t("relief.look")}
+                showLabel={false}
+                options={RELIEF_LOOKS.map((id) => ({ id, text: t(`relief.look.${id}`) }))}
+                value={settings.look}
+                onChange={(look) => update({ look })}
+              />
+            </div>
+            {settings.look === "filament" && (
+              <>
                 <p className="plate-note">{t("relief.filamentHint")}</p>
-              )}
-              <div className="plate-toggles">
-                {(["water", "cities", "roads"] as const).map((key) => (
-                  <label key={key} className="plate-switch">
-                    <input
-                      type="checkbox"
-                      checked={settings[key]}
-                      onChange={(event) => update({ [key]: event.target.checked })}
-                    />
-                    <span>{t(`relief.${key}`)}</span>
-                  </label>
-                ))}
-              </div>
-              {missing.length > 0 && (
-                <p className="plate-note" role="status">
-                  {t("relief.layersMissing")}{" "}
-                  <button type="button" className="relief-link" onClick={retry}>
-                    {t("plate.retry")}
-                  </button>
-                </p>
-              )}
-              <Range
-                id="relief-height"
-                label={t("relief.height")}
-                value={settings.reliefMm || (mesh?.reliefMm ?? 0)}
-                display={`${(settings.reliefMm || (mesh?.reliefMm ?? 0)).toFixed(1)} mm`}
-                min={0.5}
-                max={RELIEF_MAX_MM}
-                step={0.5}
-                onChange={(reliefMm) => update({ reliefMm })}
-                auto={{
-                  label: t("plate.adj.auto"),
-                  on: settings.reliefMm === 0,
-                  reset: () => update({ reliefMm: 0 }),
-                }}
-              />
-              {mesh && (
-                <p className="plate-note">
-                  {t("relief.exaggeration").replace(
-                    "{times}",
-                    mesh.exaggeration < 10
-                      ? mesh.exaggeration.toFixed(1)
-                      : String(Math.round(mesh.exaggeration)),
-                  )}
-                </p>
-              )}
-              <Range
-                id="relief-sea"
-                label={t("relief.sea")}
-                value={settings.sea < 0 ? autoSea : settings.sea}
-                display={
-                  sea > 0 ? `${Math.round(((site?.bounds.sizeMeters ?? 0) / 1000) * sea)} km` : "–"
-                }
-                min={0}
-                max={SEA_MAX}
-                step={0.01}
-                onChange={(value) => update({ sea: value })}
-                auto={{
-                  label: t("plate.adj.auto"),
-                  on: settings.sea < 0,
-                  reset: () => update({ sea: -1 }),
-                }}
-              />
-              <p className="plate-note">{t("relief.seaHint")}</p>
-            </div>
-          </details>
-
-          <details className="studio-section">
-            <summary>
-              <span>{t("relief.words")}</span>
-            </summary>
-            <div className="studio-section__body">
-              <div
-                className="plate-segmented plate-segmented--wide"
-                role="group"
-                aria-label={t("relief.captionLang")}
-              >
-                {(["en", "km"] as const).map((captionLang) => (
-                  <button
-                    key={captionLang}
-                    type="button"
-                    aria-pressed={settings.captionLang === captionLang}
-                    onClick={() => update({ captionLang, kicker: null, title: null, line: null })}
-                  >
-                    {captionLang === "en" ? "English" : "ខ្មែរ"}
-                  </button>
-                ))}
-              </div>
-              {(["kicker", "title", "line"] as const).map((key) => (
-                <label key={key} className="plate-field">
-                  <span className="plate-field__label">
-                    {t(key === "title" ? "relief.titleField" : `relief.${key}`)}
-                  </span>
-                  <input
-                    type="text"
-                    className="plate-input"
-                    value={caption[key]}
-                    maxLength={90}
-                    onChange={(event) => update({ [key]: event.target.value })}
+                <FilamentColours settings={settings} filaments={filaments} onChange={update} />
+              </>
+            )}
+            {settings.look === "custom" && (
+              <div className="relief-colors">
+                {(["low", "mid", "high"] as const).map((key, k) => (
+                  <ColorField
+                    key={key}
+                    label={t(`relief.ramp.${key}`)}
+                    value={`#${ramp[k]}`}
+                    onChange={(hex) =>
+                      update({ ramp: ramp.map((own, n) => (n === k ? hex : own)).join("-") })
+                    }
                   />
-                </label>
+                ))}
+              </div>
+            )}
+            <div className="plate-toggles">
+              {(["water", "cities", "roads"] as const).map((key) => (
+                <Switch
+                  key={key}
+                  label={t(`relief.${key}`)}
+                  checked={settings[key]}
+                  onChange={(on) => update({ [key]: on })}
+                />
               ))}
-              <label className="plate-switch">
-                <input
-                  type="checkbox"
-                  checked={settings.flag}
-                  onChange={(event) => update({ flag: event.target.checked })}
+              {settings.look !== "satellite" && settings.look !== "filament" && (
+                <Switch
+                  label={t("relief.snow")}
+                  checked={settings.snow}
+                  onChange={(snow) => update({ snow })}
                 />
-                <span>{t("relief.flag")}</span>
-              </label>
-            </div>
-          </details>
-
-          <details className="studio-section" open>
-            <summary>
-              <span>{t("relief.print")}</span>
-            </summary>
-            <div className="studio-section__body">
-              <Range
-                id="relief-width"
-                label={t("relief.longest")}
-                value={settings.widthMm}
-                display={`${settings.widthMm} mm`}
-                min={60}
-                max={300}
-                step={5}
-                onChange={(widthMm) => update({ widthMm })}
-              />
-              <Range
-                id="relief-base"
-                label={t("studio.base")}
-                value={settings.baseMm}
-                display={`${settings.baseMm} mm`}
-                min={3}
-                max={30}
-                step={0.5}
-                onChange={(baseMm) => update({ baseMm })}
-              />
-              <fieldset className="plate-field">
-                <legend className="plate-field__label">{t("studio.detail")}</legend>
-                <div className="plate-segmented plate-segmented--wide">
-                  {RELIEF_CELLS.map(({ cells, id }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={settings.cells === cells}
-                      onClick={() => update({ cells })}
-                    >
-                      {t(`studio.detail.${id}`)}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-              <label className="plate-switch">
-                <input
-                  type="checkbox"
-                  checked={settings.nameplate}
-                  onChange={(event) => update({ nameplate: event.target.checked })}
-                />
-                <span>{t("relief.nameplate")}</span>
-              </label>
-              {dims && (
-                <p className="relief-dims">
-                  {Math.round(dims.width)} × {Math.round(dims.depth)} × {dims.height.toFixed(1)} mm
-                </p>
               )}
-              <p
-                className="studio-check"
-                data-ok={reports ? String(closed) : undefined}
-                role="status"
-              >
-                {!reports ? (
-                  <>
-                    <span className="plate-spinner" aria-hidden="true" /> {t("studio.checking")}
-                  </>
-                ) : closed ? (
-                  <>
-                    <CheckCircle2 size={18} aria-hidden="true" /> {t("studio.closed")}
-                  </>
-                ) : (
-                  <>
-                    <TriangleAlert size={18} aria-hidden="true" /> {t("studio.notClosed")}
-                  </>
+            </div>
+            {missing.length > 0 && (
+              <p className="plate-note" role="status">
+                {t("relief.layersMissing")}{" "}
+                <button type="button" className="relief-link" onClick={retry}>
+                  {t("plate.retry")}
+                </button>
+              </p>
+            )}
+            <Range
+              id="relief-height"
+              label={t("relief.height")}
+              value={settings.reliefMm || (mesh?.reliefMm ?? 0)}
+              display={`${(settings.reliefMm || (mesh?.reliefMm ?? 0)).toFixed(1)} mm`}
+              min={0.5}
+              max={RELIEF_MAX_MM}
+              step={0.5}
+              onChange={(reliefMm) => update({ reliefMm })}
+              auto={{
+                label: t("plate.adj.auto"),
+                on: settings.reliefMm === 0,
+                reset: () => update({ reliefMm: 0 }),
+              }}
+            />
+            {mesh && (
+              <p className="plate-note">
+                {t("relief.exaggeration").replace(
+                  "{times}",
+                  mesh.exaggeration < 10
+                    ? mesh.exaggeration.toFixed(1)
+                    : String(Math.round(mesh.exaggeration)),
                 )}
               </p>
-              <p className="plate-note">{t("relief.printHint")}</p>
-              <p className="plate-note">{t("relief.bordersHint")}</p>
+            )}
+            <Range
+              id="relief-sea"
+              label={t("relief.sea")}
+              value={settings.sea < 0 ? autoSea : settings.sea}
+              display={
+                sea > 0 ? `${Math.round(((site?.bounds.sizeMeters ?? 0) / 1000) * sea)} km` : "–"
+              }
+              min={0}
+              max={SEA_MAX}
+              step={0.01}
+              onChange={(value) => update({ sea: value })}
+              auto={{
+                label: t("plate.adj.auto"),
+                on: settings.sea < 0,
+                reset: () => update({ sea: -1 }),
+              }}
+            />
+            <p className="plate-note">{t("relief.seaHint")}</p>
+          </Section>
+
+          <Section title={t("relief.tone")} open={false}>
+            {settings.look !== "filament" && (
+              <div className="relief-colors">
+                {(
+                  [
+                    ["waterColor", "relief.color.water", "2f7f9d"],
+                    ["seaColor", "relief.color.sea", "15567f"],
+                    ["roadColor", "relief.roads", "e9e4d8"],
+                    ["cityColor", "relief.cities", "b6b0a4"],
+                    ["sideColor", "relief.color.side", "6f5138"],
+                  ] as const
+                ).map(([key, text, usual]) => (
+                  <ColorField
+                    key={key}
+                    label={t(text)}
+                    value={`#${settings[key] || usual}`}
+                    resetLabel={auto}
+                    onChange={(hex) => update({ [key]: hex })}
+                    onReset={settings[key] ? () => update({ [key]: "" }) : undefined}
+                  />
+                ))}
+              </div>
+            )}
+            <Range
+              id="relief-bright"
+              label={t("relief.bright")}
+              value={settings.bright}
+              display={`${Math.round(settings.bright * 100)}%`}
+              min={0.5}
+              max={1.6}
+              step={0.05}
+              onChange={(bright) => update({ bright })}
+            />
+            <Range
+              id="relief-contrast"
+              label={t("relief.contrast")}
+              value={settings.contrast}
+              display={`${Math.round(settings.contrast * 100)}%`}
+              min={0.5}
+              max={1.6}
+              step={0.05}
+              onChange={(contrast) => update({ contrast })}
+            />
+            <Range
+              id="relief-saturation"
+              label={t("relief.saturation")}
+              value={settings.saturation}
+              display={`${Math.round(settings.saturation * 100)}%`}
+              min={0}
+              max={2}
+              step={0.05}
+              onChange={(saturation) => update({ saturation })}
+            />
+          </Section>
+
+          <Section title={t("relief.light")} open={false}>
+            <Range
+              id="relief-sunFrom"
+              label={t("relief.sunFrom")}
+              value={settings.sunFrom}
+              display={`${Math.round(settings.sunFrom)}°`}
+              min={0}
+              max={360}
+              step={5}
+              onChange={(sunFrom) => update({ sunFrom })}
+            />
+            <Range
+              id="relief-sunHigh"
+              label={t("relief.sunHigh")}
+              value={settings.sunHigh}
+              display={`${Math.round(settings.sunHigh)}°`}
+              min={25}
+              max={85}
+              step={1}
+              onChange={(sunHigh) => update({ sunHigh })}
+            />
+            <Range
+              id="relief-light"
+              label={t("relief.lightPower")}
+              value={settings.light}
+              display={`${Math.round(settings.light * 100)}%`}
+              min={0.4}
+              max={1.6}
+              step={0.05}
+              onChange={(light) => update({ light })}
+            />
+            <Range
+              id="relief-shadow"
+              label={t("relief.shadow")}
+              value={settings.shadow}
+              display={`${Math.round(settings.shadow * 100)}%`}
+              min={0}
+              max={0.6}
+              step={0.02}
+              onChange={(shadow) => update({ shadow })}
+            />
+            <div className="relief-colors">
+              <ColorField
+                label={t("relief.paper")}
+                value={`#${settings.paper}`}
+                onChange={(paper) => update({ paper })}
+              />
+              <ColorField
+                label={t("relief.ink")}
+                value={`#${settings.ink}`}
+                onChange={(ink) => update({ ink })}
+              />
             </div>
-          </details>
+            <Choice
+              label={t("relief.format")}
+              options={POSTER_FORMATS.map((id) => ({ id, text: FORMAT_NAMES[id] }))}
+              value={settings.format}
+              onChange={(format) => update({ format })}
+            />
+          </Section>
+
+          <Section title={t("relief.words")} open={false}>
+            <Choice
+              label={t("relief.captionLang")}
+              showLabel={false}
+              options={[
+                { id: "en", text: "English" },
+                { id: "km", text: "ខ្មែរ" },
+              ]}
+              value={settings.captionLang}
+              onChange={(captionLang) =>
+                update({ captionLang, kicker: null, title: null, line: null })
+              }
+            />
+            <WordFields caption={caption} onChange={update} />
+            <Choice
+              label={t("relief.np.font")}
+              options={LABEL_FONTS.map((id) => ({ id, text: t(`plate.font.${id}`), font: id }))}
+              value={settings.wordsFont}
+              onChange={(wordsFont) => update({ wordsFont })}
+            />
+            <Range
+              id="relief-wordsSize"
+              label={t("relief.np.text")}
+              value={settings.wordsSize}
+              display={`${Math.round(settings.wordsSize * 100)}%`}
+              min={0.5}
+              max={1.4}
+              step={0.05}
+              onChange={(wordsSize) => update({ wordsSize })}
+            />
+            <div className="plate-toggles">
+              <Switch
+                label={t("relief.showWords")}
+                checked={settings.words}
+                onChange={(words) => update({ words })}
+              />
+              <Switch
+                label={t("relief.flag")}
+                checked={settings.flag}
+                onChange={(flag) => update({ flag })}
+              />
+            </div>
+            <p className="plate-note">{t("relief.peopleHint")}</p>
+          </Section>
+
+          <Section title={t("plate.adj.nameplate")}>
+            <NameplateControls settings={settings} filaments={filaments} onChange={update} />
+          </Section>
+
+          <Section title={t("studio.terrain")} open={false}>
+            <TerrainControls settings={settings} onChange={update} />
+          </Section>
+
+          <Section title={t("relief.print")}>
+            <Range
+              id="relief-width"
+              label={t("relief.longest")}
+              value={settings.widthMm}
+              display={`${settings.widthMm} mm`}
+              min={60}
+              max={300}
+              step={5}
+              onChange={(widthMm) => update({ widthMm })}
+            />
+            <Range
+              id="relief-base"
+              label={t("studio.base")}
+              value={settings.baseMm}
+              display={`${settings.baseMm} mm`}
+              min={3}
+              max={30}
+              step={0.5}
+              onChange={(baseMm) => update({ baseMm })}
+            />
+            {dims && (
+              <p className="relief-dims">
+                {Math.round(dims.width)} × {Math.round(dims.depth)} × {dims.height.toFixed(1)} mm
+              </p>
+            )}
+            <p
+              className="studio-check"
+              data-ok={reports ? String(closed) : undefined}
+              role="status"
+            >
+              {!reports ? (
+                <>
+                  <span className="plate-spinner" aria-hidden="true" /> {t("studio.checking")}
+                </>
+              ) : closed ? (
+                <>
+                  <CheckCircle2 size={18} aria-hidden="true" /> {t("studio.closed")}
+                </>
+              ) : (
+                <>
+                  <TriangleAlert size={18} aria-hidden="true" /> {t("studio.notClosed")}
+                </>
+              )}
+            </p>
+            <p className="plate-note">{t("relief.printHint")}</p>
+            <p className="plate-note">{t("relief.bordersHint")}</p>
+          </Section>
 
           <Link
             to="/relief/studio"
@@ -528,6 +765,11 @@ function ReliefApp() {
             <SlidersHorizontal size={18} aria-hidden="true" />
             {t("relief.openStudio")}
           </Link>
+
+          <button type="button" className="plate-btn plate-btn--soft" onClick={resetAll}>
+            <RotateCcw size={18} aria-hidden="true" />
+            {t("relief.resetAll")}
+          </button>
 
           <div className="studio-export relief-export">
             {(
@@ -557,6 +799,13 @@ function ReliefApp() {
           </div>
         </section>
       </main>
+      {browsing && (
+        <PlaceBrowser
+          current={settings.place}
+          onSelect={choosePlace}
+          onClose={() => setBrowsing(false)}
+        />
+      )}
       <Toaster />
     </div>
   );
