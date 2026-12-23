@@ -8,6 +8,7 @@
  */
 import { BufferAttribute, BufferGeometry, CylinderGeometry, Matrix4 } from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { weld } from "../plate/printModel";
 import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
 
 function brushOf(soup: Float32Array): Brush {
@@ -40,6 +41,56 @@ export function subtract(solid: Float32Array, cutters: Float32Array[]): Float32A
   const out = new Float32Array(flat.getAttribute("position").array as Float32Array);
   result.geometry.dispose();
   flat.dispose();
+  return stitched(out);
+}
+
+/**
+ * Stitches the seams a cut can leave: places where one long edge meets two
+ * shorter ones. Nothing is missing there to the eye, but the edges have no
+ * partner, which slicers report as a hole. A flat triangle joins them.
+ */
+function stitched(soup: Float32Array): Float32Array {
+  const { vertices, triangles } = weld(soup);
+  const count = vertices.length / 3;
+  const uses = new Map<number, number>();
+  for (let k = 0; k < triangles.length; k += 3) {
+    for (let i = 0; i < 3; i++) {
+      const a = triangles[k + i];
+      const b = triangles[k + ((i + 1) % 3)];
+      if (a === b) continue;
+      const back = b * count + a;
+      const waiting = uses.get(back) ?? 0;
+      if (waiting > 1) uses.set(back, waiting - 1);
+      else if (waiting === 1) uses.delete(back);
+      else uses.set(a * count + b, (uses.get(a * count + b) ?? 0) + 1);
+    }
+  }
+  if (!uses.size) return soup;
+  // Every open edge a→b still needs b→a: follow those round into loops.
+  const next = new Map<number, number[]>();
+  for (const [edge, times] of uses) {
+    const a = Math.floor(edge / count);
+    const b = edge % count;
+    for (let n = 0; n < times; n++) next.set(b, [...(next.get(b) ?? []), a]);
+  }
+  const added: number[] = [];
+  for (const start of next.keys()) {
+    while (next.get(start)?.length) {
+      const loop = [start];
+      for (let at = next.get(start)!.pop(); at !== undefined && at !== start;) {
+        loop.push(at);
+        at = next.get(at)?.pop();
+      }
+      for (let n = 1; n + 1 < loop.length; n++) {
+        for (const v of [loop[0], loop[n], loop[n + 1]]) {
+          added.push(...vertices.subarray(v * 3, v * 3 + 3));
+        }
+      }
+    }
+  }
+  const out = new Float32Array(soup.length + added.length);
+  out.set(soup);
+  out.set(added, soup.length);
   return out;
 }
 

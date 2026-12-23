@@ -1,6 +1,6 @@
 /**
  * Places with a border: countries and their first-level regions ship with the
- * app (public/borders, from Natural Earth); any other city or district comes
+ * app (public/borders, from Natural Earth and, for Cambodia, OpenStreetMap); any other city or district comes
  * from OpenStreetMap when someone searches for it.
  */
 import { latToY, lonToX, plateBounds, xToLon, yToLat, type PlateBounds } from "../plate/geo";
@@ -32,6 +32,8 @@ interface PlacesFile {
 type PackedShape = { p: number; r: string[] };
 
 export const isOsmId = (id: string) => /^[RW]\d{1,12}$/.test(id);
+/** Cambodia's provinces ship from OpenStreetMap; the other built-in borders are Natural Earth's. */
+export const bordersFromOsm = (id: string) => isOsmId(id) || /^KH-/.test(id);
 export const isPlaceId = (id: unknown): id is string =>
   typeof id === "string" && (isOsmId(id) || /^[A-Z]{2,3}(-[A-Z0-9]{1,5})?$/.test(id));
 

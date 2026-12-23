@@ -35,7 +35,8 @@ export type StudioView = "iso" | "top" | "front" | "side";
 
 export interface StudioModel {
   /** Each part's triangles in plate units (x, y up, z south). */
-  parts: { id: string; soup: Float32Array }[];
+  /** A part with a colour keeps it; the others take the colours stacked by height. */
+  parts: { id: string; soup: Float32Array; color?: string }[];
   widthMm: number;
   /** Base depth in plate units: the model is lifted by this so it rests on the bed. */
   lift: number;
@@ -52,6 +53,8 @@ export class StudioScene {
   private readonly controls: OrbitControls;
   private readonly model = new Group();
   private readonly material: MeshStandardMaterial;
+  /** One per coloured part, by colour. */
+  private readonly partMaterials = new Map<string, MeshStandardMaterial>();
   private readonly bandColors = Array.from({ length: MAX_BANDS }, () => new Color());
   private readonly uniforms = {
     uBandColors: { value: this.bandColors },
@@ -74,14 +77,42 @@ export class StudioScene {
     this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    this.material = new MeshStandardMaterial({
+    this.material = this.createMaterial(this.uniforms);
+
+    this.scene.add(new HemisphereLight(0xffffff, 0x8a8478, 1.4));
+    this.scene.add(new AmbientLight(0xffffff, 0.25));
+    const sun = new DirectionalLight(0xffffff, 2.2);
+    sun.position.set(-1, 1.6, 0.8);
+    this.scene.add(sun);
+    const fill = new DirectionalLight(0xffffff, 0.5);
+    fill.position.set(1, 0.5, -1);
+    this.scene.add(fill);
+    this.scene.add(this.model);
+
+    this.controls = new OrbitControls(this.camera, canvas);
+    Object.assign(this.controls, {
+      enableDamping: true,
+      dampingFactor: 0.1,
+      screenSpacePanning: true,
+      maxPolarAngle: Math.PI * 0.495,
+    });
+    this.controls.addEventListener("start", () => this.wake(Infinity));
+    this.controls.addEventListener("end", () => this.wake(900));
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(canvas);
+    this.setView("iso");
+    this.resize();
+  }
+
+  private createMaterial(uniforms: StudioScene["uniforms"]): MeshStandardMaterial {
+    const material = new MeshStandardMaterial({
       roughness: 0.78,
       metalness: 0,
       side: DoubleSide,
       clippingPlanes: [this.section],
     });
-    this.material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms);
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying float vHeight;")
         .replace(
@@ -108,30 +139,21 @@ export class StudioScene {
           vec4 diffuseColor = vec4(gl_FrontFacing ? band : uCapColor, opacity);`,
         );
     };
+    return material;
+  }
 
-    this.scene.add(new HemisphereLight(0xffffff, 0x8a8478, 1.4));
-    this.scene.add(new AmbientLight(0xffffff, 0.25));
-    const sun = new DirectionalLight(0xffffff, 2.2);
-    sun.position.set(-1, 1.6, 0.8);
-    this.scene.add(sun);
-    const fill = new DirectionalLight(0xffffff, 0.5);
-    fill.position.set(1, 0.5, -1);
-    this.scene.add(fill);
-    this.scene.add(this.model);
-
-    this.controls = new OrbitControls(this.camera, canvas);
-    Object.assign(this.controls, {
-      enableDamping: true,
-      dampingFactor: 0.1,
-      screenSpacePanning: true,
-      maxPolarAngle: Math.PI * 0.495,
-    });
-    this.controls.addEventListener("start", () => this.wake(Infinity));
-    this.controls.addEventListener("end", () => this.wake(900));
-    this.resizeObserver = new ResizeObserver(() => this.resize());
-    this.resizeObserver.observe(canvas);
-    this.setView("iso");
-    this.resize();
+  private materialFor(color?: string): MeshStandardMaterial {
+    if (!color) return this.material;
+    let material = this.partMaterials.get(color);
+    if (!material) {
+      material = this.createMaterial({
+        ...this.uniforms,
+        uBandColors: { value: this.bandColors.map(() => new Color(color)) },
+      });
+      material.wireframe = this.material.wireframe;
+      this.partMaterials.set(color, material);
+    }
+    return material;
   }
 
   private wake(ms: number) {
@@ -180,7 +202,13 @@ export class StudioScene {
       const geometry = new BufferGeometry();
       geometry.setAttribute("position", new BufferAttribute(positions, 3));
       geometry.computeVertexNormals();
-      this.model.add(new Mesh(geometry, this.material));
+      this.model.add(new Mesh(geometry, this.materialFor(part.color)));
+    }
+    const used = new Set(model.parts.map((part) => part.color));
+    for (const [color, material] of this.partMaterials) {
+      if (used.has(color)) continue;
+      material.dispose();
+      this.partMaterials.delete(color);
     }
     // Centre the footprint (plate plus nameplate) on the bed.
     const south = Math.max(0.5, model.reach);
@@ -199,6 +227,7 @@ export class StudioScene {
 
   setWireframe(on: boolean) {
     this.material.wireframe = on;
+    this.partMaterials.forEach((material) => (material.wireframe = on));
     this.wake(0);
   }
 
@@ -266,6 +295,7 @@ export class StudioScene {
     this.grid?.geometry.dispose();
     this.bed?.geometry.dispose();
     this.material.dispose();
+    this.partMaterials.forEach((material) => material.dispose());
     this.renderer.dispose();
   }
 }

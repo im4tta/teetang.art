@@ -1,7 +1,7 @@
 {
   "name": "teetangart",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.3.0",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -58,6 +58,7 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
     "lint-staged": "^17.0.5",
+    "polygon-clipping": "^0.15.7",
     "prettier": "^3.8.3",
     "sharp": "^0.34.5",
     "simple-git-hooks": "^2.13.1",

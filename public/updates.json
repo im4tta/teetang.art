@@ -1,5 +1,79 @@
 [
   {
+    "version": "2.3.0",
+    "date": "2026-12-22",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "New: countries, provinces and cities as 3D relief maps",
+      "titleKm": "ថ្មី៖ ផែនទី 3D នៃប្រទេស ខេត្ត និងទីក្រុង",
+      "image": "/assets/updates/relief-map.webp",
+      "link": "/relief",
+      "linkLabel": "Open the relief map",
+      "linkLabelKm": "បើកផែនទី 3D",
+      "points": [
+        {
+          "type": "new",
+          "text": "Relief map: any country, province or city cut out along its border, with its mountains, flag and facts.",
+          "km": "ផែនទី 3D៖ ប្រទេស ខេត្ត ឬទីក្រុងណាក៏បាន កាត់តាមព្រំដែន មានភ្នំ ទង់ជាតិ និងព័ត៌មានសង្ខេប។"
+        },
+        {
+          "type": "new",
+          "text": "Edit it in the 3D Studio: smooth or flatten the ground, choose filament colours, look inside, and engrave a message or QR code underneath.",
+          "km": "កែក្នុងស្ទូឌីយោ 3D៖ ធ្វើឱ្យដីរលោង ឬរាបស្មើ ជ្រើសពណ៌ខ្សែប្លាស្ទិក មើលខាងក្នុង និងឆ្លាក់សារ ឬកូដ QR នៅបាត។"
+        },
+        {
+          "type": "new",
+          "text": "Download a poster picture, an STL, or a 3MF split by colour for four-filament printers.",
+          "km": "ទាញយករូបភាពផ្ទាំង ឯកសារ STL ឬ 3MF បែងចែកពណ៌ សម្រាប់ម៉ាស៊ីនខ្សែ ៤ ពណ៌។"
+        },
+        {
+          "type": "fixed",
+          "text": "Text on the 3D plate, Studio and relief pages is dark and easy to read again.",
+          "km": "អក្សរនៅទំព័រផ្ទាំងដី 3D ស្ទូឌីយោ និងផែនទី 3D មានពណ៌ដិត ងាយអានវិញហើយ។"
+        }
+      ]
+    },
+    "steps": [
+      {
+        "title": "Cambodia's 25 provinces",
+        "km": "ខេត្ត-រាជធានីទាំង ២៥ របស់កម្ពុជា",
+        "image": "/assets/updates/relief-map.webp",
+        "link": "/relief",
+        "linkLabel": "Open the relief map",
+        "linkLabelKm": "បើកផែនទី 3D",
+        "points": [
+          {
+            "type": "improved",
+            "text": "Current borders for every province, with Tboung Khmum on its own and Phnom Penh at its full size.",
+            "km": "ព្រំបច្ចុប្បន្នសម្រាប់គ្រប់ខេត្ត ដោយត្បូងឃ្មុំនៅដាច់ដោយឡែក និងភ្នំពេញតាមទំហំពេញ។"
+          },
+          {
+            "type": "new",
+            "text": "240 countries and thousands of regions are built in; search OpenStreetMap for any other city or district.",
+            "km": "មានប្រទេស ២៤០ និងតំបន់រាប់ពាន់ស្រាប់ ហើយអាចស្វែងរកទីក្រុង ឬស្រុកផ្សេងទៀតលើ OpenStreetMap។"
+          }
+        ]
+      },
+      {
+        "title": "Smaller print files",
+        "km": "ឯកសារបោះពុម្ពតូចជាងមុន",
+        "image": null,
+        "points": [
+          {
+            "type": "perf",
+            "text": "3MF files are now compressed: a detailed model went from 44 MB to 6 MB.",
+            "km": "ឯកសារ 3MF ត្រូវបានបង្រួម៖ ម៉ូដែលលម្អិតមួយថយពី ៤៤ MB មក ៦ MB។"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.2.0",
     "date": "2026-11-19",
     "labels": {

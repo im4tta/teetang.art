@@ -141,13 +141,14 @@ html[data-app-theme="light"]
     .dsk-loc-coords,
     .map-dimension-field,
     .logo-upload-field
-  ) {
+  ):where(:not(.plate-page *, .plate-sheet *)) {
   background-color: var(--control-bg);
   border-color: var(--border);
   color: var(--ink);
 }
 
-html[data-app-theme="light"] :is(input, textarea)::placeholder {
+html[data-app-theme="light"]
+  :is(input, textarea):where(:not(.plate-page *, .plate-sheet *))::placeholder {
   color: var(--text-muted);
   opacity: 0.85;
 }
@@ -166,7 +167,7 @@ html[data-app-theme="light"]
     .layout-summary-label,
     .layout-summary-label-name,
     .theme-active-label
-  ) {
+  ):where(:not(.plate-page *, .plate-sheet *)) {
   color: var(--text-secondary);
 }
 

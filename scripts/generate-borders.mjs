@@ -10,12 +10,19 @@
  *   ne_10m_populated_places_simple
  * and population.json, the World Bank's SP.POP.TOTL answer (CC BY 4.0):
  *   https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json&date=2024&per_page=400
+ * and cambodia.geojson: Cambodia's 25 provinces as they are today, from OpenStreetMap
+ * (ODbL), one feature each with properties.iso ("KH-1"...). Natural Earth's are older
+ * than the 2013 split of Kampong Cham and the growth of Phnom Penh. In ISO order:
+ *   https://nominatim.openstreetmap.org/lookup?format=geojson&polygon_geojson=1&polygon_threshold=0.0005&osm_ids=
+ *   R2200390,R6608542,R2200442,R2200303,R2215016,R2198944,R2200183,R2200251,R2199066,R2200456,R2200450,R2199033,R2198922
+ *   ,R2200477,R2200278,R2200301,R2200393,R3279394,R2198916,R2301441,R2200220,R2200402,R2200024,R2200322,R3714841
  *
  * Output: places.json (names, capitals, populations) and one <country>.json of
  * outlines per country, as delta-encoded polylines.
  */
 import fs from "node:fs";
 import path from "node:path";
+import polygonClipping from "polygon-clipping";
 
 const source = process.argv[2];
 if (!source) throw new Error("Usage: node scripts/generate-borders.mjs <folder>");
@@ -218,12 +225,10 @@ function pack(rings) {
   return { p: precision, r };
 }
 
-// Natural Earth spells Cambodia's provinces in an old romanisation, and drew them
-// before Tboung Khmum was split from Kampong Cham in 2013.
 const CAMBODIA = {
   "KH-1": ["Banteay Meanchey", "បន្ទាយមានជ័យ"],
   "KH-2": ["Battambang", "បាត់ដំបង"],
-  "KH-3": ["Kampong Cham & Tboung Khmum", "កំពង់ចាម និងត្បូងឃ្មុំ"],
+  "KH-3": ["Kampong Cham", "កំពង់ចាម"],
   "KH-4": ["Kampong Chhnang", "កំពង់ឆ្នាំង"],
   "KH-5": ["Kampong Speu", "កំពង់ស្ពឺ"],
   "KH-6": ["Kampong Thom", "កំពង់ធំ"],
@@ -245,7 +250,10 @@ const CAMBODIA = {
   "KH-22": ["Oddar Meanchey", "ឧត្តរមានជ័យ"],
   "KH-23": ["Kep", "កែប"],
   "KH-24": ["Pailin", "ប៉ៃលិន"],
+  "KH-25": ["Tboung Khmum", "ត្បូងឃ្មុំ"],
 };
+
+const OTHER_SPELLINGS = { "KH-18": "Sihanoukville", "KH-25": "Tbong Khmum" };
 
 const population = new Map(
   JSON.parse(fs.readFileSync(path.join(source, "population.json"), "utf8"))[1].map((row) => [
@@ -301,8 +309,9 @@ const uses = new Map();
 for (const row of rows1) uses.set(row.iso_3166_2, (uses.get(row.iso_3166_2) ?? 0) + 1);
 const regions = [];
 rows1.forEach((row, k) => {
+  if (row.adm0_a3 === "KHM") return;
   const country = idOf.get(row.adm0_a3);
-  const name = CAMBODIA[row.iso_3166_2]?.[0] ?? (row.name_en || row.name);
+  const name = row.name_en || row.name;
   if (!country || !name) return;
   const clean = /^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(row.iso_3166_2) && uses.get(row.iso_3166_2) === 1;
   const id = clean ? row.iso_3166_2 : row.adm1_code.replace(/[^A-Z0-9-]/g, "");
@@ -310,11 +319,31 @@ rows1.forEach((row, k) => {
   const shape = rings.length ? pack(rings) : null;
   if (!shape?.r.length || files.get(country)[id]) return;
   files.get(country)[id] = shape;
-  const local = CAMBODIA[row.iso_3166_2]?.[1];
   // [id, country, name, other spelling to search by, Khmer name]
-  const other = row.name !== name ? row.name : "";
-  regions.push([id, country, name, ...(local ? [other, local] : other ? [other] : [])]);
+  regions.push([id, country, name, ...(row.name !== name ? [row.name] : [])]);
 });
+
+// OpenStreetMap's coastal provinces reach out over their waters: keep what is on the coast's side.
+const COASTAL = ["KH-7", "KH-9", "KH-18", "KH-23"];
+const cambodiaLand = shapes0[
+  readDbf("ne_10m_admin_0_countries").findIndex((row) => row.ADM0_A3 === "KHM")
+]
+  .filter((ring) => signedArea(ring) < 0)
+  .map((ring) => [ring]);
+const provinces = JSON.parse(fs.readFileSync(path.join(source, "cambodia.geojson"), "utf8"));
+for (const { properties, geometry } of provinces.features) {
+  const { iso } = properties;
+  let polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  if (COASTAL.includes(iso)) polygons = polygonClipping.intersection(polygons, cambodiaLand);
+  // Outlines clockwise and holes the other way, as in the shapefiles.
+  const rings = polygons.flatMap((polygon) =>
+    polygon.map((ring, k) => (signedArea(ring) < 0 === (k === 0) ? ring : [...ring].reverse())),
+  );
+  files.get("KH")[iso] = pack(mainPart(rings));
+  const [name, khmer] = CAMBODIA[iso];
+  const other = OTHER_SPELLINGS[iso] ?? "";
+  regions.push([iso, "KH", name, other, khmer]);
+}
 
 const byName = (a, b) => a.localeCompare(b, "en");
 countries.sort((a, b) => byName(a.name, b.name));

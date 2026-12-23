@@ -353,9 +353,9 @@ export default function HomePage() {
       {/* Hero */}
       <section className="home-hero">
         <div className="container">
-          <Link to="/plate" className="home-new-pill">
-            <span className="home-new-pill__tag">ថ្មី</span>
-            <span>ផ្ទាំងដី 3D · បោះពុម្ព 3D បាន</span>
+          <Link to="/relief" className="home-new-pill">
+            <span className="home-new-pill__tag">ថ្មី 2.3</span>
+            <span>ផែនទីប្រទេស និងខេត្ត 3D · បោះពុម្ព 3D បាន</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
           <div className="home-badge">
