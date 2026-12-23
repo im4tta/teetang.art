@@ -1,8 +1,9 @@
 /** Choices on the relief-map page, its captions, its share link and saved draft. */
 import { SITE_URL } from "@/services/share/shareSheet";
-import { isCountry, isPlaceId, type ReliefPlace } from "./places";
+import { isCountry, isGroup, isPlaceId, type ReliefPlace } from "./places";
 import { LABEL_FONTS, type LabelFont } from "../plate/extras";
-import { METRICS, type Metric } from "./cambodia";
+import { MAP_VIEWS, MOST_PLACES, type MapView } from "./arrange";
+import { METRICS, type Metric } from "./figures";
 import {
   DEFAULT_COLORS,
   DEFAULT_RAMP,
@@ -17,6 +18,9 @@ export type ReliefSplit = "map" | "height";
 
 export interface ReliefSettings {
   place: string;
+  /** More places on the same map, joined by ",", and how they are set out. */
+  others: string;
+  view: MapView;
   look: ReliefLook;
   /** How wide a gap of sea is filled between islands, as a share of the map; -1 chooses. */
   sea: number;
@@ -45,15 +49,16 @@ export interface ReliefSettings {
   cityColor: string;
   sideColor: string;
   snow: boolean;
-  /** Cambodia: the figure shown, whether it raises the ground, and its colours. */
+  /** The figure shown, whether it raises the ground, and its colours. */
   metric: Metric;
   raise: boolean;
   dataLow: string;
   dataHigh: string;
   values: boolean;
-  /** Cambodia: provinces or districts outlined, mountains and heritage named, canals drawn. */
+  /** Borders outlined; mountains, cities and heritage named; canals drawn. */
   lines: boolean;
   peaks: boolean;
+  towns: boolean;
   sites: boolean;
   canals: boolean;
   /** Picture: tone of the map, 1 is as it comes. */
@@ -107,6 +112,8 @@ export const RELIEF_CELLS = [
 
 export const DEFAULT_RELIEF: ReliefSettings = {
   place: "KH",
+  others: "",
+  view: "joined",
   look: "satellite",
   sea: -1,
   widthMm: 150,
@@ -136,6 +143,7 @@ export const DEFAULT_RELIEF: ReliefSettings = {
   values: true,
   lines: false,
   peaks: false,
+  towns: false,
   sites: false,
   canals: false,
   bright: 1,
@@ -170,10 +178,12 @@ export const DEFAULT_RELIEF: ReliefSettings = {
   line: null,
 };
 
-export const FEATURED = ["KH", "KH-17", "PH", "CN-BJ", "JP-13", "TH", "VN", "JP"];
+export const FEATURED = ["KH", "WLD", "SEA", "KH-17", "PH", "CN-BJ", "JP-13", "TH", "VN", "JP"];
 
 const LINK: Record<keyof ReliefSettings, string> = {
   place: "place",
+  others: "with",
+  view: "view",
   look: "look",
   sea: "sea",
   widthMm: "w",
@@ -203,6 +213,7 @@ const LINK: Record<keyof ReliefSettings, string> = {
   values: "val",
   lines: "bl",
   peaks: "pk",
+  towns: "tn",
   sites: "hs",
   canals: "cn",
   bright: "br",
@@ -237,6 +248,26 @@ const LINK: Record<keyof ReliefSettings, string> = {
   line: "l",
 };
 
+/** The places that can join a map: real ones, once each, and not whole parts of the world. */
+export function otherPlaces(place: string, ids: string[]): string {
+  if (isGroup(place)) return "";
+  return [...new Set(ids)]
+    .filter((id) => isPlaceId(id) && id !== place && !isGroup(id))
+    .slice(0, MOST_PLACES - 1)
+    .join(",");
+}
+
+/** What changes with the places on the map: words, height and sea were set for the ones before. */
+export const placesPatch = ([place, ...others]: string[]): Partial<ReliefSettings> => ({
+  place,
+  others: otherPlaces(place, others),
+  sea: -1,
+  reliefMm: 0,
+  kicker: null,
+  title: null,
+  line: null,
+});
+
 function sanitize(input: Partial<Record<keyof ReliefSettings, unknown>>): ReliefSettings {
   const d = DEFAULT_RELIEF;
   const num = (key: keyof ReliefSettings, min: number, max: number) => {
@@ -264,8 +295,11 @@ function sanitize(input: Partial<Record<keyof ReliefSettings, unknown>>): Relief
     LABEL_FONTS.includes(input[key] as LabelFont) ? (input[key] as LabelFont) : d[key];
   const cells = Number(input.cells);
   const sea = num("sea", -1, SEA_MAX);
+  const place = isPlaceId(input.place) ? input.place : d.place;
   return {
-    place: isPlaceId(input.place) ? input.place : d.place,
+    place,
+    others: otherPlaces(place, String(input.others ?? "").split(",")),
+    view: MAP_VIEWS.includes(input.view as MapView) ? (input.view as MapView) : d.view,
     look: RELIEF_LOOKS.includes(input.look as ReliefLook) ? (input.look as ReliefLook) : d.look,
     sea: sea < 0 ? -1 : sea,
     widthMm: num("widthMm", 60, 300),
@@ -295,6 +329,7 @@ function sanitize(input: Partial<Record<keyof ReliefSettings, unknown>>): Relief
     values: flag("values"),
     lines: flag("lines"),
     peaks: flag("peaks"),
+    towns: flag("towns"),
     sites: flag("sites"),
     canals: flag("canals"),
     bright: num("bright", 0.5, 1.6),
@@ -341,6 +376,10 @@ export function buildReliefLink(settings: ReliefSettings): string {
   }
   return `${SITE_URL}/relief?${params}`;
 }
+
+/** A link with only the places in it, short enough for a code engraved on a print. */
+export const mapLink = ({ place, others, view }: ReliefSettings) =>
+  buildReliefLink({ ...DEFAULT_RELIEF, place, others, view });
 
 const DRAFT_KEY = "teetangart.relief.v1";
 
@@ -432,15 +471,17 @@ export function placeCaption(
   }
   const region = place.region ?? "";
   return {
-    kicker: isCountry(place)
-      ? km
-        ? (REGIONS_KM[region] ?? region)
-        : region
-      : km
-        ? place.parentKm
-          ? `${place.parentKm}, ${countryKm || "កម្ពុជា"}`
-          : countryKm || place.country
-        : place.country,
+    kicker: place.over
+      ? place.over[km ? 1 : 0]
+      : isCountry(place)
+        ? km
+          ? (REGIONS_KM[region] ?? region)
+          : region
+        : km
+          ? place.parentKm
+            ? `${place.parentKm}, ${countryKm || "កម្ពុជា"}`
+            : countryKm || place.country
+          : place.country,
     title: km ? place.nameKm || place.name : place.name,
     line: facts.join(" • "),
   };

@@ -1,5 +1,72 @@
 [
   {
+    "version": "2.5.0",
+    "date": "2026-12-23",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "The world in 3D, and countries side by side",
+      "titleKm": "ពិភពលោកជា 3D និងប្រៀបធៀបប្រទេសទន្ទឹមគ្នា",
+      "image": "/assets/updates/relief-world.webp",
+      "link": "/relief?place=WLD&look=data&m=life",
+      "linkLabel": "See the world in figures",
+      "linkLabelKm": "មើលពិភពលោកជាតួលេខ",
+      "points": [
+        {
+          "type": "new",
+          "text": "The world and ten of its regions, with countries raised by population, income, life expectancy, internet use, forest and ten more figures.",
+          "km": "ពិភពលោក និងតំបន់ ១០ ដែលប្រទេសខ្ពស់ទាបតាមចំនួនប្រជាជន ចំណូល អាយុសង្ឃឹមរស់ អ៊ីនធឺណិត ព្រៃឈើ និងតួលេខ ១០ ទៀត។"
+        },
+        {
+          "type": "new",
+          "text": "Tick several countries in the location list to join them, cut them into a puzzle or compare them side by side.",
+          "km": "ធីកប្រទេសច្រើនក្នុងបញ្ជីទីតាំង ដើម្បីភ្ជាប់គ្នា ធ្វើជាផ្គុំរូប ឬប្រៀបធៀបទន្ទឹមគ្នា។"
+        },
+        {
+          "type": "new",
+          "text": "Key figures for every country, with their year and rank in the world.",
+          "km": "តួលេខសំខាន់ៗសម្រាប់គ្រប់ប្រទេស ព្រមទាំងឆ្នាំ និងចំណាត់ថ្នាក់ពិភពលោក។"
+        },
+        {
+          "type": "new",
+          "text": "The biggest cities and highest mountains can be named anywhere, not only in Cambodia.",
+          "km": "បង្ហាញឈ្មោះទីក្រុងធំៗ និងភ្នំខ្ពស់ៗបានគ្រប់ទីកន្លែង មិនត្រឹមតែនៅកម្ពុជាទេ។"
+        }
+      ]
+    },
+    "steps": [
+      {
+        "title": "Several places on one map",
+        "km": "កន្លែងច្រើនលើផែនទីតែមួយ",
+        "image": "/assets/updates/relief-compare.webp",
+        "link": "/relief?place=KH&with=TH,LA,VN&view=puzzle",
+        "linkLabel": "Try a puzzle of four countries",
+        "linkLabelKm": "សាកផ្គុំរូបប្រទេស ៤",
+        "points": [
+          {
+            "type": "new",
+            "text": "Tick up to 12 countries, provinces or cities in the location list and put them on one map.",
+            "km": "ធីករហូតដល់ ១២ ប្រទេស ខេត្ត ឬទីក្រុងក្នុងបញ្ជីទីតាំង ហើយដាក់លើផែនទីតែមួយ។"
+          },
+          {
+            "type": "new",
+            "text": "Five ways to show them: connected, a puzzle that prints in pieces, true size side by side, a line-up from smallest to largest, or a grid.",
+            "km": "របៀបបង្ហាញ ៥ យ៉ាង៖ ភ្ជាប់គ្នា ផ្គុំរូបដែលបោះពុម្ពជាបំណែក ទំហំពិតទន្ទឹមគ្នា តម្រៀបជួរពីតូចទៅធំ ឬក្រឡា។"
+          },
+          {
+            "type": "new",
+            "text": "A table compares their figures; tap one to see it on the map.",
+            "km": "តារាងប្រៀបធៀបតួលេខរបស់គេ ចុចតួលេខមួយដើម្បីមើលលើផែនទី។"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.4.0",
     "date": "2026-12-23",
     "labels": {

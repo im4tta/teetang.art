@@ -28,6 +28,10 @@ export interface ReliefPlace {
   /** The province a Cambodian district is in. */
   parent?: string;
   parentKm?: string;
+  /** A part of the world: the countries in it. */
+  members?: string[];
+  /** The small line above the name, in English and Khmer, where a country has its region. */
+  over?: [en: string, km: string];
 }
 
 interface PlacesFile {
@@ -50,6 +54,8 @@ interface PlacesFile {
     nameKm?: string,
     people?: number,
   ][];
+  /** Parts of the world, their outlines in groups/. */
+  groups?: [id: string, name: string, nameKm: string, people: number, members: string[]][];
   /** Cambodia's districts, on their 2014 outlines. */
   districts?: [id: string, province: string, name: string, nameKm: string][];
 }
@@ -72,7 +78,7 @@ let index: Promise<ReliefPlace[]> | null = null;
 /** Every bundled place, countries first. */
 export function loadPlaces(): Promise<ReliefPlace[]> {
   index ??= getJson<PlacesFile>("/borders/places.json").then(
-    ({ countries, regions, peopleYear, districts = [] }) => {
+    ({ countries, regions, peopleYear, districts = [], groups = [] }) => {
       const provinces = new Map(regions.map((region) => [region[0], region]));
       const names = new Map(countries.map((country) => [country.id, country.name]));
       const khmer = (() => {
@@ -94,6 +100,20 @@ export function loadPlaces(): Promise<ReliefPlace[]> {
           nameKm: inKhmer(country.id),
           countryCode: country.id.length === 2 ? country.id : "",
           country: country.name,
+        })),
+        ...groups.map(([id, name, nameKm, people, members]) => ({
+          id,
+          name,
+          nameKm,
+          people,
+          peopleYear,
+          members,
+          countryCode: "",
+          country: "",
+          over: [
+            `${members.length} countries and territories`,
+            `ប្រទេស និងដែនដី ${members.length}`,
+          ] as [string, string],
         })),
         ...regions.map(([id, country, name, other, nameKm, people]) => ({
           id,
@@ -195,7 +215,7 @@ export interface FoundPlace {
   rings: Rings;
 }
 
-const boxOf = (points: [number, number][]) => {
+export const boxOf = (points: [number, number][]) => {
   const box = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of points) {
     box[0] = Math.min(box[0], x);
@@ -319,6 +339,12 @@ export async function loadPlace(
 }
 
 export const isCountry = (place: ReliefPlace) => place.region !== undefined;
+
+/** Parts of the world, as in GROUPS in scripts/generate-world-data.mjs. */
+const GROUP_IDS = ["WLD", "SEA", "ASI", "EAA", "SAS", "MEA", "EUR", "AFR", "NAC", "SOU", "OCE"];
+export const isGroup = (id: string) => GROUP_IDS.includes(id);
+/** A place already found on OpenStreetMap. */
+export const foundPlace = (id: string) => found.get(id)?.place;
 
 /** The square of the world that holds the outline, with a little room around it. */
 export const FRAME_MARGIN = 1.04;

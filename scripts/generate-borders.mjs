@@ -28,82 +28,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import polygonClipping from "polygon-clipping";
+import { boxOf, encode, readDbf, readShp, signedArea, simplify } from "./shapes.mjs";
 
 const source = process.argv[2];
 if (!source) throw new Error("Usage: node scripts/generate-borders.mjs <folder>");
 const out = path.resolve(import.meta.dirname, "../public/borders");
-const layer = (name, ext) => fs.readFileSync(path.join(source, name, `${name}.${ext}`));
-
-function readDbf(name) {
-  const b = layer(name, "dbf");
-  const count = b.readUInt32LE(4);
-  const header = b.readUInt16LE(8);
-  const record = b.readUInt16LE(10);
-  const fields = [];
-  for (let o = 32, at = 1; b[o] !== 13; o += 32) {
-    fields.push({ key: b.toString("latin1", o, o + 11).replace(/\0.*$/, ""), at, size: b[o + 16] });
-    at += b[o + 16];
-  }
-  return Array.from({ length: count }, (_, i) => {
-    const start = header + i * record;
-    return Object.fromEntries(
-      fields.map(({ key, at, size }) => [
-        key,
-        b
-          .toString("utf8", start + at, start + at + size)
-          .replace(/\0/g, "")
-          .trim(),
-      ]),
-    );
-  });
-}
-
-/** Rings of every polygon record, in file order. */
-function readShp(name) {
-  const b = layer(name, "shp");
-  const shapes = [];
-  for (let o = 100; o < b.length; o += 8 + b.readUInt32BE(o + 4) * 2) {
-    const r = o + 8;
-    const rings = [];
-    if (b.readUInt32LE(r) === 5) {
-      const parts = b.readUInt32LE(r + 36);
-      const points = b.readUInt32LE(r + 40);
-      const data = r + 44 + parts * 4;
-      for (let p = 0; p < parts; p++) {
-        const from = b.readUInt32LE(r + 44 + p * 4);
-        const to = p + 1 < parts ? b.readUInt32LE(r + 48 + p * 4) : points;
-        const ring = [];
-        for (let k = from; k < to; k++) {
-          ring.push([b.readDoubleLE(data + k * 16), b.readDoubleLE(data + k * 16 + 8)]);
-        }
-        rings.push(ring);
-      }
-    }
-    shapes.push(rings);
-  }
-  return shapes;
-}
-
-const signedArea = (ring) => {
-  let sum = 0;
-  for (let k = 0; k < ring.length; k++) {
-    const [ax, ay] = ring[k];
-    const [bx, by] = ring[(k + 1) % ring.length];
-    sum += ax * by - bx * ay;
-  }
-  return sum / 2;
-};
-
-const boxOf = (points) => {
-  const box = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const [x, y] of points) {
-    box[0] = Math.min(box[0], x);
-    box[1] = Math.min(box[1], y);
-    box[2] = Math.max(box[2], x);
-    box[3] = Math.max(box[3], y);
-  }
-  return box;
-};
 
 const contains = (ring, [x, y]) => {
   let inside = false;
@@ -168,50 +97,6 @@ function mainPart(rings, capital) {
     ...lands,
     ...holes.map(shift).filter((hole) => lands.some((land) => contains(land, hole[0]))),
   ];
-}
-
-function simplify(points, tolerance) {
-  const keep = new Uint8Array(points.length);
-  keep[0] = keep[points.length - 1] = 1;
-  // Rings start and end on one point: split at the farthest so neither half is flat.
-  const stack = [[0, points.length - 1]];
-  while (stack.length) {
-    const [from, to] = stack.pop();
-    const [ax, ay] = points[from];
-    const dx = points[to][0] - ax;
-    const dy = points[to][1] - ay;
-    const length = dx * dx + dy * dy;
-    let worst = 0;
-    let at = -1;
-    for (let k = from + 1; k < to; k++) {
-      const px = points[k][0] - ax;
-      const py = points[k][1] - ay;
-      const t = length ? Math.min(1, Math.max(0, (px * dx + py * dy) / length)) : 0;
-      const d = Math.hypot(px - t * dx, py - t * dy);
-      if (d > worst) [worst, at] = [d, k];
-    }
-    if (worst > tolerance) {
-      keep[at] = 1;
-      stack.push([from, at], [at, to]);
-    }
-  }
-  return points.filter((_, k) => keep[k]);
-}
-
-function encode(points, precision) {
-  let text = "";
-  let last = [0, 0];
-  for (const point of points) {
-    const now = point.map((value) => Math.round(value * 10 ** precision));
-    for (const axis of [0, 1]) {
-      let v = now[axis] - last[axis];
-      v = v < 0 ? ~(v << 1) : v << 1;
-      for (; v >= 0x20; v >>= 5) text += String.fromCharCode((0x20 | (v & 0x1f)) + 63);
-      text += String.fromCharCode(v + 63);
-    }
-    last = now;
-  }
-  return text;
 }
 
 /** {p: decimal places, r: rings}; detail follows the place's own size. */
@@ -323,7 +208,7 @@ const PROVINCE_PEOPLE = [
   86046, // KH-24
   889926, // KH-25
 ];
-const cities = readDbf("ne_10m_populated_places_simple");
+const cities = readDbf(source, "ne_10m_populated_places_simple");
 const capitals = new Map(
   cities
     .filter((city) => city.featurecla === "Admin-0 capital")
@@ -336,8 +221,8 @@ const countries = [];
 const files = new Map();
 const idOf = new Map();
 
-const shapes0 = readShp("ne_10m_admin_0_countries");
-readDbf("ne_10m_admin_0_countries").forEach((row, k) => {
+const shapes0 = readShp(source, "ne_10m_admin_0_countries");
+readDbf(source, "ne_10m_admin_0_countries").forEach((row, k) => {
   if (
     row.ISO_A2_EH === "AQ" ||
     (row.ISO_A2_EH === "-99" && !["SOL", "CYN"].includes(row.ADM0_A3))
@@ -374,8 +259,8 @@ readDbf("ne_10m_admin_0_countries").forEach((row, k) => {
   });
 });
 
-const shapes1 = readShp("ne_10m_admin_1_states_provinces");
-const rows1 = readDbf("ne_10m_admin_1_states_provinces");
+const shapes1 = readShp(source, "ne_10m_admin_1_states_provinces");
+const rows1 = readDbf(source, "ne_10m_admin_1_states_provinces");
 const uses = new Map();
 for (const row of rows1) uses.set(row.iso_3166_2, (uses.get(row.iso_3166_2) ?? 0) + 1);
 const regions = [];
@@ -397,7 +282,7 @@ rows1.forEach((row, k) => {
 // OpenStreetMap's coastal provinces reach out over their waters: keep what is on the coast's side.
 const COASTAL = ["KH-7", "KH-9", "KH-18", "KH-23"];
 const cambodiaLand = shapes0[
-  readDbf("ne_10m_admin_0_countries").findIndex((row) => row.ADM0_A3 === "KHM")
+  readDbf(source, "ne_10m_admin_0_countries").findIndex((row) => row.ADM0_A3 === "KHM")
 ]
   .filter((ring) => signedArea(ring) < 0)
   .map((ring) => [ring]);

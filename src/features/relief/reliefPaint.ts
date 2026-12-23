@@ -39,22 +39,44 @@ const canvasOf = (size: number) =>
   Object.assign(document.createElement("canvas"), { width: size, height: size });
 
 /** How much of each grid point's surroundings lies inside the outline, 0..1. */
-export function outlineCoverage(rings: Rings, bounds: PlateBounds, size: number): Float32Array {
+export function outlineCoverage(
+  parts: Rings[],
+  bounds: PlateBounds,
+  size: number,
+  /** A groove cut along every outline, as a share of the square. */
+  groove = 0,
+): Float32Array {
   const canvas = canvasOf(size);
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   const scale = (size - 1) / (bounds.x1 - bounds.x0);
-  ctx.beginPath();
-  for (const ring of rings) {
-    ring.forEach(([lon, lat], k) => {
-      // Grid points sit at pixel centres.
-      const x = (lonToX(lon) - bounds.x0) * scale + 0.5;
-      const y = (latToY(lat) - bounds.y0) * scale + 0.5;
-      if (k) ctx.lineTo(x, y);
-      else ctx.moveTo(x, y);
-    });
-    ctx.closePath();
+  const trace = (rings: Rings) => {
+    ctx.beginPath();
+    for (const ring of rings) {
+      ring.forEach(([lon, lat], k) => {
+        // Grid points sit at pixel centres.
+        const x = (lonToX(lon) - bounds.x0) * scale + 0.5;
+        const y = (latToY(lat) - bounds.y0) * scale + 0.5;
+        if (k) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      });
+      ctx.closePath();
+    }
+  };
+  // Halves of a border pixel add up to a whole one.
+  ctx.globalCompositeOperation = "lighter";
+  for (const rings of parts) {
+    trace(rings);
+    ctx.fill("evenodd");
   }
-  ctx.fill("evenodd");
+  if (groove > 0) {
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = groove * size;
+    for (const rings of parts) {
+      trace(rings);
+      ctx.stroke();
+    }
+  }
   const { data } = ctx.getImageData(0, 0, size, size);
   return new Float32Array(size * size).map((_, k) => data[k * 4 + 3] / 255);
 }
