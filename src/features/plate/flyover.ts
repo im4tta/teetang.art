@@ -8,7 +8,7 @@ import { Vector3 } from "three";
 import type { PlateScene } from "./PlateScene";
 import { drawNorth } from "../compass/north";
 
-export interface FlyoverOptions {
+interface FlyoverOptions {
   /** Draws where north is, turning with the plate. */
   north?: boolean;
   /** Track in plate texture coordinates; a fly-over follows it when given. */

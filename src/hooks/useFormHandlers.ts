@@ -70,7 +70,6 @@ export function useFormHandlers() {
             layout: resolveLayoutIdForSize(
               nW,
               nH,
-              state.form.layout,
               LAYOUT_MATCH_TOLERANCE_CM,
               getLayoutOption(state.form.layout),
               layoutOptions,

@@ -165,7 +165,7 @@ export default function RouteSheet({
         {days.length > 0 && (
           <>
             <ol className="plate-days">
-              {days.map((track, index) => (
+              {days.map((_, index) => (
                 <li key={index}>
                   <i
                     style={{ background: trackColor(index, plate.routeColor) }}

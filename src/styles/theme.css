@@ -15,7 +15,6 @@ html[data-app-theme="light"]
   :is(
     .settings-panel,
     .preview-panel,
-    .inspector-card,
     .info-panel-group,
     .accordion-item,
     .accordion-item.accordion-item--open,
@@ -30,8 +29,7 @@ html[data-app-theme="light"]
   box-shadow: 0 16px 34px var(--shadow-color);
 }
 
-html[data-app-theme="light"]
-  :is(.panel-hdr, .accordion-header, .settings-section-header, .info-panel-header) {
+html[data-app-theme="light"] :is(.panel-hdr, .accordion-header) {
   background: var(--control-strong-bg);
   border-color: var(--border-subtle);
   color: var(--ink);
@@ -47,12 +45,8 @@ html[data-app-theme="light"]
     .accordion-icon,
     .accordion-step-badge,
     .settings-credits-text,
-    .app-copy,
-    .inspector-copy,
-    .inspector-card p,
     .info-panel-section p,
     .user-guide-text,
-    .footer-links-note,
     .hug-copy
   ) {
   color: var(--text-secondary);
@@ -69,14 +63,10 @@ html[data-app-theme="light"]
 html[data-app-theme="light"]
   :is(
     .github-badge,
-    .footer-link,
     .user-guide-row,
-    .settings-links,
     .settings-link-btn,
     .settings-option-card,
-    .theme-group-chip,
-    .layout-option-card,
-    .theme-option-card
+    .theme-group-chip
   ) {
   background: var(--item-bg);
   border-color: var(--border-subtle);
@@ -86,20 +76,17 @@ html[data-app-theme="light"]
 html[data-app-theme="light"]
   :is(
     .github-badge,
-    .footer-link,
     .user-guide-row,
     .settings-link-btn,
     .settings-option-card,
-    .theme-group-chip,
-    .layout-option-card,
-    .theme-option-card
+    .theme-group-chip
   ):hover {
   background: var(--item-hover-bg);
   border-color: var(--strong-line);
   color: var(--ink);
 }
 
-html[data-app-theme="light"] :is(.install-help-modal, .startup-location-card, .export-modal) {
+html[data-app-theme="light"] :is(.install-help-modal, .export-modal) {
   background: var(--modal-bg);
   border-color: var(--border);
   color: var(--ink);
@@ -109,9 +96,6 @@ html[data-app-theme="light"]
   :is(
     .install-help-modal-title,
     .install-help-modal-text,
-    .install-help-steps li,
-    .startup-location-title,
-    .startup-location-copy,
     .export-modal-header h3,
     .export-modal-share-label,
     .export-modal-support-label
@@ -119,13 +103,7 @@ html[data-app-theme="light"]
   color: var(--ink);
 }
 
-html[data-app-theme="light"]
-  :is(
-    .install-help-modal-close,
-    .install-help-step-icon,
-    .startup-location-action,
-    .export-modal-close
-  ) {
+html[data-app-theme="light"] .export-modal-close {
   background: var(--item-bg);
   border-color: var(--border-subtle);
   color: var(--ink);
@@ -158,8 +136,6 @@ html[data-app-theme="light"]
     label,
     legend,
     .section-summary-label,
-    .field-hint,
-    .settings-link-hint,
     .theme-card-description,
     .layout-summary-description,
     .theme-summary-label,
@@ -191,8 +167,7 @@ html[data-app-theme="light"]
     .mobile-drawer-sheet,
     .mobile-drawer-content,
     .mobile-location-row-wrap .dsk-loc-bar,
-    .mobile-marker-size-bar,
-    .mobile-user-guide
+    .mobile-marker-size-bar
   ) {
   background: var(--sheet-bg);
   border-color: var(--border-subtle);
@@ -213,11 +188,9 @@ html[data-app-theme="light"]
 html[data-app-theme="light"]
   .mobile-drawer-content
   :is(
-    .field-hint,
     .section-summary-label,
     .theme-card-description,
     .layout-summary-description,
-    .settings-link-hint,
     .theme-group-chip,
     .settings-option-card
   ) {
@@ -227,7 +200,6 @@ html[data-app-theme="light"]
 html[data-app-theme="light"]
   :is(
     .mobile-drawer-close,
-    .mobile-nav-settings,
     .mobile-location-row-wrap .location-row-icon-btn,
     .mobile-marker-size-bar button
   ) {
@@ -277,24 +249,23 @@ html[data-app-theme="light"] .updates-modal-close {
   color: var(--ink);
 }
 
-html[data-app-theme="light"]
-  :is(.updates-released-on, .updates-point-text, .updates-point-label, .updates-point-description) {
+html[data-app-theme="light"] :is(.updates-released-on, .updates-point-text, .updates-point-label) {
   color: var(--text-secondary);
 }
 
-html[data-app-theme="light"] :is(.updates-point, .updates-preview-image) {
+html[data-app-theme="light"] .updates-point {
   background: var(--item-bg);
   border-color: var(--border-subtle);
 }
 
-html[data-app-theme="light"] :is(.export-fab, .general-header-text-btn) {
+html[data-app-theme="light"] .general-header-text-btn {
   background: var(--raised-bg);
   border-color: var(--border);
   color: var(--ink);
   box-shadow: 0 8px 24px var(--shadow-color);
 }
 
-html[data-app-theme="light"] :is(.export-fab, .general-header-text-btn):hover:not(:disabled) {
+html[data-app-theme="light"] .general-header-text-btn:hover:not(:disabled) {
   background: var(--item-hover-bg);
   border-color: var(--strong-line);
   color: var(--ink);
@@ -309,13 +280,13 @@ html[data-app-theme="light"] :is(.export-fab, .general-header-text-btn):hover:no
 
 /* Legacy form controls still contain dark-palette literals. Normalize them
    here so every settings label and card remains readable in light mode. */
-html[data-app-theme="light"] :is(.panel-block, .theme-section, .map-details-card) {
+html[data-app-theme="light"] :is(.panel-block, .map-details-card) {
   background: var(--panel-glass);
   border-color: var(--border-subtle);
   color: var(--ink);
 }
 
-html[data-app-theme="light"] :is(.panel-block:hover, .theme-section:hover) {
+html[data-app-theme="light"] .panel-block:hover {
   border-color: var(--strong-line);
 }
 
@@ -329,19 +300,13 @@ html[data-app-theme="light"]
   :is(
     .panel-block h2,
     .panel-hdr h2,
-    .section-label,
     .ios-toggle-label,
-    .seg-btn,
     .ctrl-label,
     .font-pill,
     .field > label,
-    .size-btn,
     .distance-slider-meta,
     .map-details-subtitle,
-    .credits-hint,
-    .theme-note,
     .theme-active-label,
-    .layout-active-label,
     .layout-inline-group h3,
     .color-editor-target-name,
     .layout-card-meta
@@ -361,24 +326,17 @@ html[data-app-theme="light"]
   color: var(--ink);
 }
 
-html[data-app-theme="light"] :is(.font-pill:hover, .size-btn:hover) {
+html[data-app-theme="light"] .font-pill:hover {
   border-color: var(--strong-line);
   color: var(--ink);
 }
 
-html[data-app-theme="light"]
-  :is(.font-pill.active, .size-btn.active, .settings-option-card.is-active) {
+html[data-app-theme="light"] :is(.font-pill.active, .settings-option-card.is-active) {
   color: var(--accent);
 }
 
 html[data-app-theme="light"]
-  :is(
-    button.location-current-btn,
-    button.theme-customize-btn,
-    button.theme-edit-done-btn,
-    .quick-loc-btn,
-    .btn-ghost
-  ) {
+  :is(button.location-current-btn, button.theme-customize-btn, button.theme-edit-done-btn) {
   background: var(--item-bg);
   border-color: var(--border-subtle);
   color: var(--ink);
@@ -388,9 +346,7 @@ html[data-app-theme="light"]
   :is(
     button.location-current-btn,
     button.theme-customize-btn,
-    button.theme-edit-done-btn,
-    .quick-loc-btn,
-    .btn-ghost
+    button.theme-edit-done-btn
   ):hover:not(:disabled) {
   background: var(--item-hover-bg);
   border-color: var(--strong-line);
@@ -413,8 +369,7 @@ html[data-app-theme="light"]
   border-color: var(--strong-line);
 }
 
-html[data-app-theme="light"]
-  :is(.theme-card-description, .layout-summary-description, .layout-card-description) {
+html[data-app-theme="light"] :is(.theme-card-description, .layout-summary-description) {
   color: var(--text-secondary);
 }
 
@@ -443,11 +398,6 @@ html[data-app-theme="light"]
     .support-modal__text strong,
     .support-modal__close
   ) {
-  color: var(--ink);
-}
-
-html[data-app-theme="light"]
-  :is(.startup-location-suggestion, .startup-location-suggestion-status) {
   color: var(--ink);
 }
 

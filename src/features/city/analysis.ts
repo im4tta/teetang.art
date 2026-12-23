@@ -155,7 +155,7 @@ const LEAST_TREE_M = 3;
 /** How far from its top a tree of this height keeps others away, in metres. */
 const crownOf = (height: number) => 1.5 + 0.15 * height;
 /** Taken for a tree whose height nobody knows. */
-export const UNKNOWN_TREE_M = 6;
+const UNKNOWN_TREE_M = 6;
 /** A crown that rises this far over a roof hangs over it; lower, it is the roof itself. */
 export const OVER_ROOF_M = 2;
 
@@ -670,7 +670,7 @@ export function mainRoutes(count: number, streets: Street[]): Routes {
 
 /** 4.8 km/h. */
 const WALK_M_PER_MIN = 80;
-export const WALK_MINUTES = [5, 10, 15] as const;
+const WALK_MINUTES = [5, 10, 15] as const;
 
 export function walkFrom(
   nodes: Float32Array,

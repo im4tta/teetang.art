@@ -96,7 +96,7 @@ export interface PlateExtras {
   reach: number;
 }
 
-export interface ExtrasOptions {
+interface ExtrasOptions {
   label: LabelContent | null;
   raised: boolean;
   pin: boolean;

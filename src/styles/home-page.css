@@ -372,14 +372,6 @@ html[data-display-mode="standalone"] .home-page {
   -webkit-text-fill-color: transparent;
 }
 
-.home-hero-subtitle-kh {
-  font-family: "Kantumruy Pro", sans-serif;
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--home-color-gold);
-  margin-bottom: 18px;
-}
-
 .home-hero-desc {
   font-size: 16px;
   color: var(--home-text-secondary);
@@ -1036,10 +1028,6 @@ html[data-display-mode="standalone"] .home-page {
     font-size: clamp(3rem, 15vw, 4rem);
   }
 
-  .home-hero-subtitle-kh {
-    font-size: clamp(1.25rem, 6vw, 1.65rem);
-  }
-
   .home-hero-actions,
   .home-hero-actions .home-btn {
     width: 100%;
@@ -1187,30 +1175,6 @@ html[data-display-mode="standalone"] .home-page {
 }
 
 /* ── What's new ── */
-.home-new-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin: 0 8px 12px 0;
-  padding: 4px 14px 4px 4px;
-  border: 1px solid var(--home-color-accent-light);
-  border-radius: 999px;
-  background: var(--home-bg-secondary);
-  color: var(--home-text-primary);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.home-new-pill__tag {
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: var(--home-color-accent-light);
-  color: #14120c;
-  font-size: 12px;
-  font-weight: 700;
-}
 
 .home-whats-new {
   padding: 80px 0 40px;

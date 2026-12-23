@@ -235,7 +235,7 @@ export async function loadPeople(bounds: PlateBounds, shape: Shape): Promise<num
 }
 
 /** Longitude and latitude to metres in a UTM zone (WGS 84, good to a few centimetres). */
-export function toUtm(lon: number, lat: number, zone: number): [number, number] {
+function toUtm(lon: number, lat: number, zone: number): [number, number] {
   const a = 6_378_137;
   const f = 1 / 298.257223563;
   const e2 = f * (2 - f);

@@ -237,7 +237,7 @@ export function raisedGround(
 /** Ground without a figure. */
 export const NO_FIGURE = "#8f959b";
 
-export interface Overlay {
+interface Overlay {
   bounds: PlateBounds;
   /** Areas filled by colour, and lines around them. */
   fills?: { rings: Rings; color: string }[];

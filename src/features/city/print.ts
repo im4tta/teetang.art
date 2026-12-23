@@ -21,7 +21,7 @@ const APART_MM = 8;
 /** Narrower lines than this do not print. */
 const LEAST_MM = 0.8;
 
-export interface PlatePart extends PrintPart {
+interface PlatePart extends PrintPart {
   layer: LayerId;
 }
 
@@ -53,7 +53,7 @@ function trace(ctx: CanvasRenderingContext2D, rings: number[][], size: number, s
 }
 
 /** A closed solid over the covered part of a grid, from `bottom` up to `top(k)`, in millimetres. */
-export function solidOver(
+function solidOver(
   cover: Float32Array,
   size: number,
   widthMm: number,

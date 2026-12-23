@@ -6,7 +6,6 @@ import { preloadPlatePage } from "@/pages/plateLoader";
 import { preloadCityPage } from "@/pages/cityLoader";
 import { homeEn, homeKm } from "@/context/i18n/home";
 import { useI18n, WordsProvider } from "@/context/i18n/words";
-import type { TranslationKey } from "@/context/i18n/types";
 import CitySearch from "@/components/home/CitySearch";
 
 import { readDraftTitle } from "@/context/posterDraft";
@@ -21,7 +20,6 @@ import {
   ExternalLink,
   Map as MapIcon,
   Languages,
-  Layers,
   QrCode,
   ArrowRight,
   Zap,
@@ -138,7 +136,7 @@ function CarouselFeatured() {
     if (isPaused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => setIdx((current) => (current + 1) % CARDS.length), 5000);
     return () => window.clearInterval(timer);
-  }, [CARDS.length, isPaused]);
+  }, [isPaused]);
 
   return (
     <div

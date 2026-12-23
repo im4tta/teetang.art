@@ -6,7 +6,7 @@ import { contourStep, groundRange } from "./contourStep";
 import { COLORS, RAIN_FULL_M, heightTop, viewTop, type Findings } from "./paint";
 import { PLACE_KINDS, RAIN_STEPS, STREET_KINDS, type CityData, type StreetKind } from "./types";
 
-export type Translate = (key: TranslationKey) => string;
+type Translate = (key: TranslationKey) => string;
 
 export const count = (n: number) => Math.round(n).toLocaleString("en-US");
 const metres = (n: number) => (n < 10 ? n.toFixed(1) : String(Math.round(n)));
@@ -35,7 +35,7 @@ const kmOf = (data: CityData, kinds?: StreetKind[]) =>
     0,
   ) / 1000;
 
-export const greenShare = (data: CityData, mask: Uint8Array) => {
+const greenShare = (data: CityData, mask: Uint8Array) => {
   if (!data.canopy) return null;
   let green = 0;
   let all = 0;

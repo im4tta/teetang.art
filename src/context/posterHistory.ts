@@ -16,7 +16,7 @@ const MAX_STEPS = 100;
 /** Changes closer together than this (typing, dragging, a follow-up geocode) form one step. */
 const MERGE_WINDOW_MS = 1_000;
 
-export interface PosterHistoryState {
+interface PosterHistoryState {
   present: PosterState;
   past: Design[];
   future: Design[];

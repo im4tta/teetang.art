@@ -33,12 +33,33 @@
 npm install
 npm run dev        # starts dev server at localhost:5173
 npm run build      # production build
-npm run typecheck  # run TypeScript type-check
 ```
+
+### Before you open a pull request
+
+```bash
+npm run typecheck    # types, and unused names
+npm run lint         # code rules
+npm run unused       # files, exports and packages nobody uses
+npm run test:mobile  # the app on phone-sized screens
+```
+
+### Where things are
+
+| Folder           | What it holds                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------ |
+| `src/pages`      | One file per page                                                                    |
+| `src/features`   | The 3D tools: `plate`, `relief`, `city`, `studio`, and the shared legend and compass |
+| `src/components` | The poster editor and the home page                                                  |
+| `src/services`   | Maps, themes, layouts, export and sharing for posters                                |
+| `src/context`    | Shared state, and every text in English and Khmer (`i18n`)                           |
+| `api`            | Small server functions that pass on map data                                         |
+| `scripts`        | Makes the data files and icons in `public`; each file says how to run it             |
+| `tests/e2e`      | Browser tests                                                                        |
 
 ## Contributing
 
-Pull requests are welcome! Please open an issue first to discuss larger changes. Make sure `npm run typecheck` passes before submitting.
+Pull requests are welcome! Please open an issue first to discuss larger changes. Make sure the checks above pass before submitting.
 
 ## License
 

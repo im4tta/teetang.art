@@ -161,7 +161,6 @@ export default function LayersSection({
       ) : null}
 
       <div className="map-details-section">
-        
         <div className="map-details-card">
           <MapDimensionFields
             form={form}

@@ -33,10 +33,10 @@ export interface TrailPoint {
 }
 
 /** 0 gentle, 1 moderate, 2 steep, 3 very steep. */
-export type TrailLevel = 0 | 1 | 2 | 3;
+type TrailLevel = 0 | 1 | 2 | 3;
 
 /** Upper edges of the gradient levels, in percent. */
-export const TRAIL_LEVELS = [8, 15, 25] as const;
+const TRAIL_LEVELS = [8, 15, 25] as const;
 /** Gradients inside this many percent count as level ground. */
 const FLAT_PERCENT = 5;
 
@@ -98,8 +98,7 @@ const levelOf = (percent: number): TrailLevel => {
 };
 
 /** Naismith's rule, in minutes. */
-export const naismithMinutes = (lengthM: number, ascentM: number) =>
-  60 * (lengthM / 5000 + ascentM / 600);
+const naismithMinutes = (lengthM: number, ascentM: number) => 60 * (lengthM / 5000 + ascentM / 600);
 
 /** Walks each day's line in even steps, keeping the samples that lie on the plate. */
 function sampleTrail(

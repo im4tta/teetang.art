@@ -49,7 +49,7 @@ export function createOffscreenContainer(width: number, height: number): HTMLDiv
   return el;
 }
 
-export interface ExportRenderParams {
+interface ExportRenderParams {
   center: maplibregl.LngLat;
   zoom: number;
   pitch: number;

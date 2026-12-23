@@ -11,14 +11,14 @@ import { buildDynamicColorChoices } from "@/services/theme/colorSuggestions";
 
 const FALLBACK_COLOR = "#000000";
 
-export interface ColorTarget {
+interface ColorTarget {
   key: ThemeColorKey;
   label: string;
   color: string;
   isActive: boolean;
 }
 
-export interface ColorEditorState {
+interface ColorEditorState {
   activeColorKey: ThemeColorKey | null;
   activeColorLabel: string;
   activeColorChoices: { suggestedColors: string[]; moreColors: string[] };
@@ -32,7 +32,10 @@ export interface ColorEditorState {
   handleSwatchClick: (key: ThemeColorKey) => void;
   clearColorPickerState: () => void;
   handleResetThemeColors: (onResetColors: () => void) => void;
-  handleResetSingleColor: (key: ThemeColorKey, onColorChange: (k: string, v: string) => void) => void;
+  handleResetSingleColor: (
+    key: ThemeColorKey,
+    onColorChange: (k: string, v: string) => void,
+  ) => void;
 }
 
 interface UseColorEditorStateOptions {
@@ -55,7 +58,7 @@ export function useColorEditorState({
 
   const currentThemePalette = useMemo(
     () =>
-      DISPLAY_PALETTE_KEYS.map(key => {
+      DISPLAY_PALETTE_KEYS.map((key) => {
         const themeColor = getThemeColorByPath(selectedTheme, key) || FALLBACK_COLOR;
         return customColors[key] ?? themeColor;
       }),
@@ -84,7 +87,7 @@ export function useColorEditorState({
 
   const colorTargets: ColorTarget[] = useMemo(
     () =>
-      DISPLAY_PALETTE_KEYS.map(key => {
+      DISPLAY_PALETTE_KEYS.map((key) => {
         const baseColor = getThemeColorByPath(selectedTheme, key) || FALLBACK_COLOR;
         const currentColor = customColors[key] ?? baseColor;
         return {
@@ -99,7 +102,7 @@ export function useColorEditorState({
 
   const hasCustomColors = useMemo(
     () =>
-      DISPLAY_PALETTE_KEYS.some(key => {
+      DISPLAY_PALETTE_KEYS.some((key) => {
         const override = normalizeHexColor(customColors[key]);
         if (!override) return false;
         const original = normalizeHexColor(getThemeColorByPath(selectedTheme, key));
@@ -142,7 +145,7 @@ export function useColorEditorState({
     onResetColors();
     const activeKey = activeColorKey || defaultColorKey;
     const seedPalette = DISPLAY_PALETTE_KEYS.map(
-      key =>
+      (key) =>
         normalizeHexColor(getThemeColorByPath(selectedTheme, key)) ||
         normalizeHexColor(currentThemePalette[0]) ||
         "",

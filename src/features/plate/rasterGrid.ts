@@ -21,7 +21,7 @@ export interface GeoRaster {
 }
 
 /** Share of the plate's samples that fell on real data (0..1). */
-export interface RasterGrid extends HeightGrid {
+interface RasterGrid extends HeightGrid {
   coverage: number;
 }
 

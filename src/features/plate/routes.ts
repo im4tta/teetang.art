@@ -3,7 +3,7 @@
  * raising it in the print and working out its elevation profile.
  */
 import type { HeightGrid } from "./elevationCore";
-import { latToY, lonToX, plateBounds, type PlateBounds } from "./geo";
+import { latToY, lonToX, type PlateBounds } from "./geo";
 
 export type LatLon = [number, number];
 
@@ -78,7 +78,7 @@ export function simplifyRoute(points: LatLon[], max = MAX_ROUTE_POINTS): LatLon[
 
 // ── Share links: Google's encoded polyline, 5 decimal places ──
 
-export function encodeRoute(points: LatLon[]): string {
+function encodeRoute(points: LatLon[]): string {
   let last = [0, 0];
   let out = "";
   for (const point of points) {
@@ -97,7 +97,7 @@ export function encodeRoute(points: LatLon[]): string {
   return out;
 }
 
-export function decodeRoute(encoded: string): LatLon[] {
+function decodeRoute(encoded: string): LatLon[] {
   const points: LatLon[] = [];
   let index = 0;
   const now = [0, 0];
@@ -175,7 +175,7 @@ export function onPlate(bounds: PlateBounds, point: LatLon): boolean {
 /** Route colours by steepness: gentle, moderate, steep, very steep. */
 export const TRAIL_COLORS = ["#2f9e44", "#f2b705", "#f76707", "#e03131"] as const;
 
-export interface OverlayOptions {
+interface OverlayOptions {
   /** Each day of a trip; the first takes `color`, the rest their own colours. */
   tracks: LatLon[][];
   markers: PlateMarker[];
@@ -491,9 +491,6 @@ export function profileSvg(
   ].join("\n");
 }
 
-/** Bounds of a plate from its settings; re-exported for callers that only import this module. */
-export { plateBounds };
-
 /** A white-on-black mask turned into `color` with the mask as transparency. */
 /** Ground that drains through a pin, in translucent blue. */
 function paintCatchment({
@@ -574,7 +571,7 @@ function tintMask(mask: HTMLCanvasElement, color: string): HTMLCanvasElement {
 
 // ── Information along the route ──
 
-export interface RouteInfoTag {
+interface RouteInfoTag {
   /** Plate texture coordinates, 0..1, north at v = 0. */
   u: number;
   v: number;

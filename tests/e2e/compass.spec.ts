@@ -46,6 +46,40 @@ test.describe("compass", () => {
     }
   });
 
+  test("brings north back exactly while the map still glides", async ({ page }) => {
+    await serveCity(page);
+    await serveTiles(page);
+    for (const path of ["/plate?lat=12.0333&lon=104.1667&km=10", "/relief?place=KH"]) {
+      await page.goto(path);
+      const canvas = page.locator("canvas[data-ready]");
+      await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
+      // A flick, and a tap on the compass before the map has come to rest.
+      await canvas.evaluate((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        const send = (type: string, along: number) =>
+          element.dispatchEvent(
+            new PointerEvent(type, {
+              pointerId: 1,
+              pointerType: "mouse",
+              button: type === "pointermove" ? -1 : 0,
+              buttons: 1,
+              bubbles: true,
+              clientX: left + width * along,
+              clientY: top + height / 2,
+            }),
+          );
+        element.setPointerCapture = () => {};
+        element.releasePointerCapture = () => {};
+        send("pointerdown", 0.3);
+        send("pointermove", 0.6);
+        send("pointerup", 0.6);
+        document.querySelector<HTMLElement>(".map-compass")?.click();
+      });
+      await page.waitForTimeout(1500);
+      expect(Math.abs(await angleOf(page.locator(".map-compass")))).toBeLessThan(0.2);
+    }
+  });
+
   test("the arrow in pictures is remembered for every 3D map", async ({ page }) => {
     await serveCity(page);
     await page.goto("/city");

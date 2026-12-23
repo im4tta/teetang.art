@@ -1,14 +1,9 @@
-export type GeolocationFailureReason =
-  | "denied"
-  | "unavailable"
-  | "timeout"
-  | "unsupported"
-  | "insecure"
-  | "error";
+type GeolocationFailureReason =
+  "denied" | "unavailable" | "timeout" | "unsupported" | "insecure" | "error";
 
-export type GeolocationPermissionState = PermissionState | "unknown";
+type GeolocationPermissionState = PermissionState | "unknown";
 
-export type GeolocationRequestResult =
+type GeolocationRequestResult =
   | {
       ok: true;
       lat: number;

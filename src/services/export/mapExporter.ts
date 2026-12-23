@@ -7,7 +7,7 @@ import {
   resolveExportRenderParams,
 } from "@/services/export/exportUtils";
 
-export interface CapturedMapResult {
+interface CapturedMapResult {
   canvas: HTMLCanvasElement;
   markerProjection: MarkerProjectionInput;
   markerScaleX: number;

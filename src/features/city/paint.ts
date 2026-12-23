@@ -53,13 +53,13 @@ export const COLORS = {
 const rgb = (hex: string) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
 
 /** A colour along a ramp, t from 0 to 1. */
-export function along(ramp: readonly string[], t: number): [number, number, number] {
+function along(ramp: readonly string[], t: number): [number, number, number] {
   const at = Math.min(1, Math.max(0, t)) * (ramp.length - 1);
   const k = Math.min(ramp.length - 2, Math.floor(at));
   const [a, b] = [rgb(ramp[k]), rgb(ramp[k + 1])];
   return [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * (at - k)) as [number, number, number];
 }
-export const css = (color: readonly number[]) => `rgb(${color.map(Math.round).join(" ")})`;
+const css = (color: readonly number[]) => `rgb(${color.map(Math.round).join(" ")})`;
 
 /** Depth at which rain is drawn at its darkest, metres. */
 export const RAIN_FULL_M = 0.6;

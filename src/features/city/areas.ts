@@ -32,7 +32,7 @@ export function loadAreas(province: string): Promise<AreaFile> {
 }
 export const provinceOf = (area: string) => String(Number(area.slice(3, 5)));
 
-export interface Site {
+interface Site {
   bounds: PlateBounds;
   shape: Shape;
   /** The border is only roughly known. */

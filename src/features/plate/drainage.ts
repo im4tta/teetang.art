@@ -95,7 +95,7 @@ class CellHeap {
   }
 }
 
-export interface DrainageTree {
+interface DrainageTree {
   size: number;
   /** The cell each cell drains to, or -1 where water leaves the plate (a low point on its edge). */
   down: Int32Array;
@@ -183,7 +183,7 @@ export function drainageTree(grid: HeightGrid): DrainageTree {
   return tree;
 }
 
-export interface Drainage {
+interface Drainage {
   /** The path rain takes from the pin, as plate positions (0..1 from the west and north). */
   path: [number, number][];
   /** Ground length of the path, in metres. */

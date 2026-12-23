@@ -29,7 +29,7 @@ interface Head extends Pick<CityData, Kept | "people" | "missing" | "credits"> {
   rough: boolean;
   names: string[];
 }
-export interface Pack {
+interface Pack {
   loaded: Loaded;
   elevation: string;
   rough: boolean;
@@ -143,6 +143,7 @@ class Reader {
   }
 }
 
+/** Called by scripts/generate-city-packs.mjs. @usedByScript */
 export function writePack({ loaded: { data, around }, elevation, rough }: Pack): Uint8Array {
   const steps = Math.ceil(data.bounds.sizeMeters / STEP_M);
   const out = new Writer(steps);

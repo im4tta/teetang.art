@@ -1,8 +1,4 @@
-import type {
-  MarkerDefaults,
-  MarkerIconDefinition,
-  MarkerItem,
-} from "@/services/markers/types";
+import type { MarkerDefaults, MarkerIconDefinition, MarkerItem } from "@/services/markers/types";
 import { DEFAULT_MARKER_SIZE } from "@/services/markers/constants";
 import { DEFAULT_MARKER_COLOR } from "@/services/markers/renderingConstants";
 import { featuredMarkerIcons, predefinedMarkerIcons } from "@/services/markers/iconRegistry";

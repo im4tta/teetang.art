@@ -153,7 +153,7 @@ interface WorldFile {
     { at: [number, number] } & Partial<Record<Metric, number | [value: number, year: number]>>
   >;
 }
-export interface WorldFigures {
+interface WorldFigures {
   info: RegionData["info"];
   countries: Map<
     string,

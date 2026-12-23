@@ -60,12 +60,3 @@ export interface ExportOptions {
   /** North arrows: where each is on the canvas and which way it points. */
   north?: { x: number; y: number; radius: number; angle: number }[];
 }
-
-export interface Typography {
-  displayCity: string;
-  displayCountry: string;
-  displayContinent?: string;
-  fontFamily: string;
-  showPosterText: boolean;
-  includeCredits?: boolean;
-}

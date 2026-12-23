@@ -68,7 +68,7 @@ const EDGE = 0.008;
  * Sizes to positions: rows of true-size shapes as square as they come, one
  * row on a common line, or equal tiles.
  */
-export function layOut(
+function layOut(
   sizes: [number, number][],
   view: MapView,
 ): { boxes: [x: number, y: number, scale: number][]; side: [number, number] } {

@@ -9,7 +9,8 @@ import { useI18n } from "@/context/i18n/context";
 import type { TranslationKey } from "@/context/i18n/types";
 import { usePosterContext } from "@/context/PosterContext";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { buildPosterLink, copyText, shareOrCopy } from "@/services/share/posterLink";
+import { buildPosterLink } from "@/services/share/posterLink";
+import { copyText, shareOrCopy } from "@/services/share/shareSheet";
 
 type ShareTarget = "share" | "facebook" | "twitter" | "telegram" | "copy";
 

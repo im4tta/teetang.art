@@ -135,7 +135,7 @@ const FOOTER_EDGE_PADDING_RATIO = 0.012;
 /** Vertical samples used to find the narrowest span inside a footer band. */
 const FOOTER_BAND_SAMPLES = 6;
 
-export interface FooterLayout {
+interface FooterLayout {
   /** True when the two credits are centred on their own lines. */
   stacked: boolean;
   /** Baseline y for the OpenStreetMap attribution. */

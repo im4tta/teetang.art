@@ -42,7 +42,7 @@ const openPack = (key: string, area: string) =>
   ask<Ready>({ type: "open-pack", key, url: packUrl(area) }).catch(() => null);
 
 type WithoutKey<T> = T extends unknown ? Omit<T, "key"> : never;
-export type Question = WithoutKey<Exclude<CityJob, { type: "load" | "ground" | "open-pack" }>>;
+type Question = WithoutKey<Exclude<CityJob, { type: "load" | "ground" | "open-pack" }>>;
 
 export type CityLoad =
   | { status: "idle" | "loading" }

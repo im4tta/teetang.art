@@ -39,7 +39,7 @@ export interface PhotoSession {
   toBlob: () => Promise<Blob>;
 }
 
-export interface PhotoOptions {
+interface PhotoOptions {
   /** Studio backdrop colour (CSS hex). */
   backdrop: string;
   /** Stop after this many samples per pixel. */

@@ -17,7 +17,6 @@ function matchesLayoutSize(
 export function resolveLayoutIdForSize(
   widthCm: number,
   heightCm: number,
-  currentLayoutId: string,
   toleranceCm: number,
   currentLayout: Layout | null,
   allLayouts: Layout[],

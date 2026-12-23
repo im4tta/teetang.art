@@ -5,7 +5,7 @@
 import { coveringTiles, tileZoomFor, wrapTileX, type PlateBounds } from "./geo";
 
 /** AWS Terrain Tiles: free, keyless, worldwide (SRTM, GMTED, ETOPO and more). */
-export const ELEVATION_TILE_URL =
+const ELEVATION_TILE_URL =
   "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const ELEVATION_MAX_ZOOM = 15;
 const TILE = 256;
@@ -138,7 +138,7 @@ const DATASETS: { match: RegExp; label: string; resolutionM: number }[] = [
   { match: /^etopo/, label: "ETOPO1 (NOAA)", resolutionM: 1800 },
 ];
 
-export function describeTerrariumSources(files: string[]): { label: string; resolutionM?: number } {
+function describeTerrariumSources(files: string[]): { label: string; resolutionM?: number } {
   const found = new Map<string, number>();
   for (const file of files) {
     const name = file.trim().split("/")[0];

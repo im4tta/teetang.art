@@ -22,7 +22,7 @@ export interface Annotation {
   callouts: Callout[];
 }
 
-export type LabelStyle = "wide" | "narrow";
+type LabelStyle = "wide" | "narrow";
 /** Room the labels need at the right, in CSS pixels. */
 export const LABEL_ROOM: Record<LabelStyle, number> = { wide: 232, narrow: 104 };
 

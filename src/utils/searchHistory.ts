@@ -1,7 +1,7 @@
 const STORAGE_KEY = "teetangart.searchHistory";
 const MAX_HISTORY = 5;
 
-export interface HistoryItem {
+interface HistoryItem {
   label: string;
   lat: string;
   lon: string;

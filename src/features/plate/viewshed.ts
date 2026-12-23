@@ -13,7 +13,7 @@ const REFRACTION = 0.13;
 /** Samples per grid cell along a ray; below 1 a thin ridge can slip between them. */
 const STEPS_PER_CELL = 2;
 
-export interface Viewshed {
+interface Viewshed {
   /** `size × size` cells, row by row from the north: 1 where the viewpoint can see the ground. */
   visible: Uint8Array;
   size: number;

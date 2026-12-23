@@ -22,7 +22,7 @@ const SMOOTH = 1.75;
 /** A fully open gap between two sheets, in sheet thicknesses. */
 const GAP = 2;
 /** About how many sheets a plate is cut into. */
-export const TARGET_SHEETS = 12;
+const TARGET_SHEETS = 12;
 
 export interface Sheet {
   /** The elevation, in metres, at and above which this sheet exists. */
@@ -94,7 +94,7 @@ function edgeOf(u: Corner, v: Corner): number {
 }
 
 /** The elevations at which sheets begin, lowest first; the first is at or below the lowest point. */
-export function sheetLevels(min: number, max: number, target = TARGET_SHEETS): number[] {
+function sheetLevels(min: number, max: number, target = TARGET_SHEETS): number[] {
   if (!(max - min > 1e-6)) return [min];
   const step = contourInterval(min, max, target);
   const levels: number[] = [];

@@ -6,14 +6,14 @@
  */
 import type { PlateSettings } from "./plateSettings";
 
-export interface LessonStep {
+interface LessonStep {
   /** "flat" shows the contour map flat; "rise" lifts it into its real shape. */
   relief?: "flat" | "rise";
   /** Changes to the plate for this step. */
   patch?: Partial<PlateSettings>;
 }
 
-export interface Lesson {
+interface Lesson {
   id: string;
   /** Explore place the lesson opens, or null to use the plate as it is. */
   place: string | null;

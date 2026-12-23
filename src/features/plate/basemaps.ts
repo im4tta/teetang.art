@@ -266,12 +266,12 @@ export const BASEMAPS: Basemap[] = [
   },
 ];
 
-export const DEFAULT_BASEMAP: Record<BasemapKind, string> = {
+const DEFAULT_BASEMAP: Record<BasemapKind, string> = {
   imagery: "s2",
   topo: "opentopo",
 };
 
-export const basemapById = (id: string) => BASEMAPS.find((map) => map.id === id);
+const basemapById = (id: string) => BASEMAPS.find((map) => map.id === id);
 
 /** Whether the map has data at this point. */
 export function covers(map: Basemap, lat: number, lon: number): boolean {

@@ -15,7 +15,7 @@ const BUCKET = "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com
 type SetName = "buildings" | "transportation" | "base" | "places";
 const ZOOM: Record<SetName, number> = { buildings: 14, transportation: 14, base: 13, places: 14 };
 /** Streets just outside the outline still carry traffic through it. */
-export const STREET_MARGIN = 0.2;
+const STREET_MARGIN = 0.2;
 
 /** Old releases are deleted after about two months, so the newest is looked up. */
 let release: Promise<string> | null = null;

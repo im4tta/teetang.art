@@ -2,7 +2,7 @@
 
 export const SITE_URL = "https://teetang.art";
 
-export type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
+type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
 
 /** Opens the native share sheet when there is one, otherwise copies the link. */
 export async function shareOrCopy(data: ShareData): Promise<ShareOutcome> {

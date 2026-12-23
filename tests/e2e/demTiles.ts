@@ -9,14 +9,14 @@ import { writeArrayBuffer } from "geotiff";
  * apart.
  */
 
-export interface Mountain {
+interface Mountain {
   lat: number;
   lon: number;
   peak: number;
 }
 
 /** Metres above sea level: a smooth cone on a 400 m plain. */
-export function mountainAt({ lat, lon, peak }: Mountain, atLat: number, atLon: number): number {
+function mountainAt({ lat, lon, peak }: Mountain, atLat: number, atLon: number): number {
   const km = Math.hypot(
     (atLon - lon) * 111.32 * Math.cos((lat * Math.PI) / 180),
     (atLat - lat) * 110.57,
@@ -25,7 +25,7 @@ export function mountainAt({ lat, lon, peak }: Mountain, atLat: number, atLon: n
 }
 
 /** A GeoTIFF of float32 heights over a lat/lon box (north-up). */
-export function makeTiff(
+function makeTiff(
   box: { west: number; east: number; south: number; north: number },
   width: number,
   height: number,
