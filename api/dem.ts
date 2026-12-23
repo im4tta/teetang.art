@@ -22,10 +22,17 @@ export default async function handler(request: Request): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method not allowed", { status: 405 });
   }
-  const match = TILE.exec(new URL(request.url).searchParams.get("tile") ?? "");
+  const { searchParams } = new URL(request.url);
+  const match = TILE.exec(searchParams.get("tile") ?? "");
   if (!match) return new Response("Bad tile name", { status: 400 });
 
   const range = request.headers.get("range");
+  // The CDN keeps one answer per address, whatever the Range header says, so
+  // only a piece that is named in the address may be kept.
+  const named = searchParams.get("bytes");
+  if (named !== null && `bytes=${named}` !== range) {
+    return new Response("The range and the address differ", { status: 400 });
+  }
   const [from, to] = (range ?? "").replace("bytes=", "").split("-").map(Number);
   if (!range || !RANGE.test(range) || to < from || to - from >= MAX_BYTES) {
     return new Response("A single byte range is required", { status: 416 });
@@ -51,6 +58,9 @@ export default async function handler(request: Request): Promise<Response> {
     if (value) headers.set(name, value);
   }
   // A tile's bytes never change, so browsers and the CDN may keep them.
-  headers.set("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+  headers.set(
+    "Cache-Control",
+    named === null ? "no-store" : "public, max-age=31536000, s-maxage=31536000, immutable",
+  );
   return new Response(request.method === "HEAD" ? null : upstream.body, { status: 206, headers });
 }

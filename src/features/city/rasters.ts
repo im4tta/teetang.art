@@ -2,6 +2,7 @@
  * Pieces of the big open rasters (tree height, population, building height),
  * read through /api/raster and resampled onto the circle's square.
  */
+import { fetchRange, openRaster } from "@/utils/rangeFile";
 import { lonToX, latToY, plateToLonLat, type PlateBounds } from "../plate/geo";
 import { treeTops, type Tree } from "./analysis";
 import { isInside, type Shape } from "./shape";
@@ -33,11 +34,10 @@ async function readWindow(
   wanted: number,
   sample = 0,
 ): Promise<Window | null> {
-  const probe = await fetch(url, { headers: { Range: "bytes=0-0" } });
+  const probe = await fetchRange(url, "bytes=0-0");
   if (probe.status === 404) return null;
   if (probe.status !== 206) throw new Error(`raster-${probe.status}`);
-  const { fromUrl } = await import("geotiff");
-  const tiff = await fromUrl(url, { allowFullFile: false });
+  const tiff = await openRaster(url);
   const full = await tiff.getImage(0);
   const [west, south, east, north] = full.getBoundingBox();
   const across = box[2] - box[0];
@@ -133,18 +133,17 @@ const PIECE = 1536;
 const MARGIN = 6;
 
 /** Bytes per request: the sharp copy is big, and many small requests are slow. */
-const SOURCE = { allowFullFile: false, blockSize: 512 * 1024 };
+const SOURCE = { blockSize: 512 * 1024 };
 
 /** Every tree inside the outline that the height map shows, roofs mistaken for trees included. */
 export async function loadTrees(bounds: PlateBounds, shape: Shape): Promise<Tree[]> {
   const { tiles, box } = canopyTiles(bounds);
-  const { fromUrl } = await import("geotiff");
   const trees: Tree[] = [];
   const read = async (tile: string) => {
-    const probe = await fetch(tileUrl("canopy", tile), { headers: { Range: "bytes=0-0" } });
+    const probe = await fetchRange(tileUrl("canopy", tile), "bytes=0-0");
     if (probe.status === 404) return;
     if (probe.status !== 206) throw new Error(`raster-${probe.status}`);
-    const tiff = await fromUrl(tileUrl("canopy", tile), SOURCE);
+    const tiff = await openRaster(tileUrl("canopy", tile), SOURCE);
     const full = await tiff.getImage(0);
     const [west, , east, north] = full.getBoundingBox();
     let image = full;
