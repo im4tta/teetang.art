@@ -33,6 +33,7 @@ import type { Pin } from "./figures";
 import { labelSoup } from "./nameplateParts";
 import { openEdges, type ReliefMesh } from "./reliefModel";
 import { northOf } from "../compass/north";
+import { stopGlide } from "../compass/stopGlide";
 
 // Plain sRGB throughout, as in the plate's scenes.
 ColorManagement.enabled = false;
@@ -578,6 +579,7 @@ export class ReliefScene {
 
   /** Turns north to the top, at the same tilt and distance. */
   faceNorth() {
+    stopGlide(this.controls);
     const arm = this.camera.position.clone().sub(this.controls.target);
     this.nudge((-Math.atan2(arm.x, arm.z) * 180) / Math.PI, 0, 1);
   }

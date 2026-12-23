@@ -54,6 +54,7 @@ import {
   surfaceVertex,
 } from "./shaders";
 import { northOf } from "../compass/north";
+import { stopGlide } from "../compass/stopGlide";
 
 // Colours stay plain sRGB throughout; see shaders.ts.
 ColorManagement.enabled = false;
@@ -1295,6 +1296,7 @@ export class PlateScene {
 
   /** Turns north to the top, at the same tilt and distance. */
   faceNorth() {
+    stopGlide(this.controls);
     const arm = this.camera.position.clone().sub(this.controls.target);
     this.nudge((-Math.atan2(arm.x, arm.z) * 180) / Math.PI, 0);
   }
