@@ -548,6 +548,7 @@ function ReliefApp() {
                 </div>
                 <p className="plate-note">
                   {METRIC_INFO[metric][lang === "km" ? "km" : "en"]} · {METRIC_INFO[metric].source}.{" "}
+                  {metric === "rice" && `${t("relief.riceNote")} `}
                   {t(METRIC_INFO[metric].zero ? "relief.metricZero" : "relief.metricLow")}
                 </p>
                 <div className="relief-colors">

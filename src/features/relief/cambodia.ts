@@ -72,7 +72,7 @@ export const METRIC_INFO: Record<Metric, MetricInfo> = {
     en: "Dry-season rice 2026, satellite estimate",
     km: "ស្រូវប្រាំង ២០២៦ ប៉ាន់ស្មានពីផ្កាយរណប",
     unit: [" ha", " ហ.ត"],
-    source: "NASA MODIS, Open-SEA-Rice-10",
+    source: "NASA MODIS, Open-SEA-Rice-10 © Ginting et al. (CC BY 4.0), adapted",
     zero: true,
   },
 };

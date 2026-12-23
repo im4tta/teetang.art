@@ -825,6 +825,7 @@ export const km: TranslationDict = {
   "relief.metric.temp": "សីតុណ្ហភាព",
   "relief.metric.schools": "សាលារៀន",
   "relief.metric.rice": "ស្រូវប្រាំង",
+  "relief.riceNote": "ជាការប៉ាន់ស្មានសាកល្បង មិនមែនផ្ទៃដីប្រមូលផលផ្លូវការទេ ចំនួនពិតអាចខ្ពស់ជាងនេះឆ្ងាយ។",
   "relief.metricZero": "កម្ពស់តាមតួលេខ ហើយពណ៌តាមចំណាត់ថ្នាក់។",
   "relief.metricLow": "កម្ពស់ចាប់ពីតួលេខទាបបំផុត ហើយពណ៌តាមចំណាត់ថ្នាក់។",
   "relief.dataLow": "ទាបបំផុត",

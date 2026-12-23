@@ -851,6 +851,8 @@ export const en = {
   "relief.metric.temp": "Temperature",
   "relief.metric.schools": "Schools",
   "relief.metric.rice": "Dry-season rice",
+  "relief.riceNote":
+    "An experimental estimate, not the official harvested area; the real area may be much larger.",
   "relief.metricZero": "Height follows the figure; colour follows the ranking.",
   "relief.metricLow": "Height starts at the lowest figure; colour follows the ranking.",
   "relief.dataLow": "Lowest",
