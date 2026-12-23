@@ -7,6 +7,7 @@
  * caller falls back to the worldwide tiles. geotiff.js loads on first use, so
  * the default path never pays for it.
  */
+import { fetchRange, openRaster } from "@/utils/rangeFile";
 import type { GeoRaster } from "./rasterGrid";
 import type { PlateBounds } from "./geo";
 import { isOpenTopoKey, openTopoDataset } from "./elevationSources";
@@ -72,7 +73,7 @@ async function copernicusTile(
   // One byte tells a tile that is not there (open sea) from a proxy that is not.
   let probe: Response;
   try {
-    probe = await fetch(url, { headers: { Range: "bytes=0-0" }, signal });
+    probe = await fetchRange(url, "bytes=0-0", signal);
   } catch (error) {
     if ((error as Error).name === "AbortError") throw error;
     throw new SourceError("failed", "network");
@@ -80,8 +81,7 @@ async function copernicusTile(
   if (probe.status === 404 && probe.headers.get("x-dem") === "missing") return null;
   if (probe.status !== 206) throw new SourceError("failed", `proxy-${probe.status}`);
 
-  const { fromUrl } = await loadGeoTiff();
-  const tiff = await fromUrl(url, { allowFullFile: false }, signal);
+  const tiff = await openRaster(url, {}, signal);
   const count = await tiff.getImageCount();
 
   // The plate's share of this tile, in degrees.

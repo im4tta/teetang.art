@@ -51,7 +51,7 @@ async function load(job: Extract<CityJob, { type: "load" }>): Promise<CityData> 
     try {
       return await work;
     } catch {
-      missing.push(name);
+      if (!missing.includes(name)) missing.push(name);
       return instead;
     }
   };
@@ -69,8 +69,7 @@ async function load(job: Extract<CityJob, { type: "load" }>): Promise<CityData> 
     optional("canopy", loadCanopy(bounds, fine), null),
     optional("people", loadPeople(bounds, shape), null),
     optional("heights", loadHeights(bounds, fine), null),
-    // Said once when it is missing: the picture of the canopy speaks for both.
-    loadTrees(bounds, shape).catch(() => []),
+    optional("canopy", loadTrees(bounds, shape), []),
   ]);
   fillHeights(around, survey, sizeM);
   const inside = around.filter(({ u, v }) => isInside(shape, u, v));
