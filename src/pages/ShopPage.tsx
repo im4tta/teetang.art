@@ -3,12 +3,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
 import { Download, LocateFixed, Navigation, Share2 } from "lucide-react";
-import { fetchOsrmRoute } from "@/api/osrm";
 import Toaster from "@/components/ui/Toaster";
 import { AppProviders } from "@/context/AppProviders";
 import { useI18n } from "@/context/i18n/context";
 import { drawCard } from "@/features/shop/card";
-import ShopMap, { type PinKind } from "@/features/shop/ShopMap";
+import ShopMap, { TILT, type PinKind } from "@/features/shop/ShopMap";
 import {
   directionsUrl,
   parseSpot,
@@ -18,27 +17,23 @@ import {
   type Shop,
   type Spot,
 } from "@/features/shop/shopLink";
+import ShopTour from "@/features/shop/ShopTour";
+import { fetchRoad, measure, type Road } from "@/features/shop/tour";
 import { useLocationAutocomplete } from "@/hooks/useLocationAutocomplete";
 import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { notify } from "@/services/notify";
 import { shareOrCopy } from "@/services/share/shareSheet";
-import { haversineMeters } from "@/utils/geo/math";
 import "@/styles/plate.css";
 import "@/styles/shop.css";
 
 interface Way {
   key: string;
   points: [number, number][];
-  straight: boolean;
+  /** Nothing when no road was found and the points are only a straight line. */
+  road: Road | null;
 }
 
 const NO_WAY: Way["points"] = [];
-
-const length = (points: Way["points"]) =>
-  points.reduce((sum, [lon, lat], i) => {
-    const last = points[i - 1];
-    return last ? sum + haversineMeters({ lat: last[1], lon: last[0] }, { lat, lon }) : sum;
-  }, 0);
 
 const distanceText = (metres: number) =>
   metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
@@ -109,6 +104,7 @@ function ShopDirections() {
   const [picking, setPicking] = useState<PinKind>(() => (shop.shop ? "from" : "shop"));
   const [found, setFound] = useState<Way | null>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
+  const [playing, setPlaying] = useState(false);
   const change = (changes: Partial<Shop>) => setShop((old) => ({ ...old, ...changes }));
 
   // The address bar always holds the map on screen.
@@ -125,13 +121,12 @@ function ShopDirections() {
     if (!key) return;
     let cancelled = false;
     const [start, end] = JSON.parse(key) as [Spot, Spot];
-    void fetchOsrmRoute([
-      [start.lat, start.lon],
-      [end.lat, end.lon],
-    ]).then((road) => {
-      if (cancelled) return;
-      const line = road ?? [start, end];
-      setFound({ key, points: line.map((p) => [p.lon, p.lat]), straight: !road });
+    const ends: [[number, number], [number, number]] = [
+      [start.lon, start.lat],
+      [end.lon, end.lat],
+    ];
+    void fetchRoad(...ends).then((road) => {
+      if (!cancelled) setFound({ key, points: road?.points ?? ends, road });
     });
     return () => {
       cancelled = true;
@@ -139,7 +134,7 @@ function ShopDirections() {
   }, [key]);
 
   const way = found && found.key === key ? found : null;
-  const distance = useMemo(() => (way ? distanceText(length(way.points)) : ""), [way]);
+  const distance = useMemo(() => (way ? distanceText(measure(way.points).pop()!) : ""), [way]);
   const title = shop.name.trim() || t("shop.defaultName");
   const fromLabel = shop.landmark.trim() || t("shop.defaultFrom");
 
@@ -147,6 +142,8 @@ function ShopDirections() {
     change(kind === "shop" ? { shop: spot } : { from: spot });
 
   const pick = (spot: Spot) => {
+    // A touch while the tour plays is not a new pin.
+    if (playing) return;
     place(picking, spot);
     // After the shop comes the landmark.
     if (picking === "shop" && !shop.from) setPicking("from");
@@ -178,7 +175,7 @@ function ShopDirections() {
         from: shop.from,
         title,
         // A straight line is not how far the customer has to go.
-        subtitle: way && !way.straight ? `${t("shop.from")} ${fromLabel} · ${distance}` : "",
+        subtitle: way?.road ? `${t("shop.from")} ${fromLabel} · ${distance}` : "",
         fromLabel,
         phone: shop.phone.trim(),
         scan: t("shop.scan"),
@@ -216,23 +213,35 @@ function ShopDirections() {
             shopLabel={title}
             fromLabel={fromLabel}
             way={way?.points ?? NO_WAY}
-            straight={way?.straight ?? false}
-            tilted={shop.tilted}
+            straight={way ? !way.road : false}
+            tilted={shop.tilted || playing}
             onPick={pick}
             onMove={place}
           />
-          <div className="shop-views" role="group" aria-label={t("shop.view")}>
-            {[false, true].map((tilted) => (
-              <button
-                key={String(tilted)}
-                type="button"
-                aria-pressed={shop.tilted === tilted}
-                onClick={() => change({ tilted })}
-              >
-                {tilted ? "3D" : "2D"}
-              </button>
-            ))}
-          </div>
+          {way?.road && (
+            <ShopTour
+              mapRef={mapRef}
+              road={way.road}
+              shopName={title}
+              pitch={shop.tilted ? TILT : 0}
+              playing={playing}
+              onPlaying={setPlaying}
+            />
+          )}
+          {!playing && (
+            <div className="shop-views" role="group" aria-label={t("shop.view")}>
+              {[false, true].map((tilted) => (
+                <button
+                  key={String(tilted)}
+                  type="button"
+                  aria-pressed={shop.tilted === tilted}
+                  onClick={() => change({ tilted })}
+                >
+                  {tilted ? "3D" : "2D"}
+                </button>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="shop-panel">
@@ -248,7 +257,7 @@ function ShopDirections() {
           )}
           <p className="shop-status" role="status">
             {way &&
-              (way.straight
+              (!way.road
                 ? t("shop.noRoad")
                 : `${t("shop.from")} ${fromLabel} · ${distance} ${t("shop.byRoad")}`)}
           </p>
@@ -296,7 +305,12 @@ function ShopDirections() {
             <button type="button" className="shop-button" disabled={!shop.shop} onClick={share}>
               <Share2 size={20} /> {t("shop.share")}
             </button>
-            <button type="button" className="shop-button" disabled={!shop.shop} onClick={save}>
+            <button
+              type="button"
+              className="shop-button"
+              disabled={!shop.shop || playing}
+              onClick={save}
+            >
               <Download size={20} /> {t("shop.save")}
             </button>
           </div>
