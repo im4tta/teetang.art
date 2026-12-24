@@ -2,24 +2,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
-import { Download, LocateFixed, Navigation, Share2 } from "lucide-react";
+import { Download, LocateFixed, MapPinned, Navigation, Share2 } from "lucide-react";
 import Toaster from "@/components/ui/Toaster";
 import { AppProviders } from "@/context/AppProviders";
 import { useI18n } from "@/context/i18n/context";
+import { areaQuery } from "@/features/area/areaLink";
 import { drawCard } from "@/features/shop/card";
 import ShopMap, { TILT, type PinKind } from "@/features/shop/ShopMap";
 import {
   directionsUrl,
-  parseSpot,
   readShop,
   shopQuery,
   shopUrl,
   type Shop,
   type Spot,
 } from "@/features/shop/shopLink";
+import PlaceSearch from "@/features/shop/PlaceSearch";
 import ShopTour from "@/features/shop/ShopTour";
 import { fetchRoad, measure, type Road } from "@/features/shop/tour";
-import { useLocationAutocomplete } from "@/hooks/useLocationAutocomplete";
 import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { notify } from "@/services/notify";
 import { shareOrCopy } from "@/services/share/shareSheet";
@@ -37,66 +37,6 @@ const NO_WAY: Way["points"] = [];
 
 const distanceText = (metres: number) =>
   metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
-
-/** A search box that also takes coordinates and Google Maps links. */
-function PlaceSearch({ label, onFound }: { label: string; onFound: (spot: Spot) => void }) {
-  const { t } = useI18n();
-  const [text, setText] = useState("");
-  const [focused, setFocused] = useState(false);
-  const typed = parseSpot(text);
-  const isLink = /^https?:/i.test(text.trim());
-  const { locationSuggestions, isLocationSearching } = useLocationAutocomplete(
-    text,
-    focused && !typed && !isLink,
-  );
-  const choose = (spot: Spot) => {
-    onFound(spot);
-    setText("");
-  };
-
-  return (
-    <div className="shop-search">
-      <input
-        type="search"
-        aria-label={label}
-        placeholder={t("shop.search")}
-        value={text}
-        onChange={(event) => {
-          const spot = parseSpot(event.target.value);
-          if (spot && /^https?:/i.test(event.target.value.trim())) choose(spot);
-          else setText(event.target.value);
-        }}
-        onKeyDown={(event) => event.key === "Enter" && typed && choose(typed)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-      />
-      {isLink && <p className="shop-hint">{t("shop.shortLink")}</p>}
-      {(typed || isLocationSearching || locationSuggestions.length > 0) && (
-        // Kept open while an answer is pressed.
-        <ul className="shop-results" onMouseDown={(event) => event.preventDefault()}>
-          {typed && (
-            <li>
-              <button type="button" onClick={() => choose(typed)}>
-                {t("shop.usePoint")} {typed.lat}, {typed.lon}
-              </button>
-            </li>
-          )}
-          {isLocationSearching && <li className="shop-hint">{t("location.searching")}</li>}
-          {locationSuggestions.map((found) => (
-            <li key={`${found.lat},${found.lon}`}>
-              <button
-                type="button"
-                onClick={() => choose({ lat: Number(found.lat), lon: Number(found.lon) })}
-              >
-                {found.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 function ShopDirections() {
   const { t, lang, toggleLang } = useI18n();
@@ -254,6 +194,14 @@ function ShopDirections() {
             >
               <Navigation size={20} /> {t("shop.go")}
             </a>
+          )}
+          {shop.shop && (
+            <Link
+              className="shop-button"
+              to={`/area${areaQuery({ ...shop.shop, name: shop.name })}`}
+            >
+              <MapPinned size={20} /> {t("area.open")}
+            </Link>
           )}
           <p className="shop-status" role="status">
             {way &&

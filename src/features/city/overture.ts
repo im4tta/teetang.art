@@ -53,7 +53,7 @@ interface Tile {
   place(x: number, y: number): [number, number];
 }
 
-async function loadTiles(set: SetName, bounds: PlateBounds, margin = 0): Promise<Tile[]> {
+export async function loadTiles(set: SetName, bounds: PlateBounds, margin = 0): Promise<Tile[]> {
   const span = bounds.x1 - bounds.x0;
   const wide = {
     ...bounds,
@@ -82,7 +82,7 @@ async function loadTiles(set: SetName, bounds: PlateBounds, margin = 0): Promise
   return tiles.filter((tile) => tile !== null);
 }
 
-function* features(tiles: Tile[], layer: string): Generator<[VectorTileFeature, Tile]> {
+export function* features(tiles: Tile[], layer: string): Generator<[VectorTileFeature, Tile]> {
   for (const tile of tiles) {
     const found = tile.layers[layer];
     if (!found) continue;
