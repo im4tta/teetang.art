@@ -3,8 +3,10 @@
  * project and the words. The page and the saved picture both use it, so they
  * always look alike. Drawn on a square of 1080 units.
  */
+import { drawKrama, KRAMA, KRAMA_WINDOW } from "./drawKrama";
 import { drawLight, LIGHT } from "./drawLight";
 import { drawLotus, LOTUS } from "./drawLotus";
+import { drawRomdoul, ROMDOUL, type Group } from "./drawRomdoul";
 import {
   CREDIT,
   fit,
@@ -29,6 +31,7 @@ export interface ShownPlace {
   kind: Kind;
   /** How far it is, in words. */
   far: string;
+  metres: number;
   lat: number;
   lon: number;
   edit?: Edit;
@@ -54,6 +57,10 @@ export interface Picture {
   script: string;
   banner: string;
   look: Look;
+  groupText: (group: Group) => string;
+  /** The picture of a QR code, and what it is for. */
+  code: string;
+  codeText: string;
   /** Ready pictures, by data URL. */
   photos: Map<string, HTMLImageElement>;
 }
@@ -67,15 +74,29 @@ type Words = Pick<Picture, "title" | "script" | "banner" | "look">;
 export function frame({ banner, look }: Pick<Words, "banner" | "look">) {
   if (look === "lotus") return LOTUS;
   if (look === "light") return LIGHT;
+  if (look === "romdoul") return ROMDOUL;
+  if (look === "krama") return KRAMA;
   // The banner takes its strip at the bottom.
   return banner ? { y: 478, r: 442, pitch: 0 } : { y: SIDE / 2, r: 510, pitch: 0 };
+}
+
+/** Whether the ground can be seen here, and so tapped. */
+export function onGround(look: Look, x: number, y: number): boolean {
+  if (look === "lotus") return Math.hypot(x - SIDE / 2, y - LOTUS.y) <= LOTUS.r;
+  if (look === "romdoul") return Math.hypot(x - SIDE / 2, y - ROMDOUL.y) <= ROMDOUL.r;
+  if (look === "krama") {
+    const { x: left, y: top, w, h } = KRAMA_WINDOW;
+    return x >= left && x <= left + w && y >= top && y <= top + h;
+  }
+  return true;
 }
 
 /** Whether a sign here would be under the words or the project. */
 export function isCovered(words: Words, x: number, y: number): boolean {
   // There every name finds its own room.
-  if (words.look === "lotus" || words.look === "light") return false;
+  if (words.look === "lotus" || words.look === "light" || words.look === "romdoul") return false;
   const { y: cy } = frame(words);
+  if (words.look === "krama") return Math.abs(x - SIDE / 2) < 62 && y > cy - 120 && y < cy + 30;
   const boxes = [
     { x: SIDE / 2 - 40, y: cy - 90, w: 80, h: 90 },
     { x: SIDE / 2 - 130, y: cy, w: 260, h: 80 },
@@ -147,11 +168,13 @@ export function drawArea(ctx: Context, picture: Picture, project: Project): Grip
   ctx.lineJoin = "round";
   const { look } = picture;
   const grips =
-    look === "lotus"
-      ? drawLotus(ctx, picture, project)
-      : look === "light"
-        ? drawLight(ctx, picture, project)
-        : drawClassic(ctx, picture, project, look);
+    look === "night" || look === "day"
+      ? drawClassic(ctx, picture, project, look)
+      : { lotus: drawLotus, romdoul: drawRomdoul, light: drawLight, krama: drawKrama }[look](
+          ctx,
+          picture,
+          project,
+        );
   ctx.restore();
   return grips;
 }

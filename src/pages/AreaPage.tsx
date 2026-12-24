@@ -15,6 +15,7 @@ import {
   RADII,
   readArea,
   readChanges,
+  WITH_CODE,
   type Area,
   type Changes,
   type Edit,
@@ -28,25 +29,31 @@ import {
   type Picture,
   type ShownPlace,
 } from "@/features/area/drawArea";
+import { KRAMA_FONT } from "@/features/area/drawKrama";
 import { LIGHT_FONT } from "@/features/area/drawLight";
 import { LOTUS_FONT } from "@/features/area/drawLotus";
+import { groupOf, GROUPS, ROMDOUL_FONT } from "@/features/area/drawRomdoul";
 import { loadLines, type FoundLine } from "@/features/area/loadLines";
 import { loadPlaces } from "@/features/area/loadPlaces";
 import {
   firstChoice,
+  isItself,
   KINDS,
   mainPlaces,
   metresApart,
+  rivalKind,
   type AreaPlace,
   type RawPlace,
 } from "@/features/area/mainPlaces";
 import { SIDE } from "@/features/area/pen";
 import { shrinkPhoto, usePhotos } from "@/features/area/photos";
 import { savePicture } from "@/features/area/savePicture";
+import { directionsUrl } from "@/features/shop/shopLink";
 import { plateBounds } from "@/features/plate/geo";
 import PlaceSearch from "@/features/shop/PlaceSearch";
 import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { notify } from "@/services/notify";
+import { getQrCodeDataUrl } from "@/utils/qrCode";
 import { shareOrCopy } from "@/services/share/shareSheet";
 import "@/styles/plate.css";
 import "@/styles/shop.css";
@@ -68,11 +75,13 @@ function useHeadlineFonts() {
         Object.assign(document.createElement("link"), {
           id,
           rel: "stylesheet",
-          href: `https://fonts.googleapis.com/css2?${family(TITLE_FONT)}:wght@400;600;700&${family(SCRIPT_FONT)}&${family(LOTUS_FONT)}&${family(LIGHT_FONT)}:wght@300;700&family=Moul&display=swap`,
+          href: `https://fonts.googleapis.com/css2?${family(TITLE_FONT)}:wght@400;600;700&${family(SCRIPT_FONT)}&${family(LOTUS_FONT)}&${family(LIGHT_FONT)}:wght@300;700&${family(ROMDOUL_FONT)}:wght@600;700&${family(KRAMA_FONT)}&family=Moul&display=swap`,
           onload: () => {
             const wanted = [
               ...[400, 600, 700].map((weight) => `${weight} 40px "${TITLE_FONT}"`),
               ...[300, 700].map((weight) => `${weight} 40px "${LIGHT_FONT}"`),
+              ...[600, 700].map((weight) => `${weight} 40px "${ROMDOUL_FONT}"`),
+              `40px "${KRAMA_FONT}"`,
               `40px "${SCRIPT_FONT}"`,
               `40px "${LOTUS_FONT}"`,
             ];
@@ -162,11 +171,22 @@ function AreaDesigner() {
   const raw = found?.key === key ? found.places : undefined;
 
   const offered = useMemo(
-    () => (raw ? mainPlaces(raw, { lat, lon }, radius * 1000, lang) : []),
-    [raw, lat, lon, radius, lang],
+    () =>
+      raw
+        ? mainPlaces(raw, { lat, lon }, radius * 1000, lang).filter(
+            (place) => !isItself(place.name, place.metres, area.name),
+          )
+        : [],
+    [raw, lat, lon, radius, lang, area.name],
+  );
+  const rivals = useMemo(
+    () => (raw ? rivalKind(raw, { lat, lon }, area.name) : undefined),
+    [raw, lat, lon, area.name],
   );
   const { title, script, banner, look } = area;
   const first = useMemo(() => {
+    // The rest can still be ticked.
+    const friends = offered.filter(({ kind }) => kind !== rivals);
     const words = { title, script, banner, look };
     const { y: middle, r } = frame(words);
     const perMetre = r / (radius * 1000);
@@ -179,15 +199,29 @@ function AreaDesigner() {
     if (look === "lotus") {
       // Petals open all round, so the places had better lie all round too.
       const angle = ([x, y]: [number, number]) => Math.atan2(y - middle, x - SIDE / 2);
-      return firstChoice(offered, spotOf, 11, (a, b) => {
+      return firstChoice(friends, spotOf, 11, (a, b) => {
         const turn = Math.abs(angle(a) - angle(b));
         return Math.min(turn, Math.PI * 2 - turn) < 0.17;
       });
     }
     // Stems lift names off the ground, but there is only so much sky.
-    if (look === "light") return firstChoice(offered, spotOf, 10);
-    return firstChoice(offered, spotOf);
-  }, [offered, lat, lon, radius, title, script, banner, look]);
+    if (look === "romdoul") {
+      // A few for each petal; numbers need little room.
+      return new Set(
+        GROUPS.flatMap((group) => [
+          ...firstChoice(
+            friends.filter(({ kind }) => groupOf(kind) === group),
+            spotOf,
+            4,
+            (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 14,
+          ),
+        ]),
+      );
+    }
+    if (look === "krama") return firstChoice(friends, spotOf, 9);
+    if (look === "light") return firstChoice(friends, spotOf, 10);
+    return firstChoice(friends, spotOf);
+  }, [offered, rivals, lat, lon, radius, title, script, banner, look]);
   const all = useMemo(
     () => [
       ...changes.added
@@ -211,9 +245,25 @@ function AreaDesigner() {
       };
     });
 
+  const [code, setCode] = useState("");
+  const wantsCode = area.code && WITH_CODE.includes(look);
+  useEffect(() => {
+    if (!wantsCode) return;
+    let cancelled = false;
+    void getQrCodeDataUrl(directionsUrl({ lat, lon }), 480).then((url) => {
+      if (!cancelled) setCode(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsCode, lat, lon]);
+
   const urls = useMemo(
-    () => Object.values(changes.edits).flatMap(({ photo }) => (photo ? [photo] : [])),
-    [changes.edits],
+    () => [
+      ...Object.values(changes.edits).flatMap(({ photo }) => (photo ? [photo] : [])),
+      ...(code ? [code] : []),
+    ],
+    [changes.edits, code],
   );
   const photos = usePhotos(urls);
   const name = area.name.trim() || t("area.defaultName");
@@ -232,6 +282,9 @@ function AreaDesigner() {
     script: area.script,
     banner: area.banner,
     look: area.look,
+    groupText: (group) => t(`area.group.${group}`),
+    code: wantsCode ? code : "",
+    codeText: t("area.scan"),
     photos,
   };
 
@@ -306,7 +359,15 @@ function AreaDesigner() {
             onMove={move}
           />
           <p className="shop-hint">
-            {t(placing ? "area.tap" : area.look === "lotus" ? "area.petals" : "area.drag")}
+            {t(
+              placing
+                ? "area.tap"
+                : look === "lotus"
+                  ? "area.petals"
+                  : look === "romdoul"
+                    ? "area.groups"
+                    : "area.drag",
+            )}
           </p>
         </section>
 
@@ -324,6 +385,17 @@ function AreaDesigner() {
               </button>
             ))}
           </div>
+          <p className="shop-hint">{t(`area.look.${look}.for`)}</p>
+          {WITH_CODE.includes(look) && (
+            <label className="area-code">
+              <input
+                type="checkbox"
+                checked={area.code}
+                onChange={(event) => change({ code: event.target.checked })}
+              />
+              {t("area.code")}
+            </label>
+          )}
           <h2>{t("area.where")}</h2>
           <PlaceSearch label={t("shop.search")} onFound={moveTo} />
           <button

@@ -2,9 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { metresApart } from "./mainPlaces";
-import { drawArea, frame, type Grip, type Picture } from "./drawArea";
+import { drawArea, frame, onGround, type Grip, type Picture } from "./drawArea";
 import { SIDE } from "./pen";
-import { LOTUS } from "./drawLotus";
 import { groundStyle } from "./ground";
 
 interface AreaMapProps {
@@ -79,8 +78,7 @@ export default function AreaMap(props: AreaMapProps) {
       // Only where the ground can be seen.
       const { look } = latest.current.picture;
       const scale = SIDE / (boxRef.current?.clientWidth || 1);
-      const off = Math.hypot(point.x * scale - SIDE / 2, point.y * scale - LOTUS.y);
-      if (look === "lotus" && off > LOTUS.r) return;
+      if (!onGround(look, point.x * scale, point.y * scale)) return;
       if (latest.current.placing) latest.current.onPlace({ lat: lngLat.lat, lon: lngLat.lng });
     });
 

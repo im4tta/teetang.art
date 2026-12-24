@@ -1207,6 +1207,22 @@ export const en = {
   "area.petals": "Each petal points to a place nearby.",
   "area.look.night": "Classic night",
   "area.look.day": "Classic day",
+  "area.look.romdoul": "Romdoul",
+  "area.look.krama": "Krama",
+  "area.groups": "Each big petal holds one group. The numbers are on the map.",
+  "area.group.shop": "Shop & eat",
+  "area.group.care": "Learn & care",
+  "area.group.play": "Visit & play",
+  "area.code": "QR code for directions",
+  "area.scan": "Scan for directions",
+  "area.look.romdoul.for":
+    "The national flower. Good for homes and land: what is nearby in three groups.",
+  "area.look.lotus.for": "Good for homes and hotels: a petal for each place.",
+  "area.look.light.for": "Good for towers and new projects.",
+  "area.look.krama.for":
+    "Good for shops and cafés: landmarks on the way, your phone or hours, and a code to scan.",
+  "area.look.night.for": "A plain map on a dark ground.",
+  "area.look.day.for": "A plain map on a light ground.",
   "area.save": "Save picture",
   "area.linkHint":
     "The link keeps the place, words and radius. Logos and moved names stay on this device.",
