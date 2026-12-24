@@ -95,6 +95,24 @@ test.describe("city layers", () => {
     await expect(page.locator(".city-heading h2")).toContainText("+ Tuol Kouk");
   });
 
+  test("a phone shows the names of the layers whole, in Khmer", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("teetangart.lang", "km");
+      const written = new Set<string>();
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+        written.add(text);
+        return fillText.call(this, text, ...rest);
+      };
+      Object.assign(window, { written });
+    });
+    await openCity(page);
+    const written = () =>
+      page.evaluate(() => [...(window as unknown as { written: Set<string> }).written]);
+    await expect.poll(async () => (await written()).join("|")).toContain("និងថ្លុកទឹក");
+    expect((await written()).filter((text) => text.includes("…"))).toEqual([]);
+  });
+
   test("the walk counts what is near, and layers can be switched off", async ({ page }) => {
     await openCity(page);
     await page.getByRole("button", { name: "15-minute walk" }).click();
