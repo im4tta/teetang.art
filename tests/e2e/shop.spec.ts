@@ -1,0 +1,69 @@
+import { auditTouchSizes, expect, test } from "./fixtures";
+
+/** A bare map style and a road with one bend, in place of the real services. */
+test.beforeEach(async ({ page }) => {
+  await page.route("https://tiles.openfreemap.org/styles/liberty", (route) =>
+    route.fulfill({
+      json: {
+        version: 8,
+        sources: {},
+        layers: [{ id: "back", type: "background", paint: { "background-color": "#e8e4dc" } }],
+      },
+    }),
+  );
+  await page.route("https://router.project-osrm.org/**", (route) =>
+    route.fulfill({
+      json: {
+        code: "Ok",
+        routes: [
+          {
+            geometry: {
+              coordinates: [
+                [104.92, 11.55],
+                [104.92, 11.56],
+                [104.93, 11.56],
+              ],
+            },
+          },
+        ],
+      },
+    }),
+  );
+});
+
+const LINK = "/shop?s=11.56,104.93&f=11.55,104.92&n=Sok+Coffee&l=Central+Market&p=012345678";
+
+test.describe("shop directions", () => {
+  test("a link opens its map, and saves a card @layout", async ({ page }) => {
+    await page.goto(LINK);
+    await expect(page.locator(".shop-map[data-ready=true]")).toBeVisible({ timeout: 25_000 });
+    await expect(page.locator(".shop-pin__label")).toHaveText(["Central Market", "Sok Coffee"]);
+    await expect(page.locator(".shop-status")).toHaveText("From Central Market · 2.2 km by road");
+    for (const pin of await page.locator(".shop-pin__dot").all())
+      await expect(pin).toBeInViewport();
+    await expect(page.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute(
+      "href",
+      /destination=11\.560000,104\.930000/,
+    );
+    await page.getByRole("button", { name: "3D" }).click();
+    await expect(page).toHaveURL(/view=3d/);
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save card" }).click();
+    expect((await saved).suggestedFilename()).toBe("shop-directions.png");
+
+    const audit = await auditTouchSizes(page);
+    expect(audit.overflowsSideways).toBe(false);
+    expect(audit.smallInputs).toEqual([]);
+  });
+
+  test("takes a pasted Google Maps link", async ({ page }) => {
+    await page.goto("/shop");
+    const save = page.getByRole("button", { name: "Save card" });
+    await expect(save).toBeDisabled();
+    await page
+      .getByRole("searchbox")
+      .fill("https://www.google.com/maps/place/x/@11.5,104.9,15z/data=!3d11.56!4d104.93");
+    await expect(page).toHaveURL(/s=11\.560000%2C104\.930000/);
+    await expect(save).toBeEnabled();
+  });
+});

@@ -25,6 +25,7 @@ import {
   Zap,
   Menu,
   Globe2,
+  Store,
   Mountain,
   X,
 } from "lucide-react";
@@ -378,6 +379,9 @@ function Home() {
             </Link>
             <Link to="/relief" className="home-btn home-btn-secondary">
               <Globe2 size={20} /> {t("home.go.relief")}
+            </Link>
+            <Link to="/shop" className="home-btn home-btn-secondary">
+              <Store size={20} /> {t("home.go.shop")}
             </Link>
           </div>
           <div className="home-badge">
