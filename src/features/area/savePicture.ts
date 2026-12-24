@@ -1,6 +1,7 @@
 /** The area map as a square picture, sharper than the screen. */
 import type { Map as MaplibreMap } from "maplibre-gl";
-import { drawArea, SIDE, type Picture } from "./drawArea";
+import { drawArea, type Picture } from "./drawArea";
+import { SIDE } from "./pen";
 
 const PIXELS = 2160;
 

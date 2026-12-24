@@ -3,16 +3,32 @@
  * project and the words. The page and the saved picture both use it, so they
  * always look alike. Drawn on a square of 1080 units.
  */
-import { ICONS } from "./icons";
+import { drawLight, LIGHT } from "./drawLight";
+import { drawLotus, LOTUS } from "./drawLotus";
+import {
+  CREDIT,
+  fit,
+  inLines,
+  KHMER,
+  outside,
+  roundPhoto,
+  SANS,
+  SIDE,
+  sign,
+  sum,
+  write,
+  type Box,
+  type Context,
+} from "./pen";
 import type { Edit, Look } from "./areaLink";
 import type { Kind } from "./mainPlaces";
-
-export const SIDE = 1080;
 
 export interface ShownPlace {
   id: string;
   name: string;
   kind: Kind;
+  /** How far it is, in words. */
+  far: string;
   lat: number;
   lon: number;
   edit?: Edit;
@@ -45,15 +61,20 @@ export interface Picture {
 const TITLE_BOX = { x: 50, y: 30, w: 700, h: 125 };
 const SCRIPT_BOX = { x: 560, y: 110, w: 480, h: 190 };
 const BANNER_BOX = { x: 90, y: 942, w: SIDE - 180, h: 92 };
-const KHMER = /[\u1780-\u17ff]/;
 
-type Words = Pick<Picture, "title" | "script" | "banner">;
-/** Where the circle goes: the banner takes its strip at the bottom. */
-export const frame = ({ banner }: Pick<Words, "banner">) =>
-  banner ? { y: 478, r: 442 } : { y: SIDE / 2, r: 510 };
+type Words = Pick<Picture, "title" | "script" | "banner" | "look">;
+/** Where the circle goes on the picture, and how far the ground is tilted. */
+export function frame({ banner, look }: Pick<Words, "banner" | "look">) {
+  if (look === "lotus") return LOTUS;
+  if (look === "light") return LIGHT;
+  // The banner takes its strip at the bottom.
+  return banner ? { y: 478, r: 442, pitch: 0 } : { y: SIDE / 2, r: 510, pitch: 0 };
+}
 
 /** Whether a sign here would be under the words or the project. */
 export function isCovered(words: Words, x: number, y: number): boolean {
+  // There every name finds its own room.
+  if (words.look === "lotus" || words.look === "light") return false;
   const { y: cy } = frame(words);
   const boxes = [
     { x: SIDE / 2 - 40, y: cy - 90, w: 80, h: 90 },
@@ -70,12 +91,6 @@ export function isCovered(words: Words, x: number, y: number): boolean {
 /** Longitude and latitude to units of the picture. */
 export type Project = (lon: number, lat: number) => [x: number, y: number];
 
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 export type Grip = Box & { id: string };
 
 const INKS = {
@@ -109,7 +124,6 @@ const INKS = {
   },
 } as const;
 
-const SANS = '"Inter", "Kantumruy Pro", "Noto Sans Khmer", system-ui, sans-serif';
 const NAME = `600 23px ${SANS}`;
 const PILL = `700 23px ${SANS}`;
 const RING = `700 22px ${SANS}`;
@@ -118,51 +132,6 @@ export const TITLE_FONT = "Cinzel";
 export const SCRIPT_FONT = "Great Vibes";
 const TITLE = `"${TITLE_FONT}", "Moul", "Kantumruy Pro", Georgia, serif`;
 const SCRIPT = `"${SCRIPT_FONT}", "Moul", "Kantumruy Pro", cursive`;
-
-const overlap = (a: Box, b: Box) =>
-  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
-  Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-const outside = (box: Box) => box.w * box.h - overlap(box, { x: 0, y: 0, w: SIDE, h: SIDE });
-const sum = (box: Box, taken: Box[]) => taken.reduce((all, other) => all + overlap(box, other), 0);
-
-type Context = CanvasRenderingContext2D;
-
-/** At most two lines, broken at the space nearest the middle. */
-function inLines(ctx: Context, text: string, max: number): string[] {
-  if (ctx.measureText(text).width <= max) return [text];
-  const spaces = [...text].flatMap((letter, k) => (letter === " " ? [k] : []));
-  if (!spaces.length) return [text];
-  const half = text.length / 2;
-  const at = spaces.reduce((a, b) => (Math.abs(b - half) < Math.abs(a - half) ? b : a));
-  return [text.slice(0, at), text.slice(at + 1)];
-}
-
-/** Text with a soft edge, readable on streets and water alike. */
-function write(ctx: Context, text: string, x: number, y: number, ink: string, edge: string) {
-  ctx.lineJoin = "round";
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = edge;
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = ink;
-  ctx.fillText(text, x, y);
-}
-
-/** Fills a round frame with a picture, cutting what sticks out. */
-function roundPhoto(ctx: Context, image: HTMLImageElement, x: number, y: number, r: number) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = "rgba(0,0,0,0.45)";
-  ctx.shadowBlur = 14;
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.clip();
-  const scale = (r * 2) / Math.min(image.width, image.height);
-  const [w, h] = [image.width * scale, image.height * scale];
-  ctx.drawImage(image, x - w / 2, y - h / 2, w, h);
-  ctx.restore();
-}
 
 function gold(ctx: Context, box: Box) {
   const shine = ctx.createLinearGradient(box.x, box.y, box.x + box.w, box.y + box.h);
@@ -174,7 +143,26 @@ function gold(ctx: Context, box: Box) {
 
 /** Draws it all and gives back what can be taken hold of. */
 export function drawArea(ctx: Context, picture: Picture, project: Project): Grip[] {
-  const ink = INKS[picture.look];
+  ctx.save();
+  ctx.lineJoin = "round";
+  const { look } = picture;
+  const grips =
+    look === "lotus"
+      ? drawLotus(ctx, picture, project)
+      : look === "light"
+        ? drawLight(ctx, picture, project)
+        : drawClassic(ctx, picture, project, look);
+  ctx.restore();
+  return grips;
+}
+
+function drawClassic(
+  ctx: Context,
+  picture: Picture,
+  project: Project,
+  look: "night" | "day",
+): Grip[] {
+  const ink = INKS[look];
   const grips: Grip[] = [];
   const taken: Box[] = [];
   const spotOf = (lon: number, lat: number, edit?: Edit): [number, number] => {
@@ -208,16 +196,12 @@ export function drawArea(ctx: Context, picture: Picture, project: Project): Grip
   });
 
   // ── Words: measured now, so that places keep clear of them; drawn last ──
-  const size = (text: string, font: (px: number) => string, px: number, max: number) => {
-    ctx.font = font(px);
-    return Math.min(px, (px * max) / Math.max(1, ctx.measureText(text).width));
-  };
   const titleFont = (px: number) => `400 ${px}px ${TITLE}`;
   const scriptFont = (px: number) => `400 ${px}px ${SCRIPT}`;
   const bannerFont = (px: number) => `600 ${px}px ${TITLE}`;
   const title = picture.title;
-  const titlePx = size(title, titleFont, KHMER.test(title) ? 66 : 92, 700);
-  const scriptPx = size(picture.script, scriptFont, KHMER.test(picture.script) ? 82 : 150, 480);
+  const titlePx = fit(ctx, title, titleFont, KHMER.test(title) ? 66 : 92, 700);
+  const scriptPx = fit(ctx, picture.script, scriptFont, KHMER.test(picture.script) ? 82 : 150, 480);
   if (title) taken.push(TITLE_BOX);
   if (picture.script) taken.push(SCRIPT_BOX);
   if (picture.banner) taken.push(BANNER_BOX);
@@ -372,14 +356,7 @@ export function drawArea(ctx: Context, picture: Picture, project: Project): Grip
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = ink.icon;
     ctx.stroke();
-    ctx.save();
-    ctx.translate(x - 11, y - 11);
-    ctx.scale(22 / 24, 22 / 24);
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.stroke(new Path2D(ICONS[place.kind]));
-    ctx.restore();
+    sign(ctx, place.kind, x, y, 22, ink.icon);
   }
   ctx.font = RING;
   ctx.textAlign = "center";
@@ -429,7 +406,7 @@ export function drawArea(ctx: Context, picture: Picture, project: Project): Grip
   // ── The words ──
   ctx.save();
   ctx.textBaseline = "alphabetic";
-  ctx.shadowColor = picture.look === "night" ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.9)";
+  ctx.shadowColor = look === "night" ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.9)";
   ctx.shadowBlur = 12;
   ctx.textAlign = "left";
   ctx.font = titleFont(titlePx);
@@ -462,18 +439,11 @@ export function drawArea(ctx: Context, picture: Picture, project: Project): Grip
     ctx.stroke();
     ctx.fillStyle = "#1d2a44";
     ctx.textAlign = "center";
-    ctx.font = bannerFont(size(picture.banner, bannerFont, 44, w - 120));
+    ctx.font = bannerFont(fit(ctx, picture.banner, bannerFont, 44, w - 120));
     ctx.fillText(picture.banner, SIDE / 2, y + h / 2 + 2);
   }
   ctx.font = `400 15px ${SANS}`;
   ctx.textAlign = "right";
-  write(
-    ctx,
-    "© OpenStreetMap · OpenMapTiles · Overture Maps",
-    SIDE - 14,
-    SIDE - 16,
-    ink.text,
-    ink.shade,
-  );
+  write(ctx, CREDIT, SIDE - 14, SIDE - 16, ink.text, ink.shade);
   return grips;
 }

@@ -148,3 +148,8 @@
     align-self: flex-start;
   }
 }
+
+.area-page .area-looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}

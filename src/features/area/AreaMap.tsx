@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { metresApart } from "./mainPlaces";
-import { drawArea, frame, SIDE, type Grip, type Picture } from "./drawArea";
+import { drawArea, frame, type Grip, type Picture } from "./drawArea";
+import { SIDE } from "./pen";
+import { LOTUS } from "./drawLotus";
 import { groundStyle } from "./ground";
 
 interface AreaMapProps {
@@ -20,7 +22,7 @@ interface AreaMapProps {
 export default function AreaMap(props: AreaMapProps) {
   const { mapRef, picture, radius } = props;
   const { lat, lon } = picture.center;
-  const { y: middle, r } = frame(picture);
+  const { y: middle, r, pitch } = frame(picture);
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);
@@ -73,7 +75,12 @@ export default function AreaMap(props: AreaMapProps) {
       setReady(true);
     });
 
-    map.on("click", ({ lngLat }) => {
+    map.on("click", ({ lngLat, point }) => {
+      // Only where the ground can be seen.
+      const { look } = latest.current.picture;
+      const scale = SIDE / (boxRef.current?.clientWidth || 1);
+      const off = Math.hypot(point.x * scale - SIDE / 2, point.y * scale - LOTUS.y);
+      if (look === "lotus" && off > LOTUS.r) return;
       if (latest.current.placing) latest.current.onPlace({ lat: lngLat.lat, lon: lngLat.lng });
     });
 
@@ -129,9 +136,15 @@ export default function AreaMap(props: AreaMapProps) {
     mapRef.current?.jumpTo({
       center: [lon, lat],
       zoom: Math.log2((side * 360) / (512 * wide)),
-      padding: { top: 0, left: 0, right: 0, bottom: side * (1 - (2 * middle) / SIDE) },
+      pitch,
+      padding: {
+        left: 0,
+        right: 0,
+        top: side * Math.max(0, (2 * middle) / SIDE - 1),
+        bottom: side * Math.max(0, 1 - (2 * middle) / SIDE),
+      },
     });
-  }, [mapRef, lat, lon, radius, middle, r]);
+  }, [mapRef, lat, lon, radius, middle, r, pitch]);
 
   return (
     <div className="area-map" data-ready={ready} data-placing={props.placing}>

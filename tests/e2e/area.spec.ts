@@ -14,8 +14,8 @@ const place = (name: string, category: string, x: number, y: number): Feature =>
   properties: { id: name, "@name": name, basic_category: category, confidence: 1 },
 });
 
-async function open(page: Page) {
-  await page.goto(LINK);
+async function open(page: Page, look = "night") {
+  await page.goto(`${LINK}&look=${look}`);
   await expect(page.locator(".area-map[data-ready=true]")).toBeVisible({ timeout: 25_000 });
 }
 
@@ -115,6 +115,35 @@ test.describe("area map", () => {
     await expect(page.getByRole("button", { name: "Remove the logo" })).toBeVisible();
   });
 
+  for (const look of ["lotus", "light"]) {
+    test(`the ${look} style draws the places and saves a picture @layout`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await open(page, look);
+      await expect(page.getByRole("checkbox", { name: "Central Mall" })).toBeChecked();
+      const before = await picture(page);
+      await page.getByRole("checkbox", { name: "Central Mall" }).uncheck();
+      await expect.poll(() => picture(page)).not.toBe(before);
+      await page.getByRole("checkbox", { name: "City Hospital" }).uncheck();
+      await page.getByLabel("Add a photo of the building").setInputFiles(logo);
+      const saved = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Save picture" }).click();
+      expect((await saved).suggestedFilename()).toBe("area-map.png");
+      expect((await auditTouchSizes(page)).overflowsSideways).toBe(false);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("opens as a lotus, and the style is in the link", async ({ page }) => {
+    await page.goto(LINK);
+    await expect(page.getByRole("button", { name: "Lotus" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await page.getByRole("button", { name: "City of light" }).click();
+    await expect(page).toHaveURL(/look=light/);
+  });
+
   test("a tap places the project, and the map works without the list", async ({ page }) => {
     await page.route("https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/**", (r) =>
       r.abort(),
@@ -125,7 +154,7 @@ test.describe("area map", () => {
     await page.getByRole("button", { name: "Tap the map to place it" }).click();
     await page.locator(".area-map").click({ position: { x: 60, y: 160 } });
     await expect.poll(() => page.url()).not.toBe(before);
-    await page.getByRole("button", { name: "Day" }).click();
+    await page.getByRole("button", { name: "Classic day" }).click();
     await expect(page).toHaveURL(/look=day/);
   });
 

@@ -226,6 +226,9 @@ export function firstChoice(
   places: AreaPlace[],
   spotOf: (place: AreaPlace) => [x: number, y: number] | null,
   most = 18,
+  /** Whether two are too close; names are wide and low. */
+  tooClose = (a: [number, number], b: [number, number]) =>
+    Math.hypot((a[0] - b[0]) / 190, (a[1] - b[1]) / 75) < 1,
 ): Set<string> {
   const chosen = new Map<string, [number, number]>();
   const count = new Map<Kind, number>();
@@ -235,10 +238,7 @@ export function firstChoice(
     if (held >= WEIGHT[place.kind][1]) continue;
     const at = spotOf(place);
     if (!at) continue;
-    // Names are wide and low.
-    const crowded = [...chosen.values()].some(
-      ([x, y]) => Math.hypot((x - at[0]) / 190, (y - at[1]) / 75) < 1,
-    );
+    const crowded = [...chosen.values()].some((other) => tooClose(other, at));
     if (crowded) continue;
     count.set(place.kind, held + 1);
     chosen.set(place.id, at);

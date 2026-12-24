@@ -4,6 +4,24 @@ import type { StyleSpecification } from "maplibre-gl";
 import type { Look } from "./areaLink";
 
 const COLORS = {
+  lotus: {
+    land: "#fff3e4",
+    green: "#e3ebcf",
+    building: "#fbe3d3",
+    water: "#2f8f83",
+    shore: "#1c6f66",
+    small: "#f6cdbb",
+    big: "#e8718f",
+  },
+  light: {
+    land: "#150c22",
+    green: "#1a1630",
+    building: "#251633",
+    water: "#43327f",
+    shore: "#8a6fd0",
+    small: "#8a4a3a",
+    big: "#ffc27a",
+  },
   night: {
     land: "#3a3f58",
     green: "#3b4d56",
@@ -88,8 +106,26 @@ export function groundStyle(look: Look): StyleSpecification {
           "line-blur": 1.5,
         },
       },
+      // At dusk the main streets glow.
+      ...(look === "light"
+        ? [
+            {
+              ...road("glow", BIG, [10, 6, 12, 13, 14, 26, 17, 80], "#ff6a3c"),
+              paint: {
+                ...road("glow", BIG, [10, 6, 12, 13, 14, 26, 17, 80], "#ff6a3c").paint,
+                "line-blur": 14,
+                "line-opacity": 0.45,
+              },
+            },
+          ]
+        : []),
       road("small", SMALL, [11, 0.4, 14, 2.4, 17, 12], color.small),
-      road("big", BIG, [10, 1, 12, 2.6, 14, 6, 17, 24], color.big),
+      road(
+        "big",
+        BIG,
+        look === "light" ? [10, 0.8, 12, 1.6, 14, 3, 17, 10] : [10, 1, 12, 2.6, 14, 6, 17, 24],
+        color.big,
+      ),
     ],
   };
 }

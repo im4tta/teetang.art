@@ -4,7 +4,7 @@ import { parseSpot } from "@/features/shop/shopLink";
 import type { Kind } from "./mainPlaces";
 
 export const RADII = [1, 2, 3, 5] as const;
-export const LOOKS = ["night", "day"] as const;
+export const LOOKS = ["lotus", "light", "night", "day"] as const;
 export type Look = (typeof LOOKS)[number];
 
 export interface Area {
@@ -40,7 +40,7 @@ export function readArea(search: string): Area {
     script: text("w"),
     banner: text("b"),
     radius: RADII.find((km) => km === radius) ?? 3,
-    look: query.get("look") === "day" ? "day" : "night",
+    look: LOOKS.find((look) => look === query.get("look")) ?? "lotus",
   };
 }
 
@@ -48,7 +48,7 @@ export function areaQuery(area: Partial<Area> & { lat: number; lon: number }): s
   const query = new URLSearchParams({ c: `${area.lat.toFixed(6)},${area.lon.toFixed(6)}` });
   for (const [key, field] of TEXTS) if (area[field]) query.set(key, area[field]);
   if (area.radius && area.radius !== 3) query.set("r", String(area.radius));
-  if (area.look === "day") query.set("look", "day");
+  if (area.look && area.look !== "lotus") query.set("look", area.look);
   return `?${query}`;
 }
 

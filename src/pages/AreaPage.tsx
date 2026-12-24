@@ -24,11 +24,12 @@ import {
   frame,
   isCovered,
   SCRIPT_FONT,
-  SIDE,
   TITLE_FONT,
   type Picture,
   type ShownPlace,
 } from "@/features/area/drawArea";
+import { LIGHT_FONT } from "@/features/area/drawLight";
+import { LOTUS_FONT } from "@/features/area/drawLotus";
 import { loadLines, type FoundLine } from "@/features/area/loadLines";
 import { loadPlaces } from "@/features/area/loadPlaces";
 import {
@@ -36,8 +37,10 @@ import {
   KINDS,
   mainPlaces,
   metresApart,
+  type AreaPlace,
   type RawPlace,
 } from "@/features/area/mainPlaces";
+import { SIDE } from "@/features/area/pen";
 import { shrinkPhoto, usePhotos } from "@/features/area/photos";
 import { savePicture } from "@/features/area/savePicture";
 import { plateBounds } from "@/features/plate/geo";
@@ -65,12 +68,14 @@ function useHeadlineFonts() {
         Object.assign(document.createElement("link"), {
           id,
           rel: "stylesheet",
-          href: `https://fonts.googleapis.com/css2?${family(TITLE_FONT)}:wght@400;600;700&${family(SCRIPT_FONT)}&family=Moul&display=swap`,
+          href: `https://fonts.googleapis.com/css2?${family(TITLE_FONT)}:wght@400;600;700&${family(SCRIPT_FONT)}&${family(LOTUS_FONT)}&${family(LIGHT_FONT)}:wght@300;700&family=Moul&display=swap`,
           onload: () => {
-            const wanted = [`400 40px "${TITLE_FONT}"`, `700 40px "${TITLE_FONT}"`].concat(
-              `600 40px "${TITLE_FONT}"`,
+            const wanted = [
+              ...[400, 600, 700].map((weight) => `${weight} 40px "${TITLE_FONT}"`),
+              ...[300, 700].map((weight) => `${weight} 40px "${LIGHT_FONT}"`),
               `40px "${SCRIPT_FONT}"`,
-            );
+              `40px "${LOTUS_FONT}"`,
+            ];
             void Promise.allSettled([
               ...wanted.map((font) => document.fonts.load(font)),
               document.fonts.load('40px "Moul"', "ក"),
@@ -160,18 +165,29 @@ function AreaDesigner() {
     () => (raw ? mainPlaces(raw, { lat, lon }, radius * 1000, lang) : []),
     [raw, lat, lon, radius, lang],
   );
-  const { title, script, banner } = area;
+  const { title, script, banner, look } = area;
   const first = useMemo(() => {
-    const words = { title, script, banner };
+    const words = { title, script, banner, look };
     const { y: middle, r } = frame(words);
     const perMetre = r / (radius * 1000);
-    return firstChoice(offered, (place) => {
+    const spotOf = (place: AreaPlace): [number, number] | null => {
       const east = metresApart(lat, lon, lat, place.lon) * Math.sign(place.lon - lon);
       const north = metresApart(lat, lon, place.lat, lon) * Math.sign(place.lat - lat);
       const [x, y] = [SIDE / 2 + east * perMetre, middle - north * perMetre];
       return isCovered(words, x, y) ? null : [x, y];
-    });
-  }, [offered, lat, lon, radius, title, script, banner]);
+    };
+    if (look === "lotus") {
+      // Petals open all round, so the places had better lie all round too.
+      const angle = ([x, y]: [number, number]) => Math.atan2(y - middle, x - SIDE / 2);
+      return firstChoice(offered, spotOf, 11, (a, b) => {
+        const turn = Math.abs(angle(a) - angle(b));
+        return Math.min(turn, Math.PI * 2 - turn) < 0.17;
+      });
+    }
+    // Stems lift names off the ground, but there is only so much sky.
+    if (look === "light") return firstChoice(offered, spotOf, 10);
+    return firstChoice(offered, spotOf);
+  }, [offered, lat, lon, radius, title, script, banner, look]);
   const all = useMemo(
     () => [
       ...changes.added
@@ -187,7 +203,12 @@ function AreaDesigner() {
     .filter(({ id }) => isOn(id))
     .map((place) => {
       const its = changes.edits[place.id];
-      return { ...place, name: its?.name ?? place.name, edit: its };
+      return {
+        ...place,
+        name: its?.name ?? place.name,
+        far: distanceText(place.metres),
+        edit: its,
+      };
     });
 
   const urls = useMemo(
@@ -284,10 +305,25 @@ function AreaDesigner() {
             onPlace={moveTo}
             onMove={move}
           />
-          <p className="shop-hint">{t(placing ? "area.tap" : "area.drag")}</p>
+          <p className="shop-hint">
+            {t(placing ? "area.tap" : area.look === "lotus" ? "area.petals" : "area.drag")}
+          </p>
         </section>
 
         <section className="shop-panel">
+          <h2>{t("area.look")}</h2>
+          <div className="shop-tabs area-looks" role="group" aria-label={t("area.look")}>
+            {LOOKS.map((look) => (
+              <button
+                key={look}
+                type="button"
+                aria-pressed={area.look === look}
+                onClick={() => change({ look })}
+              >
+                {t(`area.look.${look}`)}
+              </button>
+            ))}
+          </div>
           <h2>{t("area.where")}</h2>
           <PlaceSearch label={t("shop.search")} onFound={moveTo} />
           <button
@@ -342,18 +378,6 @@ function AreaDesigner() {
               />
             </label>
           ))}
-          <div className="shop-tabs" role="group" aria-label={t("area.look")}>
-            {LOOKS.map((look) => (
-              <button
-                key={look}
-                type="button"
-                aria-pressed={area.look === look}
-                onClick={() => change({ look })}
-              >
-                {t(`area.look.${look}`)}
-              </button>
-            ))}
-          </div>
 
           <div className="shop-row">
             <button type="button" className="shop-button" onClick={share}>
