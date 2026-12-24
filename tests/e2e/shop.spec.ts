@@ -17,6 +17,19 @@ test.beforeEach(async ({ page }) => {
         code: "Ok",
         routes: [
           {
+            legs: [
+              {
+                steps: [
+                  { name: "Street 51", distance: 1112, maneuver: { type: "depart" } },
+                  {
+                    name: "Street 154",
+                    distance: 1090,
+                    maneuver: { type: "turn", modifier: "right" },
+                  },
+                  { name: "Street 154", distance: 0, maneuver: { type: "arrive" } },
+                ],
+              },
+            ],
             geometry: {
               coordinates: [
                 [104.92, 11.55],
@@ -54,6 +67,25 @@ test.describe("shop directions", () => {
     const audit = await auditTouchSizes(page);
     expect(audit.overflowsSideways).toBe(false);
     expect(audit.smallInputs).toEqual([]);
+  });
+
+  test("previews the way, naming the streets and the turns @layout", async ({ page }) => {
+    await page.goto(LINK);
+    await page.getByRole("button", { name: "Preview the way" }).click();
+    const said = page.locator(".shop-guide");
+    await expect(said).toContainText("Turn right · Street 154");
+    await expect(said).toContainText("Street 51");
+    await page.getByRole("button", { name: "Drive" }).click();
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save card" })).toBeDisabled();
+    const audit = await auditTouchSizes(page);
+    expect(audit.overflowsSideways).toBe(false);
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(said).toHaveCount(0);
+    // Back to the whole way, with both ends in view.
+    for (const pin of await page.locator(".shop-pin__dot").all())
+      await expect(pin).toBeInViewport();
   });
 
   test("takes a pasted Google Maps link", async ({ page }) => {

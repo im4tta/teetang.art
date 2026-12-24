@@ -1,0 +1,155 @@
+/* Area map: a square picture, with its form below or beside it. */
+
+.area-stage {
+  padding: 0 16px;
+}
+
+.area-map {
+  position: relative;
+  width: 100%;
+  max-width: calc(100dvh - 130px);
+  margin: 0 auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.area-page .area-map__ground {
+  position: absolute;
+  inset: 0;
+}
+
+.area-map__words {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.area-page .area-map[data-placing="true"] .maplibregl-canvas-container {
+  cursor: crosshair;
+}
+
+.area-stage .shop-hint {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.area-page .shop-panel h2 {
+  margin: 10px 0 0;
+  font-size: 16px;
+}
+
+.area-page .shop-panel .shop-search {
+  flex: none;
+}
+
+.area-page .shop-tabs button[aria-pressed="true"],
+.area-page .area-place[aria-pressed="true"] {
+  border-color: var(--plate-accent);
+  box-shadow: inset 0 0 0 1px var(--plate-accent);
+}
+
+.area-page .shop-tabs button {
+  padding: 0 6px;
+}
+
+.area-page .shop-button {
+  flex: 1 0 auto;
+}
+
+.area-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.area-page .shop-row {
+  align-items: flex-end;
+}
+
+.area-photo {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  box-sizing: border-box;
+  border: 1px solid var(--plate-line);
+  border-radius: 12px;
+  background: var(--plate-raised);
+  cursor: pointer;
+}
+
+.area-photo input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.area-photo:focus-within {
+  outline: 3px solid color-mix(in srgb, var(--plate-ink) 55%, transparent);
+}
+
+.area-kind {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.area-kind legend {
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--plate-muted);
+}
+
+.area-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.area-row input[type="checkbox"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  accent-color: var(--plate-accent);
+}
+
+.area-page .area-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--plate-line);
+  border-radius: 10px;
+  background: var(--plate-raised);
+  font-size: 16px;
+}
+
+.area-row span {
+  flex: none;
+  min-width: 48px;
+  font-size: 13px;
+  text-align: right;
+  color: var(--plate-muted);
+}
+
+@media (width >= 900px) {
+  .area-stage {
+    position: sticky;
+    top: 0;
+    flex: 1;
+    align-self: flex-start;
+  }
+}
+
+.area-page .area-looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}

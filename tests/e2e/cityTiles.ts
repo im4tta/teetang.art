@@ -10,14 +10,14 @@ import { bytes, text, uint, varint, zigzag } from "./vectorTiles";
  */
 
 type Properties = Record<string, string | number>;
-interface Feature {
+export interface Feature {
   type: 1 | 2 | 3;
   /** Points in tile units, 0..4096. */
   points: [number, number][];
   properties: Properties;
 }
 
-function layer(name: string, features: Feature[]): number[] {
+export function layer(name: string, features: Feature[]): number[] {
   const keys: string[] = [];
   const values: (string | number)[] = [];
   const index = <T>(list: T[], value: T) => {
@@ -60,9 +60,9 @@ function layer(name: string, features: Feature[]): number[] {
 const BLOCK = 512;
 const steps = Array.from({ length: 9 }, (_, k) => k * BLOCK);
 
-function town(): Record<string, number[]> {
+function town(known: Feature[]): Record<string, number[]> {
   const buildings: Feature[] = [];
-  const places: Feature[] = [];
+  const places: Feature[] = [...known];
   for (let i = 0; i < 8; i++) {
     for (let j = 0; j < 8; j++) {
       const [x, y] = [i * BLOCK + 130, j * BLOCK + 130];
@@ -122,7 +122,8 @@ function archive(tile: number[], zoom: number): Buffer {
   return Buffer.concat([header, directory, metadata, Buffer.from(tile)]);
 }
 
-export async function serveCity(page: Page) {
+/** `known`: places in every tile besides the town's nameless restaurants. */
+export async function serveCity(page: Page, known: Feature[] = []) {
   await serveTiles(page);
   // Trees, people and measured heights come through our own proxy.
   // No city is ready beforehand: the site answers with its page, and the maps are asked instead.
@@ -131,7 +132,10 @@ export async function serveCity(page: Page) {
   );
   await page.route("**/api/raster**", (route) => route.abort());
   const files = Object.fromEntries(
-    Object.entries(town()).map(([set, tile]) => [set, archive(tile, set === "base" ? 13 : 14)]),
+    Object.entries(town(known)).map(([set, tile]) => [
+      set,
+      archive(tile, set === "base" ? 13 : 14),
+    ]),
   );
   await page.route(
     "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/**",

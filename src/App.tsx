@@ -13,6 +13,7 @@ const CityPage = lazy(loadCityPage);
 const ReliefPage = lazy(() => import("@/pages/ReliefPage"));
 const ReliefStudioPage = lazy(() => import("@/pages/ReliefStudioPage"));
 const ShopPage = lazy(() => import("@/pages/ShopPage"));
+const AreaPage = lazy(() => import("@/pages/AreaPage"));
 const TranslationsPage = lazy(() => import("@/pages/TranslationsPage"));
 
 function RouteLoadingFallback({ label = "Opening the editor…" }: { label?: string }) {
@@ -90,6 +91,14 @@ export default function App() {
           element={
             <Suspense fallback={<RouteLoadingFallback label="Opening…" />}>
               <ShopPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/area"
+          element={
+            <Suspense fallback={<RouteLoadingFallback label="Opening…" />}>
+              <AreaPage />
             </Suspense>
           }
         />

@@ -6,7 +6,7 @@ import type { Spot } from "./shopLink";
 /** Streets, names and 3D buildings from OpenFreeMap. */
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 const PHNOM_PENH: [number, number] = [104.9282, 11.5564];
-const TILT = 55;
+export const TILT = 55;
 
 export const SHOP_COLOR = "#d23f31";
 export const FROM_COLOR = "#1a73e8";
@@ -84,6 +84,7 @@ export default function ShopMap(props: ShopMapProps) {
       zoom: start ? 15.5 : 12,
       pitch: handlers.current.tilted ? TILT : 0,
       attributionControl: { compact: true },
+      maxPitch: 75,
       // Kept, so that the card can copy the picture.
       canvasContextAttributes: { preserveDrawingBuffer: true },
     });
