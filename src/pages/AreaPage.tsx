@@ -1,8 +1,8 @@
 /** Area map: a project and the main places around it, as a picture to post. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
-import { Download, ImagePlus, MapPin, Share2, Trash2 } from "lucide-react";
+import { Download, ImagePlus, MapPin, Shapes, Share2, Trash2 } from "lucide-react";
 import Toaster from "@/components/ui/Toaster";
 import { AppProviders } from "@/context/AppProviders";
 import { useI18n } from "@/context/i18n/context";
@@ -36,6 +36,7 @@ import { groupOf, GROUPS, ROMDOUL_FONT } from "@/features/area/drawRomdoul";
 import { loadLines, type FoundLine } from "@/features/area/loadLines";
 import { loadPlaces } from "@/features/area/loadPlaces";
 import {
+  distanceText,
   firstChoice,
   isItself,
   KINDS,
@@ -45,9 +46,12 @@ import {
   type AreaPlace,
   type RawPlace,
 } from "@/features/area/mainPlaces";
-import { SIDE } from "@/features/area/pen";
+import { CREDIT, SIDE } from "@/features/area/pen";
 import { shrinkPhoto, usePhotos } from "@/features/area/photos";
 import { savePicture } from "@/features/area/savePicture";
+import { newId } from "@/features/design/model";
+import { keepDesign } from "@/features/design/store";
+import { overPicture } from "@/features/design/templates";
 import { directionsUrl } from "@/features/shop/shopLink";
 import { plateBounds } from "@/features/plate/geo";
 import PlaceSearch from "@/features/shop/PlaceSearch";
@@ -60,9 +64,6 @@ import "@/styles/shop.css";
 import "@/styles/area.css";
 
 const RINGS: Record<number, number[]> = { 1: [0.5, 1], 2: [1, 2], 3: [1, 2, 3], 5: [1, 2, 5] };
-
-const distanceText = (metres: number) =>
-  metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
 
 /** The headline's fonts, fetched only here. */
 function useHeadlineFonts() {
@@ -119,6 +120,7 @@ function PhotoButton({ label, onPhoto }: { label: string; onPhoto: (file: File) 
 
 function AreaDesigner() {
   const { t, lang, toggleLang } = useI18n();
+  const navigate = useNavigate();
   const [area, setArea] = useState<Area>(() => readArea(window.location.search));
   const [changes, setChanges] = useState<Changes>(() => readChanges(area));
   const [found, setFound] = useState<{ key: string; places: RawPlace[] | null } | null>(null);
@@ -285,6 +287,7 @@ function AreaDesigner() {
     groupText: (group) => t(`area.group.${group}`),
     code: wantsCode ? code : "",
     codeText: t("area.scan"),
+    credit: CREDIT,
     photos,
   };
 
@@ -326,6 +329,25 @@ function AreaDesigner() {
     } catch {
       notify(t("shop.failed"), { tone: "error" });
     } finally {
+      setSaving(false);
+    }
+  };
+
+  const toStudio = async () => {
+    const map = mapRef.current;
+    if (!map) return;
+    setSaving(true);
+    try {
+      // The Studio names the map's makers itself.
+      const blob = await savePicture(map, { ...picture, credit: "" });
+      const photo = await shrinkPhoto(new File([blob], "area.png"), 1800);
+      const id = newId();
+      const about = { lat, lon, radius, place: area.name, title: area.title, line: "" };
+      const design = overPicture(about, photo, name);
+      await keepDesign({ id, at: Date.now(), look: photo, design });
+      navigate(`/design?d=${id}`);
+    } catch {
+      notify(t("shop.failed"), { tone: "error" });
       setSaving(false);
     }
   };
@@ -465,6 +487,9 @@ function AreaDesigner() {
             </button>
           </div>
           <p className="shop-hint">{t("area.linkHint")}</p>
+          <button type="button" className="shop-button" disabled={saving} onClick={toStudio}>
+            <Shapes size={20} /> {t("design.fromArea")}
+          </button>
 
           <h2>
             {t("area.places")} ({shown.length})

@@ -8,7 +8,6 @@ import { drawLight, LIGHT } from "./drawLight";
 import { drawLotus, LOTUS } from "./drawLotus";
 import { drawRomdoul, ROMDOUL, type Group } from "./drawRomdoul";
 import {
-  CREDIT,
   fit,
   inLines,
   KHMER,
@@ -61,6 +60,8 @@ export interface Picture {
   /** The picture of a QR code, and what it is for. */
   code: string;
   codeText: string;
+  /** Whose map it is. Only empty when what it goes into says so itself. */
+  credit: string;
   /** Ready pictures, by data URL. */
   photos: Map<string, HTMLImageElement>;
 }
@@ -467,6 +468,6 @@ function drawClassic(
   }
   ctx.font = `400 15px ${SANS}`;
   ctx.textAlign = "right";
-  write(ctx, CREDIT, SIDE - 14, SIDE - 16, ink.text, ink.shade);
+  write(ctx, picture.credit, SIDE - 14, SIDE - 16, ink.text, ink.shade);
   return grips;
 }

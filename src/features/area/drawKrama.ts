@@ -4,7 +4,6 @@
  */
 import type { Grip, Picture, Project } from "./drawArea";
 import {
-  CREDIT,
   drawCode,
   fit,
   inLines,
@@ -197,7 +196,7 @@ export function drawKrama(ctx: Context, picture: Picture, project: Project): Gri
   ctx.font = `600 13px ${SANS}`;
   ctx.textAlign = "right";
   ctx.textBaseline = "alphabetic";
-  write(ctx, CREDIT, wx + ww - 14, wy + wh - 14, INK, CLOTH);
+  write(ctx, picture.credit, wx + ww - 14, wy + wh - 14, INK, CLOTH);
 
   // The shop: a pin cut from the same cloth.
   ctx.save();

@@ -65,8 +65,12 @@ export const TILES = "https://tiles.openfreemap.org/planet";
 export const BIG = ["motorway", "trunk", "primary", "secondary"];
 const SMALL = ["tertiary", "minor"];
 
-export function groundStyle(look: Look): StyleSpecification {
-  const color = COLORS[look];
+export const groundStyle = (look: Look) => styleOf(COLORS[look], look === "light");
+
+export type Ground = Record<keyof (typeof COLORS)[Look], string>;
+
+/** At dusk the main streets are thin, and glow. */
+export function styleOf(color: Ground, dusk = false): StyleSpecification {
   const road = (id: string, classes: string[], stops: number[], ink: string) => ({
     id,
     type: "line" as const,
@@ -124,8 +128,7 @@ export function groundStyle(look: Look): StyleSpecification {
           "line-blur": 1.5,
         },
       },
-      // At dusk the main streets glow.
-      ...(look === "light"
+      ...(dusk
         ? [
             {
               ...road("glow", BIG, [10, 6, 12, 13, 14, 26, 17, 80], "#ff6a3c"),
@@ -141,7 +144,7 @@ export function groundStyle(look: Look): StyleSpecification {
       road(
         "big",
         BIG,
-        look === "light" ? [10, 0.8, 12, 1.6, 14, 3, 17, 10] : [10, 1, 12, 2.6, 14, 6, 17, 24],
+        dusk ? [10, 0.8, 12, 1.6, 14, 3, 17, 10] : [10, 1, 12, 2.6, 14, 6, 17, 24],
         color.big,
       ),
     ],

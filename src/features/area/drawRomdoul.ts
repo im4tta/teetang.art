@@ -5,7 +5,7 @@
  */
 import type { Grip, Picture, Project, ShownPlace } from "./drawArea";
 import type { Kind } from "./mainPlaces";
-import { CREDIT, drawCode, fit, inLines, KHMER, roundPhoto, SANS, SIDE, type Context } from "./pen";
+import { drawCode, fit, inLines, KHMER, roundPhoto, SANS, SIDE, type Context } from "./pen";
 
 /** The heart: where the map shows through. */
 export const ROMDOUL = { y: 556, r: 172, pitch: 0 };
@@ -399,6 +399,6 @@ export function drawRomdoul(ctx: Context, picture: Picture, project: Project): G
   ctx.font = `400 13px ${SANS}`;
   ctx.textAlign = "right";
   ctx.fillStyle = "rgba(255,246,216,0.8)";
-  ctx.fillText(CREDIT, SIDE - 14, SIDE - 12);
+  ctx.fillText(picture.credit, SIDE - 14, SIDE - 12);
   return [];
 }

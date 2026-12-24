@@ -32,6 +32,7 @@ import {
   Box,
   Layers,
   Palette,
+  Shapes,
   type LucideIcon,
 } from "lucide-react";
 
@@ -45,6 +46,7 @@ function preloadFor(target: EventTarget) {
 
 /** Everything there is to make, each with its picture in /assets/features. */
 const TOOLS = [
+  { to: "/design", picture: "design", Icon: Shapes, fresh: true },
   { to: "/city", picture: "city", Icon: Layers },
   { to: "/create", picture: "poster", Icon: MousePointer2 },
   { to: "/area", picture: "area", Icon: MapPinned, fresh: true },
@@ -490,46 +492,6 @@ function Home() {
                 </Link>
               </div>
             ))}
-          </div>
-
-          {/* Quick Create Buttons */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              flexWrap: "wrap",
-              gap: 12,
-              marginBottom: 32,
-            }}
-          >
-            {[
-              { label: t("home.quick.1"), city: "Phnom Penh", theme: "copper", icon: MapPin },
-              {
-                label: t("home.quick.2"),
-                city: "Phnom Penh",
-                theme: "ruby",
-                icon: Sparkles,
-              },
-              { label: t("home.quick.3"), city: "Kampot", theme: "japanese-ink", icon: Zap },
-              {
-                label: t("home.quick.4"),
-                city: "Phnom Penh",
-                theme: "tonle_sap",
-                icon: MapPin,
-              },
-            ].map((quick, i) => {
-              const Icon = quick.icon;
-              return (
-                <Link
-                  key={i}
-                  to={`/create?city=${encodeURIComponent(quick.city)}&theme=${quick.theme}`}
-                  className="home-btn home-btn-primary"
-                  style={{ padding: "10px 18px", fontSize: 13 }}
-                >
-                  <Icon size={14} /> {quick.label}
-                </Link>
-              );
-            })}
           </div>
         </div>
       </section>

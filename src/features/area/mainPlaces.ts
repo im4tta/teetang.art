@@ -273,3 +273,6 @@ export function rivalKind(
     own.some(({ category }) => KIND_OF.find(([test]) => test.test(category))?.[1] === kind),
   );
 }
+
+export const distanceText = (metres: number) =>
+  metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;

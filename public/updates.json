@@ -9,13 +9,18 @@
       "detailsTitleKm": "ព័ត៌មានលម្អិត"
     },
     "summary": {
-      "title": "Maps for shops, hotels and homes",
-      "titleKm": "ផែនទីសម្រាប់ហាង សណ្ឋាគារ និងផ្ទះ",
-      "image": "/assets/updates/area-map.webp",
-      "link": "/area",
-      "linkLabel": "Make an area map",
-      "linkLabelKm": "បង្កើតផែនទីជុំវិញ",
+      "title": "Design your own map picture",
+      "titleKm": "រចនារូបផែនទីដោយខ្លួនឯង",
+      "image": "/assets/updates/design-studio.webp",
+      "link": "/design",
+      "linkLabel": "Open the Design Studio",
+      "linkLabelKm": "បើកស្ទូឌីយោរចនា",
       "points": [
+        {
+          "type": "new",
+          "text": "Design Studio: start from a template or an empty page and place words, photos, shapes, your own fonts and a real map as you like. Save it as PNG, JPG or PDF.",
+          "km": "ស្ទូឌីយោរចនា៖ ចាប់ផ្តើមពីគំរូ ឬទំព័រទទេ ហើយដាក់ពាក្យ រូបថត រាង ពុម្ពអក្សរផ្ទាល់ខ្លួន និងផែនទីពិត តាមចិត្ត។ រក្សាទុកជា PNG, JPG ឬ PDF។"
+        },
         {
           "type": "new",
           "text": "Area map: put your project on the map with the main places around it, and save a picture to post.",
@@ -23,13 +28,8 @@
         },
         {
           "type": "new",
-          "text": "Six styles, among them the romdoul, our national flower, the lotus and the krama.",
-          "km": "រចនាប័ទ្ម ៦ រួមមានផ្ការំដួល ជាផ្កាជាតិ ផ្កាឈូក និងក្រមា។"
-        },
-        {
-          "type": "new",
-          "text": "A QR code on the picture opens directions to your door.",
-          "km": "កូដ QR លើរូប បើកផ្លូវទៅកាន់ទីតាំងរបស់អ្នក។"
+          "text": "Six area map styles, among them the romdoul, our national flower, and the krama, with a QR code for directions.",
+          "km": "រចនាប័ទ្មផែនទី ៦ រួមមានផ្ការំដួល ជាផ្កាជាតិ និងក្រមា ដែលមានកូដ QR សម្រាប់ផ្លូវ។"
         },
         {
           "type": "new",
