@@ -1,8 +1,8 @@
 /** Area map: a project and the main places around it, as a picture to post. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
-import { Download, ImagePlus, MapPin, Share2, Trash2 } from "lucide-react";
+import { Download, ImagePlus, MapPin, Shapes, Share2, Trash2 } from "lucide-react";
 import Toaster from "@/components/ui/Toaster";
 import { AppProviders } from "@/context/AppProviders";
 import { useI18n } from "@/context/i18n/context";
@@ -15,6 +15,7 @@ import {
   RADII,
   readArea,
   readChanges,
+  WITH_CODE,
   type Area,
   type Changes,
   type Edit,
@@ -28,34 +29,41 @@ import {
   type Picture,
   type ShownPlace,
 } from "@/features/area/drawArea";
+import { KRAMA_FONT } from "@/features/area/drawKrama";
 import { LIGHT_FONT } from "@/features/area/drawLight";
 import { LOTUS_FONT } from "@/features/area/drawLotus";
+import { groupOf, GROUPS, ROMDOUL_FONT } from "@/features/area/drawRomdoul";
 import { loadLines, type FoundLine } from "@/features/area/loadLines";
 import { loadPlaces } from "@/features/area/loadPlaces";
 import {
+  distanceText,
   firstChoice,
+  isItself,
   KINDS,
   mainPlaces,
   metresApart,
+  rivalKind,
   type AreaPlace,
   type RawPlace,
 } from "@/features/area/mainPlaces";
-import { SIDE } from "@/features/area/pen";
+import { CREDIT, SIDE } from "@/features/area/pen";
 import { shrinkPhoto, usePhotos } from "@/features/area/photos";
 import { savePicture } from "@/features/area/savePicture";
+import { newId } from "@/features/design/model";
+import { keepDesign } from "@/features/design/store";
+import { overPicture } from "@/features/design/templates";
+import { directionsUrl } from "@/features/shop/shopLink";
 import { plateBounds } from "@/features/plate/geo";
 import PlaceSearch from "@/features/shop/PlaceSearch";
 import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { notify } from "@/services/notify";
+import { getQrCodeDataUrl } from "@/utils/qrCode";
 import { shareOrCopy } from "@/services/share/shareSheet";
 import "@/styles/plate.css";
 import "@/styles/shop.css";
 import "@/styles/area.css";
 
 const RINGS: Record<number, number[]> = { 1: [0.5, 1], 2: [1, 2], 3: [1, 2, 3], 5: [1, 2, 5] };
-
-const distanceText = (metres: number) =>
-  metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
 
 /** The headline's fonts, fetched only here. */
 function useHeadlineFonts() {
@@ -68,11 +76,13 @@ function useHeadlineFonts() {
         Object.assign(document.createElement("link"), {
           id,
           rel: "stylesheet",
-          href: `https://fonts.googleapis.com/css2?${family(TITLE_FONT)}:wght@400;600;700&${family(SCRIPT_FONT)}&${family(LOTUS_FONT)}&${family(LIGHT_FONT)}:wght@300;700&family=Moul&display=swap`,
+          href: `https://fonts.googleapis.com/css2?${family(TITLE_FONT)}:wght@400;600;700&${family(SCRIPT_FONT)}&${family(LOTUS_FONT)}&${family(LIGHT_FONT)}:wght@300;700&${family(ROMDOUL_FONT)}:wght@600;700&${family(KRAMA_FONT)}&family=Moul&display=swap`,
           onload: () => {
             const wanted = [
               ...[400, 600, 700].map((weight) => `${weight} 40px "${TITLE_FONT}"`),
               ...[300, 700].map((weight) => `${weight} 40px "${LIGHT_FONT}"`),
+              ...[600, 700].map((weight) => `${weight} 40px "${ROMDOUL_FONT}"`),
+              `40px "${KRAMA_FONT}"`,
               `40px "${SCRIPT_FONT}"`,
               `40px "${LOTUS_FONT}"`,
             ];
@@ -110,6 +120,7 @@ function PhotoButton({ label, onPhoto }: { label: string; onPhoto: (file: File) 
 
 function AreaDesigner() {
   const { t, lang, toggleLang } = useI18n();
+  const navigate = useNavigate();
   const [area, setArea] = useState<Area>(() => readArea(window.location.search));
   const [changes, setChanges] = useState<Changes>(() => readChanges(area));
   const [found, setFound] = useState<{ key: string; places: RawPlace[] | null } | null>(null);
@@ -162,11 +173,22 @@ function AreaDesigner() {
   const raw = found?.key === key ? found.places : undefined;
 
   const offered = useMemo(
-    () => (raw ? mainPlaces(raw, { lat, lon }, radius * 1000, lang) : []),
-    [raw, lat, lon, radius, lang],
+    () =>
+      raw
+        ? mainPlaces(raw, { lat, lon }, radius * 1000, lang).filter(
+            (place) => !isItself(place.name, place.metres, area.name),
+          )
+        : [],
+    [raw, lat, lon, radius, lang, area.name],
+  );
+  const rivals = useMemo(
+    () => (raw ? rivalKind(raw, { lat, lon }, area.name) : undefined),
+    [raw, lat, lon, area.name],
   );
   const { title, script, banner, look } = area;
   const first = useMemo(() => {
+    // The rest can still be ticked.
+    const friends = offered.filter(({ kind }) => kind !== rivals);
     const words = { title, script, banner, look };
     const { y: middle, r } = frame(words);
     const perMetre = r / (radius * 1000);
@@ -179,15 +201,29 @@ function AreaDesigner() {
     if (look === "lotus") {
       // Petals open all round, so the places had better lie all round too.
       const angle = ([x, y]: [number, number]) => Math.atan2(y - middle, x - SIDE / 2);
-      return firstChoice(offered, spotOf, 11, (a, b) => {
+      return firstChoice(friends, spotOf, 11, (a, b) => {
         const turn = Math.abs(angle(a) - angle(b));
         return Math.min(turn, Math.PI * 2 - turn) < 0.17;
       });
     }
     // Stems lift names off the ground, but there is only so much sky.
-    if (look === "light") return firstChoice(offered, spotOf, 10);
-    return firstChoice(offered, spotOf);
-  }, [offered, lat, lon, radius, title, script, banner, look]);
+    if (look === "romdoul") {
+      // A few for each petal; numbers need little room.
+      return new Set(
+        GROUPS.flatMap((group) => [
+          ...firstChoice(
+            friends.filter(({ kind }) => groupOf(kind) === group),
+            spotOf,
+            4,
+            (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 14,
+          ),
+        ]),
+      );
+    }
+    if (look === "krama") return firstChoice(friends, spotOf, 9);
+    if (look === "light") return firstChoice(friends, spotOf, 10);
+    return firstChoice(friends, spotOf);
+  }, [offered, rivals, lat, lon, radius, title, script, banner, look]);
   const all = useMemo(
     () => [
       ...changes.added
@@ -211,9 +247,25 @@ function AreaDesigner() {
       };
     });
 
+  const [code, setCode] = useState("");
+  const wantsCode = area.code && WITH_CODE.includes(look);
+  useEffect(() => {
+    if (!wantsCode) return;
+    let cancelled = false;
+    void getQrCodeDataUrl(directionsUrl({ lat, lon }), 480).then((url) => {
+      if (!cancelled) setCode(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsCode, lat, lon]);
+
   const urls = useMemo(
-    () => Object.values(changes.edits).flatMap(({ photo }) => (photo ? [photo] : [])),
-    [changes.edits],
+    () => [
+      ...Object.values(changes.edits).flatMap(({ photo }) => (photo ? [photo] : [])),
+      ...(code ? [code] : []),
+    ],
+    [changes.edits, code],
   );
   const photos = usePhotos(urls);
   const name = area.name.trim() || t("area.defaultName");
@@ -232,6 +284,10 @@ function AreaDesigner() {
     script: area.script,
     banner: area.banner,
     look: area.look,
+    groupText: (group) => t(`area.group.${group}`),
+    code: wantsCode ? code : "",
+    codeText: t("area.scan"),
+    credit: CREDIT,
     photos,
   };
 
@@ -277,6 +333,25 @@ function AreaDesigner() {
     }
   };
 
+  const toStudio = async () => {
+    const map = mapRef.current;
+    if (!map) return;
+    setSaving(true);
+    try {
+      // The Studio names the map's makers itself.
+      const blob = await savePicture(map, { ...picture, credit: "" });
+      const photo = await shrinkPhoto(new File([blob], "area.png"), 1800);
+      const id = newId();
+      const about = { lat, lon, radius, place: area.name, title: area.title, line: "" };
+      const design = overPicture(about, photo, name);
+      await keepDesign({ id, at: Date.now(), look: photo, design });
+      navigate(`/design?d=${id}`);
+    } catch {
+      notify(t("shop.failed"), { tone: "error" });
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="plate-page shop-page area-page">
       <header className="plate-header">
@@ -306,7 +381,15 @@ function AreaDesigner() {
             onMove={move}
           />
           <p className="shop-hint">
-            {t(placing ? "area.tap" : area.look === "lotus" ? "area.petals" : "area.drag")}
+            {t(
+              placing
+                ? "area.tap"
+                : look === "lotus"
+                  ? "area.petals"
+                  : look === "romdoul"
+                    ? "area.groups"
+                    : "area.drag",
+            )}
           </p>
         </section>
 
@@ -324,6 +407,17 @@ function AreaDesigner() {
               </button>
             ))}
           </div>
+          <p className="shop-hint">{t(`area.look.${look}.for`)}</p>
+          {WITH_CODE.includes(look) && (
+            <label className="area-code">
+              <input
+                type="checkbox"
+                checked={area.code}
+                onChange={(event) => change({ code: event.target.checked })}
+              />
+              {t("area.code")}
+            </label>
+          )}
           <h2>{t("area.where")}</h2>
           <PlaceSearch label={t("shop.search")} onFound={moveTo} />
           <button
@@ -393,6 +487,9 @@ function AreaDesigner() {
             </button>
           </div>
           <p className="shop-hint">{t("area.linkHint")}</p>
+          <button type="button" className="shop-button" disabled={saving} onClick={toStudio}>
+            <Shapes size={20} /> {t("design.fromArea")}
+          </button>
 
           <h2>
             {t("area.places")} ({shown.length})

@@ -1,10 +1,11 @@
 /** Small tools the area map's drawings share. */
 import { ICONS } from "./icons";
 import type { Kind } from "./mainPlaces";
+import type { Picture } from "./drawArea";
 
 export const SIDE = 1080;
 export const KHMER = /[\u1780-\u17ff]/;
-export const CREDIT = "© OpenStreetMap · OpenMapTiles · Overture Maps";
+export const CREDIT = "teetang.art · © OpenStreetMap · OpenMapTiles · Overture Maps";
 export const SANS = '"Inter", "Kantumruy Pro", "Noto Sans Khmer", system-ui, sans-serif';
 
 export type Context = CanvasRenderingContext2D;
@@ -82,4 +83,37 @@ export function inLines(ctx: Context, text: string, max: number): string[] {
   const half = text.length / 2;
   const at = spaces.reduce((a, b) => (Math.abs(b - half) < Math.abs(a - half) ? b : a));
   return [text.slice(0, at), text.slice(at + 1)];
+}
+
+/** The code that opens directions, with a line that says so. False when there is none. */
+export function drawCode(
+  ctx: Context,
+  picture: Picture,
+  x: number,
+  y: number,
+  side: number,
+  edge: string,
+  ink: string,
+): boolean {
+  const code = picture.code ? picture.photos.get(picture.code) : undefined;
+  if (!code) return false;
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.roundRect(x, y, side, side, 10);
+  ctx.fill();
+  // Sharp squares are easier to read for a phone.
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(code, x + 3, y + 3, side - 6, side - 6);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  const font = (px: number) => `700 ${px}px ${SANS}`;
+  ctx.font = font(fit(ctx, picture.codeText, font, 17, side + 16));
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = ink;
+  ctx.fillText(picture.codeText, x + side / 2, y + side + 18);
+  ctx.restore();
+  return true;
 }

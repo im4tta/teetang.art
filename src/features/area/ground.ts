@@ -13,6 +13,24 @@ const COLORS = {
     small: "#f6cdbb",
     big: "#e8718f",
   },
+  romdoul: {
+    land: "#fdf5dc",
+    green: "#dbe5bd",
+    building: "#f3e4bf",
+    water: "#6fa79b",
+    shore: "#4c867b",
+    small: "#ecd9a4",
+    big: "#dfa93f",
+  },
+  krama: {
+    land: "#fffaf0",
+    green: "#dde8cb",
+    building: "#f6eadb",
+    water: "#9ccbd8",
+    shore: "#6aa9bb",
+    small: "#efdfcd",
+    big: "#edb9a0",
+  },
   light: {
     land: "#150c22",
     green: "#1a1630",
@@ -47,8 +65,12 @@ export const TILES = "https://tiles.openfreemap.org/planet";
 export const BIG = ["motorway", "trunk", "primary", "secondary"];
 const SMALL = ["tertiary", "minor"];
 
-export function groundStyle(look: Look): StyleSpecification {
-  const color = COLORS[look];
+export const groundStyle = (look: Look) => styleOf(COLORS[look], look === "light");
+
+export type Ground = Record<keyof (typeof COLORS)[Look], string>;
+
+/** At dusk the main streets are thin, and glow. */
+export function styleOf(color: Ground, dusk = false): StyleSpecification {
   const road = (id: string, classes: string[], stops: number[], ink: string) => ({
     id,
     type: "line" as const,
@@ -106,8 +128,7 @@ export function groundStyle(look: Look): StyleSpecification {
           "line-blur": 1.5,
         },
       },
-      // At dusk the main streets glow.
-      ...(look === "light"
+      ...(dusk
         ? [
             {
               ...road("glow", BIG, [10, 6, 12, 13, 14, 26, 17, 80], "#ff6a3c"),
@@ -123,7 +144,7 @@ export function groundStyle(look: Look): StyleSpecification {
       road(
         "big",
         BIG,
-        look === "light" ? [10, 0.8, 12, 1.6, 14, 3, 17, 10] : [10, 1, 12, 2.6, 14, 6, 17, 24],
+        dusk ? [10, 0.8, 12, 1.6, 14, 3, 17, 10] : [10, 1, 12, 2.6, 14, 6, 17, 24],
         color.big,
       ),
     ],

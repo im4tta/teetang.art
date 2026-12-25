@@ -4,7 +4,6 @@
  */
 import type { Grip, Picture, Project } from "./drawArea";
 import {
-  CREDIT,
   fit,
   inLines,
   KHMER,
@@ -324,6 +323,6 @@ export function drawLight(ctx: Context, picture: Picture, project: Project): Gri
   ctx.textAlign = "right";
   ctx.font = `400 13px ${SANS}`;
   ctx.fillStyle = "rgba(255,246,230,0.7)";
-  ctx.fillText(CREDIT, SIDE - 14, SIDE - 12);
+  ctx.fillText(picture.credit, SIDE - 14, SIDE - 12);
   return grips;
 }

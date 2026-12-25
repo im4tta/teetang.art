@@ -49,4 +49,12 @@
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
+  <url>
+    <loc>https://teetang.art/design</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://teetang.art/design?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="km" href="https://teetang.art/design?lang=km"/>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
 </urlset>

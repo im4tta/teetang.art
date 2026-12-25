@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import HomePage from "@/pages/HomePage";
@@ -14,6 +14,7 @@ const ReliefPage = lazy(() => import("@/pages/ReliefPage"));
 const ReliefStudioPage = lazy(() => import("@/pages/ReliefStudioPage"));
 const ShopPage = lazy(() => import("@/pages/ShopPage"));
 const AreaPage = lazy(() => import("@/pages/AreaPage"));
+const DesignPage = lazy(() => import("@/pages/DesignPage"));
 const TranslationsPage = lazy(() => import("@/pages/TranslationsPage"));
 
 function RouteLoadingFallback({ label = "Opening the editor…" }: { label?: string }) {
@@ -25,91 +26,33 @@ function RouteLoadingFallback({ label = "Opening the editor…" }: { label?: str
   );
 }
 
+/** A page fetched when it is first asked for. */
+const opening = (page: ReactNode, label?: string) => (
+  <Suspense fallback={<RouteLoadingFallback label={label} />}>{page}</Suspense>
+);
+
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route
-          path="/create"
-          element={
-            <Suspense fallback={<RouteLoadingFallback />}>
-              <EditorPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/plate"
-          element={
-            <Suspense fallback={<RouteLoadingFallback label="Opening the 3D plate…" />}>
-              <PlatePage />
-            </Suspense>
-          }
-        />
+        <Route path="/create" element={opening(<EditorPage />)} />
+        <Route path="/plate" element={opening(<PlatePage />, "Opening the 3D plate…")} />
         <Route
           path="/plate/embed"
-          element={
-            <Suspense fallback={<RouteLoadingFallback label="Opening the 3D plate…" />}>
-              <PlatePage embed />
-            </Suspense>
-          }
+          element={opening(<PlatePage embed />, "Opening the 3D plate…")}
         />
-        <Route
-          path="/plate/studio"
-          element={
-            <Suspense fallback={<RouteLoadingFallback label="Opening the STL Studio…" />}>
-              <StudioPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/city"
-          element={
-            <Suspense fallback={<RouteLoadingFallback label="Opening City Layers…" />}>
-              <CityPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/relief"
-          element={
-            <Suspense fallback={<RouteLoadingFallback label="Opening the relief map…" />}>
-              <ReliefPage />
-            </Suspense>
-          }
-        />
+        <Route path="/plate/studio" element={opening(<StudioPage />, "Opening the STL Studio…")} />
+        <Route path="/city" element={opening(<CityPage />, "Opening City Layers…")} />
+        <Route path="/relief" element={opening(<ReliefPage />, "Opening the relief map…")} />
         <Route
           path="/relief/studio"
-          element={
-            <Suspense fallback={<RouteLoadingFallback label="Opening the relief Studio…" />}>
-              <ReliefStudioPage />
-            </Suspense>
-          }
+          element={opening(<ReliefStudioPage />, "Opening the relief Studio…")}
         />
-        <Route
-          path="/shop"
-          element={
-            <Suspense fallback={<RouteLoadingFallback label="Opening…" />}>
-              <ShopPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/area"
-          element={
-            <Suspense fallback={<RouteLoadingFallback label="Opening…" />}>
-              <AreaPage />
-            </Suspense>
-          }
-        />
-        <Route
-          path="/translations"
-          element={
-            <Suspense fallback={<RouteLoadingFallback label="Opening…" />}>
-              <TranslationsPage />
-            </Suspense>
-          }
-        />
+        <Route path="/shop" element={opening(<ShopPage />, "Opening…")} />
+        <Route path="/area" element={opening(<AreaPage />, "Opening…")} />
+        <Route path="/design" element={opening(<DesignPage />, "Opening…")} />
+        <Route path="/translations" element={opening(<TranslationsPage />, "Opening…")} />
       </Routes>
       <Analytics />
     </BrowserRouter>

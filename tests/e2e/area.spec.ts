@@ -115,7 +115,7 @@ test.describe("area map", () => {
     await expect(page.getByRole("button", { name: "Remove the logo" })).toBeVisible();
   });
 
-  for (const look of ["lotus", "light"]) {
+  for (const look of ["lotus", "romdoul", "light", "krama"]) {
     test(`the ${look} style draws the places and saves a picture @layout`, async ({ page }) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -133,6 +133,31 @@ test.describe("area map", () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test("a code for directions can be left out, and stays out in the link", async ({ page }) => {
+    await open(page, "krama");
+    const box = page.getByRole("checkbox", { name: "QR code for directions" });
+    await expect(box).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Central Mall" })).toBeChecked();
+    const before = await picture(page);
+    await box.uncheck();
+    await expect(page).toHaveURL(/qr=0/);
+    await expect.poll(() => picture(page)).not.toBe(before);
+    await page.getByRole("button", { name: "Lotus" }).click();
+    await expect(box).toHaveCount(0);
+  });
+
+  test("a project is not its own neighbour, and rivals are off at first", async ({ page }) => {
+    await serveCity(page, [
+      place("Vue Test Hotel", "hotel", 2048, 2060),
+      place("Other Hotel", "hotel", 2900, 2500),
+      place("Central Mall", "shopping_mall", 1300, 2300),
+    ]);
+    await open(page);
+    await expect(page.getByRole("checkbox", { name: "Central Mall" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Vue Test Hotel" })).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: "Other Hotel" })).not.toBeChecked();
+  });
 
   test("opens as a lotus, and the style is in the link", async ({ page }) => {
     await page.goto(LINK);

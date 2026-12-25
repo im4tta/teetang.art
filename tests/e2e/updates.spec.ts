@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { auditTouchSizes, expect, test } from "./fixtures";
 
 test.describe("what's new", () => {
   test("a returning user sees the release notes once, in their language", async ({ page }) => {
@@ -14,7 +14,7 @@ test.describe("what's new", () => {
     // The pop-up waits for the editor and then fetches the notes.
     await expect(modal).toBeVisible({ timeout: 15_000 });
     await expect(modal).toContainText("អ្វីថ្មី");
-    await expect(modal.locator(".updates-try-link").first()).toHaveAttribute("href", "/city");
+    await expect(modal.locator(".updates-try-link").first()).toHaveAttribute("href", "/design");
 
     await modal.getByRole("button", { name: "យល់ហើយ" }).click();
     await expect(modal).toHaveCount(0);
@@ -29,13 +29,40 @@ test.describe("what's new", () => {
     const releases = page.locator("#whats-new .home-whats-new__release");
     await expect(releases).toHaveCount(2);
     for (const [k, version, link] of [
-      [0, "2.7.0", "/city"],
-      [1, "2.6.1", "/city"],
+      [0, "2.8.0", "/design"],
+      [1, "2.7.0", "/city"],
     ] as const) {
       const release = releases.nth(k);
       await expect(release).toHaveAttribute("data-version", version);
       await expect(release.locator(".home-whats-new__list li")).toHaveCount(4);
       await expect(release.locator(".home-whats-new__cta")).toHaveAttribute("href", link);
     }
+  });
+
+  test("every tool is one tap away on the home page @layout", async ({ page }) => {
+    await page.goto("/");
+    const tools = page.locator("#tools a");
+    await expect(tools).toHaveCount(9);
+    const links = await tools.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
+    expect(links.sort()).toEqual([
+      "/area",
+      "/city",
+      "/create",
+      "/design",
+      "/plate",
+      "/plate/studio",
+      "/relief",
+      "/relief/studio",
+      "/shop",
+    ]);
+    for (const picture of await page.locator("#tools img").all()) {
+      await picture.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+    }
+    expect((await auditTouchSizes(page)).overflowsSideways).toBe(false);
+    await page.locator('#tools a[href="/area"]').click();
+    await expect(page).toHaveURL(/\/area/);
   });
 });

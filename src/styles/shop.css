@@ -99,6 +99,11 @@
   box-shadow: inset 0 0 0 1px #1a73e8;
 }
 
+/* On its own in the panel, a button keeps its height. */
+.shop-page .shop-panel > .shop-button {
+  flex: none;
+}
+
 .shop-page .shop-button--main {
   flex: none;
   border-color: transparent;

@@ -3,7 +3,7 @@
  * place, opening towards where that place lies.
  */
 import type { Grip, Picture, Project, ShownPlace } from "./drawArea";
-import { CREDIT, fit, KHMER, roundPhoto, SANS, SIDE, sign, type Context } from "./pen";
+import { fit, KHMER, roundPhoto, SANS, SIDE, sign, type Context } from "./pen";
 
 /** The heart: where the map shows through. */
 export const LOTUS = { y: 606, r: 190, pitch: 0 };
@@ -382,6 +382,6 @@ export function drawLotus(ctx: Context, picture: Picture, project: Project): Gri
   ctx.font = `400 13px ${SANS}`;
   ctx.textAlign = "right";
   ctx.fillStyle = "rgba(255,241,223,0.75)";
-  ctx.fillText(CREDIT, SIDE - 14, SIDE - 12);
+  ctx.fillText(picture.credit, SIDE - 14, SIDE - 12);
   return [];
 }

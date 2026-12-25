@@ -100,7 +100,12 @@ function tidyName(name: string, lang: "en" | "km"): string {
     )
     .map((part) => part.replace(/\s+/g, " ").trim())
     .filter((part) => part.length > 2);
-  return parts.find((part) => wanted.test(part)) ?? parts[0] ?? name.trim();
+  return (
+    parts.find((part) => wanted.test(part)) ??
+    parts.find((part) => LATIN.test(part) || KHMER.test(part)) ??
+    parts[0] ??
+    name.trim()
+  );
 }
 
 const plain = (name: string) =>
@@ -186,7 +191,7 @@ export function mainPlaces(
     const call = callName(name);
     const known = call.length < 4 ? 0 : mentions(call, place);
     // A name only in the other language can still be shown, but not first.
-    const readable = (lang === "km" ? KHMER : LATIN).test(name) || lang === "km" ? 1 : 0.6;
+    const readable = LATIN.test(name) || (lang === "km" && KHMER.test(name)) ? 1 : 0.4;
     const score =
       WEIGHT[kind][0] *
       readable *
@@ -245,3 +250,29 @@ export function firstChoice(
   }
   return new Set(chosen.keys());
 }
+
+/** Whether a place this far off is the project itself, as the open data knows it. */
+export function isItself(its: string, metres: number, mine: string): boolean {
+  const [a, b] = [plain(its), plain(mine)];
+  return metres <= 150 && a.length > 2 && b.length > 2 && (a.includes(b) || b.includes(a));
+}
+
+/** Where people go to one or to another: nobody puts the other on their own map. */
+const RIVALS: Kind[] = ["hotel", "cafe", "mall", "study", "health", "fun"];
+
+/** The kind of place that would send customers elsewhere, if the project is known. */
+export function rivalKind(
+  all: RawPlace[],
+  center: { lat: number; lon: number },
+  name: string,
+): Kind | undefined {
+  const own = all.filter((place) =>
+    isItself(place.name, metresApart(center.lat, center.lon, place.lat, place.lon), name),
+  );
+  return RIVALS.find((kind) =>
+    own.some(({ category }) => KIND_OF.find(([test]) => test.test(category))?.[1] === kind),
+  );
+}
+
+export const distanceText = (metres: number) =>
+  metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;

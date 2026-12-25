@@ -29,6 +29,11 @@ import {
   MapPinned,
   Mountain,
   X,
+  Box,
+  Layers,
+  Palette,
+  Shapes,
+  type LucideIcon,
 } from "lucide-react";
 
 /** Starts loading the page a link leads to as soon as someone points at or focuses it. */
@@ -38,6 +43,24 @@ function preloadFor(target: EventTarget) {
   if (target.closest('a[href^="/plate"]')) preloadPlatePage();
   if (target.closest('a[href^="/city"], .home-search')) preloadCityPage();
 }
+
+/** Everything there is to make, each with its picture in /assets/features. */
+const TOOLS = [
+  { to: "/design", picture: "design", Icon: Shapes, fresh: true },
+  { to: "/city", picture: "city", Icon: Layers },
+  { to: "/create", picture: "poster", Icon: MousePointer2 },
+  { to: "/area", picture: "area", Icon: MapPinned, fresh: true },
+  { to: "/shop", picture: "shop", Icon: Store, fresh: true },
+  { to: "/plate", picture: "plate", Icon: Mountain },
+  { to: "/relief", picture: "relief", Icon: Globe2 },
+  { to: "/plate/studio", picture: "studio", Icon: Box },
+  { to: "/relief/studio", picture: "relief-studio", Icon: Palette },
+] as const satisfies readonly {
+  to: string;
+  picture: string;
+  Icon: LucideIcon;
+  fresh?: boolean;
+}[];
 
 const provincesData = [
   { kh: "ភ្នំពេញ", en: "Phnom Penh" },
@@ -326,6 +349,12 @@ function Home() {
           </button>
 
           <div id="home-navigation" className={`home-nav-menu${isNavOpen ? " is-open" : ""}`}>
+            <a href="#tools" className="home-nav-item" onClick={() => setIsNavOpen(false)}>
+              {t("home.nav.tools")}
+            </a>
+            <a href="#whats-new" className="home-nav-item" onClick={() => setIsNavOpen(false)}>
+              {t("updates.whatsNew")}
+            </a>
             <a href="#studio" className="home-nav-item" onClick={() => setIsNavOpen(false)}>
               {t("home.nav.try")}
             </a>
@@ -359,35 +388,38 @@ function Home() {
           </h1>
           <p className="home-hero-desc">{t("home.lead")}</p>
           <CitySearch />
-          <Link to="/city" className="home-hero-shot" aria-label={t("home.shot")}>
-            <img
-              src="/assets/updates/type-your-city.webp"
-              alt=""
-              width={900}
-              height={585}
-              decoding="async"
-            />
-          </Link>
 
-          <p className="home-more">{t("home.more")}</p>
-          <div className="home-hero-actions">
-            <Link to="/create" className="home-btn home-btn-secondary">
-              <MousePointer2 size={20} />{" "}
-              {draftTitle ? t("home.continue").replace("{name}", draftTitle) : t("home.go.poster")}
-            </Link>
-            <Link to="/plate" className="home-btn home-btn-secondary">
-              <Mountain size={20} /> {t("home.go.plate")}
-            </Link>
-            <Link to="/relief" className="home-btn home-btn-secondary">
-              <Globe2 size={20} /> {t("home.go.relief")}
-            </Link>
-            <Link to="/shop" className="home-btn home-btn-secondary">
-              <Store size={20} /> {t("home.go.shop")}
-            </Link>
-            <Link to="/area" className="home-btn home-btn-secondary">
-              <MapPinned size={20} /> {t("home.go.area")}
-            </Link>
-          </div>
+          <nav id="tools" className="home-tools" aria-labelledby="home-tools-title">
+            <h2 id="home-tools-title" className="home-tools__title">
+              {t("home.tools")}
+            </h2>
+            <ul>
+              {TOOLS.map(({ to, picture, Icon, ...tool }) => (
+                <li key={to}>
+                  <Link to={to} className="home-tool">
+                    <img
+                      src={`/assets/features/${picture}.webp`}
+                      alt=""
+                      width={720}
+                      height={468}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    {"fresh" in tool && (
+                      <span className="home-tool__new">{t("home.tools.new")}</span>
+                    )}
+                    <span className="home-tool__name">
+                      <Icon size={18} aria-hidden="true" />
+                      {picture === "poster" && draftTitle
+                        ? t("home.continue").replace("{name}", draftTitle)
+                        : t(`home.go.${picture}`)}
+                    </span>
+                    <span className="home-tool__text">{t(`home.go.${picture}.text`)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
           <div className="home-badge">
             <span className="home-badge-dot" />
             <span>{t("home.free")}</span>
@@ -460,73 +492,6 @@ function Home() {
                 </Link>
               </div>
             ))}
-          </div>
-
-          {/* Quick Create Buttons */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              flexWrap: "wrap",
-              gap: 12,
-              marginBottom: 32,
-            }}
-          >
-            {[
-              { label: t("home.quick.1"), city: "Phnom Penh", theme: "copper", icon: MapPin },
-              {
-                label: t("home.quick.2"),
-                city: "Phnom Penh",
-                theme: "ruby",
-                icon: Sparkles,
-              },
-              { label: t("home.quick.3"), city: "Kampot", theme: "japanese-ink", icon: Zap },
-              {
-                label: t("home.quick.4"),
-                city: "Phnom Penh",
-                theme: "tonle_sap",
-                icon: MapPin,
-              },
-            ].map((quick, i) => {
-              const Icon = quick.icon;
-              return (
-                <Link
-                  key={i}
-                  to={`/create?city=${encodeURIComponent(quick.city)}&theme=${quick.theme}`}
-                  className="home-btn home-btn-primary"
-                  style={{ padding: "10px 18px", fontSize: 13 }}
-                >
-                  <Icon size={14} /> {quick.label}
-                </Link>
-              );
-            })}
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-            }}
-          >
-            <div
-              className="home-feat-card"
-              style={{ maxWidth: 520, width: "100%", textAlign: "center" }}
-            >
-              <div className="home-feat-icon-box" style={{ margin: "0 auto 20px" }}>
-                <MapIcon size={22} />
-              </div>
-              <h3 className="home-feat-title" style={{ justifyContent: "center" }}>
-                {t("home.start")}
-              </h3>
-              <p className="home-feat-desc">{t("home.start.text")}</p>
-              <Link
-                to="/create"
-                className="home-btn home-btn-primary"
-                style={{ width: "100%", justifyContent: "center", marginTop: 12 }}
-              >
-                <ArrowRight size={18} /> {t("home.start.go")}
-              </Link>
-            </div>
           </div>
         </div>
       </section>
@@ -680,7 +645,12 @@ function Home() {
       <footer className="home-footer">
         <div className="container home-footer-container">
           <div className="home-footer-left">
-            {t("home.footer.made")} · <a href="https://teetang.art">teetang.art</a> · MIT License ·{" "}
+            {t("home.footer.made")} · <a href="https://teetang.art">teetang.art</a> ·{" "}
+            {t("home.footer.built")}{" "}
+            <a href="https://imeta.cam" target="_blank" rel="noreferrer">
+              imeta.cam
+            </a>{" "}
+            · MIT License ·{" "}
             <a href={REPO_URL} target="_blank" rel="noreferrer">
               GitHub
             </a>

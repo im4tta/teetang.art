@@ -446,7 +446,7 @@ test.describe("relief map", () => {
       undefined,
       { timeout: 20_000 },
     );
-    await page.locator('.home-hero-actions a[href="/relief"]').click();
+    await page.locator('#tools a[href="/relief"]').click();
     await expect(page.locator(".relief-canvas")).toHaveAttribute("data-ready", "true", {
       timeout: 30_000,
     });
