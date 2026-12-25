@@ -143,7 +143,11 @@ export default function ShopMap(props: ShopMapProps) {
       center: start ? [start.lon, start.lat] : PHNOM_PENH,
       zoom: start ? 15.5 : 12,
       pitch: handlers.current.tilted ? TILT : 0,
-      attributionControl: { compact: true },
+      attributionControl: {
+        compact: true,
+        customAttribution:
+          'Building heights: <a href="https://sites.research.google/gr/open-buildings/temporal/" target="_blank" rel="noopener">Google Open Buildings</a> (CC BY 4.0)',
+      },
       maxPitch: 85,
       // Kept, so that the card can copy the picture.
       canvasContextAttributes: { preserveDrawingBuffer: true },

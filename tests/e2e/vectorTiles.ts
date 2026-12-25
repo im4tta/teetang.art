@@ -49,6 +49,17 @@ export function buildingTile(
   square: [number, number, number, number],
   heightMetres: number,
 ): Buffer {
+  // Value message: int_value (field 4).
+  return Buffer.from(vectorLayer("building", square, "render_height", [...uint(4, heightMetres)]));
+}
+
+/** One layer with a square that has one property; `value` is its Value message. */
+export function vectorLayer(
+  name: string,
+  square: [number, number, number, number],
+  key: string,
+  value: number[],
+): number[] {
   const geometry = squareGeometry(...square);
   const feature = [
     ...uint(1, 1),
@@ -59,17 +70,15 @@ export function buildingTile(
       geometry.flatMap((value) => varint(value)),
     ),
   ];
-  // Value message: int_value (field 4).
-  const value = [...uint(4, heightMetres)];
   const layer = [
     ...uint(15, 2),
-    ...text(1, "building"),
+    ...text(1, name),
     ...bytes(2, feature),
-    ...text(3, "render_height"),
+    ...text(3, key),
     ...bytes(4, value),
     ...uint(5, 4096),
   ];
-  return Buffer.from(bytes(3, layer));
+  return bytes(3, layer);
 }
 
 /**
