@@ -3,7 +3,7 @@ import { classifyRings, VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
 import { ShapeUtils, Vector2 } from "three";
 import { Kit, PLAIN, WINDOWS } from "./kit";
-import { vihara } from "./landmarks";
+import { vihara } from "./khmer";
 
 /** Metres east and south of the middle the town is built round. */
 type Spot = [x: number, z: number];

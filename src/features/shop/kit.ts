@@ -4,13 +4,16 @@ import {
   BufferGeometry,
   Color,
   ConeGeometry,
+  CylinderGeometry,
   DoubleSide,
   ExtrudeGeometry,
   Float32BufferAttribute,
   LatheGeometry,
   Matrix4,
   MeshLambertMaterial,
+  Quaternion,
   Shape,
+  SphereGeometry,
   Vector2,
   Vector3,
 } from "three";
@@ -22,7 +25,7 @@ export const GLASS = 2;
 
 type Flat = [x: number, y: number];
 /** Metres: x is east, y is up and z is south, before `inside` turns them. */
-type Three = [x: number, y: number, z: number];
+export type Three = [x: number, y: number, z: number];
 
 export class Kit {
   /** Whether lamps shine on it at night. */
@@ -103,6 +106,52 @@ export class Kit {
 
   cone(r: number, high: number, [x, y, z]: Three, colour: string, sides = 8) {
     this.shape(new ConeGeometry(r, high, sides).translate(x, y + high / 2, z), colour);
+  }
+
+  /** An egg of three half-widths round its middle. */
+  ball([rx, ry, rz]: Three, [x, y, z]: Three, colour: string, sides = 12) {
+    const egg = new SphereGeometry(1, sides, Math.ceil(sides * 0.7));
+    this.shape(egg.scale(rx, ry, rz).translate(x, y, z), colour);
+  }
+
+  /** A round bar from one point to another. */
+  bar(from: Three, to: Three, r: number, colour: string, end = r) {
+    const [a, b] = [new Vector3(...from), new Vector3(...to)];
+    const way = b.clone().sub(a);
+    const bar = new CylinderGeometry(end, r, way.length(), 7);
+    bar.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.normalize()));
+    this.shape(bar.translate(...(a.add(b).multiplyScalar(0.5).toArray() as Three)), colour);
+  }
+
+  /** A wall across x with a round-headed way through it. */
+  arch(
+    [wide, high, deep]: Three,
+    [x, y, z]: Three,
+    [gap, rise]: Flat,
+    colour: string,
+    style = PLAIN,
+  ) {
+    const half = gap / 2;
+    const bow = Array.from({ length: 9 }, (_, i): Flat => {
+      const turn = Math.PI * (1 - i / 8);
+      return [x + Math.cos(turn) * half, y + rise - half + Math.sin(turn) * half];
+    });
+    this.inside([0, 0, z], 0, () =>
+      this.slab(
+        [
+          [x - wide / 2, y],
+          [x - half, y],
+          ...bow,
+          [x + half, y],
+          [x + wide / 2, y],
+          [x + wide / 2, y + high],
+          [x - wide / 2, y + high],
+        ],
+        deep,
+        colour,
+        style,
+      ),
+    );
   }
 
   /** An outline of x and y, `deep` long and centred on z. */

@@ -165,10 +165,15 @@ test.describe("shop directions", () => {
       expect(model.boundingBox!.min.y).toBeGreaterThan(-1);
       return Math.round(model.boundingBox!.max.y);
     };
+    // The release note tells how many there are.
+    expect(LANDMARKS).toHaveLength(28);
     expect(height("Independence Monument")).toBe(37);
     expect(height("Vattanac Capital")).toBe(187);
     expect(height("Throne Hall")).toBe(59);
-    for (const { name } of LANDMARKS) expect(height(name)).toBeGreaterThan(20);
+    expect(height("Norodom Sihanouk Memorial")).toBe(27);
+    expect(height("Win-Win Memorial")).toBe(54);
+    // The statues in the provinces are the smallest.
+    for (const { name } of LANDMARKS) expect(height(name)).toBeGreaterThan(8);
 
     const tile = buildingTile([1024, 1024, 1104, 1064], 40);
     const data = tile.buffer.slice(tile.byteOffset, tile.byteOffset + tile.length) as ArrayBuffer;
