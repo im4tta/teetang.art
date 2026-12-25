@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
-import { Download, LocateFixed, MapPinned, Navigation, Share2 } from "lucide-react";
+import { Download, LocateFixed, MapPinned, Navigation, Share2, Undo2 } from "lucide-react";
 import Toaster from "@/components/ui/Toaster";
 import { AppProviders } from "@/context/AppProviders";
 import { useI18n } from "@/context/i18n/context";
@@ -11,15 +11,19 @@ import { drawCard } from "@/features/shop/card";
 import ShopMap, { TILT, type PinKind } from "@/features/shop/ShopMap";
 import {
   directionsUrl,
+  MOST_VIA,
   readShop,
+  SHOP_ICONS,
   shopQuery,
   shopUrl,
   type Shop,
   type Spot,
 } from "@/features/shop/shopLink";
 import PlaceSearch from "@/features/shop/PlaceSearch";
+import RidePicker from "@/features/shop/RidePicker";
 import ShopTour from "@/features/shop/ShopTour";
-import { fetchRoad, measure, type Road } from "@/features/shop/tour";
+import { drawnRoad, fetchRoad, measure, type Point, type Road } from "@/features/shop/tour";
+import { DRAWINGS } from "@/features/design/drawings";
 import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { notify } from "@/services/notify";
 import { shareOrCopy } from "@/services/share/shareSheet";
@@ -41,7 +45,7 @@ const distanceText = (metres: number) =>
 function ShopDirections() {
   const { t, lang, toggleLang } = useI18n();
   const [shop, setShop] = useState<Shop>(() => readShop(window.location.search));
-  const [picking, setPicking] = useState<PinKind>(() => (shop.shop ? "from" : "shop"));
+  const [picking, setPicking] = useState<PinKind | "via">(() => (shop.shop ? "from" : "shop"));
   const [found, setFound] = useState<Way | null>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -56,17 +60,15 @@ function ShopDirections() {
     document.title = `${t("shop.title")} · teetang.art`;
   }, [t]);
 
-  const key = shop.shop && shop.from ? JSON.stringify([shop.from, shop.shop]) : "";
+  const key =
+    shop.shop && shop.from ? JSON.stringify([shop.free, shop.from, ...shop.via, shop.shop]) : "";
   useEffect(() => {
     if (!key) return;
     let cancelled = false;
-    const [start, end] = JSON.parse(key) as [Spot, Spot];
-    const ends: [[number, number], [number, number]] = [
-      [start.lon, start.lat],
-      [end.lon, end.lat],
-    ];
-    void fetchRoad(...ends).then((road) => {
-      if (!cancelled) setFound({ key, points: road?.points ?? ends, road });
+    const [free, ...spots] = JSON.parse(key) as [boolean, ...Spot[]];
+    const stops = spots.map(({ lon, lat }): Point => [lon, lat]);
+    void (free ? Promise.resolve(drawnRoad(stops)) : fetchRoad(stops)).then((road) => {
+      if (!cancelled) setFound({ key, points: road?.points ?? stops, road });
     });
     return () => {
       cancelled = true;
@@ -81,9 +83,15 @@ function ShopDirections() {
   const place = (kind: PinKind, spot: Spot) =>
     change(kind === "shop" ? { shop: spot } : { from: spot });
 
+  const lead = (via: Spot[]) => {
+    if (via.length > MOST_VIA) return notify(t("shop.viaFull"));
+    change({ via });
+  };
+
   const pick = (spot: Spot) => {
     // A touch while the tour plays is not a new pin.
     if (playing) return;
+    if (picking === "via") return lead([...shop.via, spot]);
     place(picking, spot);
     // After the shop comes the landmark.
     if (picking === "shop" && !shop.from) setPicking("from");
@@ -145,7 +153,7 @@ function ShopDirections() {
       </header>
 
       <main className="shop-main">
-        <section className="shop-stage">
+        <section className="shop-stage" data-playing={playing || undefined}>
           <ShopMap
             mapRef={mapRef}
             shop={shop.shop}
@@ -155,13 +163,21 @@ function ShopDirections() {
             way={way?.points ?? NO_WAY}
             straight={way ? !way.road : false}
             tilted={shop.tilted || playing}
+            via={shop.via}
+            locked={playing}
+            icon={shop.icon}
+            viaLabel={t("shop.viaRemove")}
+            onVia={lead}
             onPick={pick}
             onMove={place}
           />
-          {way?.road && (
+          {way?.road && shop.shop && (
             <ShopTour
               mapRef={mapRef}
               road={way.road}
+              shop={shop.shop}
+              ride={shop.ride}
+              onRide={(ride) => change({ ride })}
               shopName={title}
               pitch={shop.tilted ? TILT : 0}
               playing={playing}
@@ -207,7 +223,7 @@ function ShopDirections() {
             {way &&
               (!way.road
                 ? t("shop.noRoad")
-                : `${t("shop.from")} ${fromLabel} · ${distance} ${t("shop.byRoad")}`)}
+                : `${t("shop.from")} ${fromLabel} · ${distance} ${t(shop.free ? "shop.byDrawn" : "shop.byRoad")}`)}
           </p>
 
           <div className="shop-tabs" role="group" aria-label={t("shop.pins")}>
@@ -223,10 +239,58 @@ function ShopDirections() {
                 {shop[kind] && " ✓"}
               </button>
             ))}
+            {key && (
+              <button
+                type="button"
+                data-kind="from"
+                aria-pressed={picking === "via"}
+                onClick={() => setPicking("via")}
+              >
+                {t("shop.route")}
+              </button>
+            )}
           </div>
-          <p className="shop-hint">{t(picking === "shop" ? "shop.tapShop" : "shop.tapFrom")}</p>
+          <p className="shop-hint">
+            {t(
+              picking === "shop"
+                ? "shop.tapShop"
+                : picking === "from"
+                  ? "shop.tapFrom"
+                  : "shop.tapVia",
+            )}
+          </p>
+          {picking === "via" && (
+            <>
+              <label className="shop-check">
+                <input
+                  type="checkbox"
+                  checked={!shop.free}
+                  onChange={(event) => change({ free: !event.target.checked })}
+                />
+                {t("shop.follow")}
+              </label>
+              <div className="shop-row">
+                <button
+                  type="button"
+                  className="shop-button"
+                  disabled={!shop.via.length}
+                  onClick={() => lead(shop.via.slice(0, -1))}
+                >
+                  <Undo2 size={20} /> {t("shop.viaUndo")}
+                </button>
+                <button
+                  type="button"
+                  className="shop-button"
+                  disabled={!shop.via.length}
+                  onClick={() => lead([])}
+                >
+                  {t("shop.viaClear")}
+                </button>
+              </div>
+            </>
+          )}
           <div className="shop-row">
-            <PlaceSearch label={t("shop.search")} onFound={pick} />
+            <PlaceSearch label={t("shop.search")} near={shop.shop ?? shop.from} onFound={pick} />
             <button
               type="button"
               className="plate-icon-btn"
@@ -248,6 +312,27 @@ function ShopDirections() {
               />
             </label>
           ))}
+
+          <div className="shop-choice" role="group" aria-label={t("shop.icon")}>
+            <span>{t("shop.icon")}</span>
+            {SHOP_ICONS.map((icon, index) => (
+              <button
+                key={icon}
+                type="button"
+                aria-label={`${t("shop.icon")} ${index + 1}`}
+                aria-pressed={shop.icon === icon}
+                onClick={() => change({ icon })}
+              >
+                <svg viewBox="0 0 24 24" className="shop-drawing" width={20} height={20}>
+                  <path d={DRAWINGS[icon]} />
+                </svg>
+              </button>
+            ))}
+          </div>
+          <div className="shop-field">
+            <span>{t("shop.ride")}</span>
+            <RidePicker value={shop.ride} onChange={(ride) => change({ ride })} />
+          </div>
 
           <div className="shop-row">
             <button type="button" className="shop-button" disabled={!shop.shop} onClick={share}>

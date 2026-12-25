@@ -45,7 +45,10 @@ function squareGeometry(x0: number, y0: number, x1: number, y1: number): number[
   ];
 }
 
-function buildingTile(square: [number, number, number, number], heightMetres: number): Buffer {
+export function buildingTile(
+  square: [number, number, number, number],
+  heightMetres: number,
+): Buffer {
   const geometry = squareGeometry(...square);
   const feature = [
     ...uint(1, 1),

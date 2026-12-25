@@ -188,6 +188,7 @@ function Start({ onOpen }: { onOpen: (kept: Kept) => void }) {
         <div className="design-about">
           <PlaceSearch
             label={t("shop.search")}
+            near={about}
             onFound={(spot, label) =>
               setAbout({ ...about, ...spot, place: about.place || (label?.split(",")[0] ?? "") })
             }
@@ -757,6 +758,7 @@ function Studio({ kept, onClose }: { kept: Kept; onClose: () => void }) {
               <p className="shop-hint">{t("design.placeHint")}</p>
               <PlaceSearch
                 label={t("shop.search")}
+                near={design}
                 onFound={(spot, label) =>
                   put({ ...spot, near: {}, place: design.place || (label?.split(",")[0] ?? "") })
                 }

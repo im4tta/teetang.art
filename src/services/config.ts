@@ -148,3 +148,5 @@ export const FONT_OPTIONS: FontOption[] = [
   { value: "Merriweather", label: "Merriweather" },
   { value: "Bebas Neue", label: "Bebas Neue" },
 ];
+/** Optional: Google's official map embeds for Street View. Seen by everyone, so lock it to the site. */
+export const GOOGLE_MAPS_KEY = import.meta.env.VITE_GOOGLE_MAPS_KEY ?? "";
