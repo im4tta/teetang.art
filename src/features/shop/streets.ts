@@ -2,6 +2,7 @@
 import { classifyRings, VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
 import { WIDTHS } from "./pave";
+import type { Stop } from "./signals";
 
 type Spot = [x: number, z: number];
 export interface Way {
@@ -12,6 +13,8 @@ export interface Way {
   wide: number;
   kind: string;
   oneWay: boolean;
+  /** Where its traffic waits at a red light. */
+  stops?: Stop[];
 }
 export interface Stand {
   x: number;
@@ -22,7 +25,7 @@ export interface Stand {
   side: number;
 }
 
-const ROAD = 1;
+export const ROAD = 1;
 const BUILT = 2;
 const WET = 4;
 const PATH = 8;
@@ -70,8 +73,8 @@ export function readStreets(tile: ArrayBuffer, place: (x: number, y: number) => 
     const [i, j] = [Math.floor((x - west) / cell), Math.floor((z - north) / cell)];
     return i < 0 || j < 0 || i >= GRID || j >= GRID ? 0 : grid[j * GRID + i]!;
   };
-  const inside = ([x, z]: Spot) =>
-    x >= west && z >= north && x < west + across && z < north + across;
+  const inside = ([x, z]: Spot, more = 0) =>
+    x >= west - more && z >= north - more && x < west + across + more && z < north + across + more;
 
   const ways: Way[] = [];
   for (let n = 0; transportation && n < transportation.length; n++) {
@@ -162,6 +165,7 @@ export function readStreets(tile: ArrayBuffer, place: (x: number, y: number) => 
   return {
     ways,
     at,
+    inside,
     free,
     /** Whether a street is seen from there, looking (dx, dz), before any other house. */
     facesStreet(x: number, z: number, dx: number, dz: number) {

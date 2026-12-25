@@ -28,8 +28,8 @@
         },
         {
           "type": "new",
-          "text": "Streets that look like streets: asphalt, lanes, shopfronts, balconies, lamps, a rippling river, and tuk-tuks and motos on the move.",
-          "km": "ផ្លូវដូចផ្លូវពិត៖ កៅស៊ូ គំនូសផ្លូវ ហាងមុខផ្ទះ យ៉រ ចង្កៀង ទន្លេមានរលក និងតុកតុក ម៉ូតូកំពុងបើកបរ។"
+          "text": "Streets that look like streets: shopfronts, balconies, a rippling river, moving tuk-tuks and motos, and traffic lights exactly where OpenStreetMap has them.",
+          "km": "ផ្លូវដូចផ្លូវពិត៖ ហាងមុខផ្ទះ យ៉រ ទន្លេមានរលក តុកតុក ម៉ូតូកំពុងបើកបរ និងភ្លើងស្តុបនៅត្រង់កន្លែងពិតតាម OpenStreetMap។"
         },
         {
           "type": "fixed",

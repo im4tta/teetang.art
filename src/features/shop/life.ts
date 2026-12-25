@@ -14,7 +14,8 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { Kit, LAMP, type Three } from "./kit";
+import { Kit, LAMP, SHINE, type Three } from "./kit";
+import { lightAt, type placeCrossings, type Post, type Stop } from "./signals";
 import { along, luck, type Stand, type Streets, type Way } from "./streets";
 
 const UP = new Vector3(0, 1, 0);
@@ -203,6 +204,61 @@ const pole = () =>
     kit.box([0.1, 0.12, 1.7], [0, 7.9, 0], "#6f665b");
     kit.box([0.45, 0.6, 0.32], [0.1, 5.4, 0.2], "#8b8f8e");
   });
+/** After the signals of imeta.cam: a mast over the lanes with two heads, and a low one beside. */
+const HEADS: Three[] = [[-0.16, 5.05, -1.7], [-0.16, 5.05, -4.1], [-0.2, 2.5, 0]]; // prettier-ignore
+const signalPost = () =>
+  model((kit) => {
+    kit.bar([0, 0, 0], [0, 6.3, 0], 0.11, "#9aa0a8", 0.08);
+    kit.bar([0, 6.05, 0], [0, 6.2, -4.7], 0.06, "#9aa0a8");
+    for (const [x, y, z] of HEADS) {
+      kit.box([0.04, 1.3, 0.66], [x + 0.14, y - 0.1, z], "#f2c200");
+      kit.box([0.26, 1.1, 0.46], [x, y, z], "#16181c");
+    }
+  });
+/** One colour of all three heads, turned to those who come. */
+const lens = (n: number) =>
+  model((kit) => {
+    for (const [x, y, z] of HEADS) {
+      const at = y + 0.9 - n * 0.35;
+      // Eight-sided, in three bands.
+      const [r, s, face] = [0.15, 0.062, x - 0.14];
+      const bands = [[-r, s, -s, r], [-s, r, s, r], [s, r, r, s]] as const; // prettier-ignore
+      for (const [y1, half1, y2, half2] of bands)
+        kit.quad(
+          [face, at + y1, z - half1],
+          [face, at + y1, z + half1],
+          [face, at + y2, z + half2],
+          [face, at + y2, z - half2],
+          "#ffffff",
+          SHINE,
+        );
+    }
+  });
+const LENSES = [
+  { light: "red", on: "#ff3b2f", off: "#3d0d0b" },
+  { light: "amber", on: "#ffb21f", off: "#3b2a06" },
+  { light: "green", on: "#33f59a", off: "#08301d" },
+] as const;
+
+/** Zebra stripes, and the line to wait behind. */
+export function paintRoad(crossings: ReturnType<typeof placeCrossings>, posts: Post[]) {
+  const kit = new Kit();
+  const bar = (x: number, z: number, turn: number, long: number, wide: number, side: number) => {
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const at = (u: number, v: number): Three => [x + c * u - s * v, 0.08, z + s * u + c * v];
+    kit.quad(
+      at(-long / 2, side - wide / 2),
+      at(long / 2, side - wide / 2),
+      at(long / 2, side + wide / 2),
+      at(-long / 2, side + wide / 2),
+      "#ece7da",
+    );
+  };
+  for (const { x, z, turn, wide } of crossings)
+    for (let v = -wide / 2 + 0.6; v < wide / 2 - 0.2; v += 1.1) bar(x, z, turn, 3, 0.55, v);
+  for (const { x, z, turn } of posts) bar(x, z, turn, 0.4, 3.2, -3.2);
+  return kit.finish();
+}
 const HANGS: [y: number, z: number][] = [[8.05, -0.75], [8.05, 0], [8.05, 0.75], [6.6, 0.15], [6.35, 0.1], [6.1, 0.18]]; // prettier-ignore
 
 const FLEET = ["car", "suv", "tuktuk", "moto"] as const;
@@ -219,13 +275,18 @@ const kindOf = (n: number): Kind =>
 interface Mover {
   way: Way;
   kind: Kind;
+  /** Metres along its way, in its own direction. */
   from: number;
   speed: number;
   aside: number;
   back: boolean;
   colour: string;
   i: number;
+  /** The red light it stands at. */
+  held?: Stop;
 }
+/** Metres a waiting vehicle takes up. */
+const ROOM = { moto: 2.3, tuktuk: 3.8, car: 5.6, suv: 6 };
 
 /** Everything of one tile that stands still. `size` tells how much of it, from 0 to 1. */
 export function furnish(streets: Streets, size: number) {
@@ -300,7 +361,8 @@ export function makeLife(material: Material, eye: { value: Vector3 }) {
     Kind,
     BufferGeometry
   >;
-  const posts = { lamp: lampPost(), pole: pole() };
+  const posts = { lamp: lampPost(), pole: pole(), signal: signalPost() };
+  const lenses = LENSES.map((colours, n) => ({ ...colours, geometry: lens(n) }));
   const pool = new CircleGeometry(7, 20).rotateX(-Math.PI / 2);
   const glow = [1, ...Array<number>(21).fill(0)];
   pool.setAttribute(
@@ -333,7 +395,7 @@ export function makeLife(material: Material, eye: { value: Vector3 }) {
   };
 
   /** The traffic: always the same number of vehicles on the ways of a tile. */
-  const drive = (ways: Way[]): Mover[] =>
+  const populate = (ways: Way[]): Mover[] =>
     ways
       .filter(({ kind, long }) => /trunk|primary|secondary|tertiary|minor/.test(kind) && long > 50)
       .flatMap((way, n) => {
@@ -358,6 +420,31 @@ export function makeLife(material: Material, eye: { value: Vector3 }) {
         });
       });
 
+  /** How far it is along its way now; at a red light it waits behind those already there. */
+  const drive = (mover: Mover, seconds: number, passed: number) => {
+    const { way, back, kind } = mover;
+    const row = kind === "moto" ? "moto" : "other";
+    if (mover.held) {
+      if (lightAt(mover.held.axis, seconds) !== "green") return mover.from;
+      mover.held = undefined;
+    }
+    const next = mover.from + mover.speed * passed;
+    for (const stop of way.stops ?? []) {
+      if (stop.back !== back) continue;
+      if (lightAt(stop.axis, seconds) === "green") {
+        stop.queue[row] = 0;
+        continue;
+      }
+      const line = stop.at - 1.5 - ROOM[kind] / 2 - stop.queue[row];
+      if (mover.from > line || next < line) continue;
+      stop.queue[row] += ROOM[kind];
+      mover.held = stop;
+      return (mover.from = line);
+    }
+    return (mover.from = next % way.long);
+  };
+  let before = 0;
+
   const MOST = 260;
   const fleet = FLEET.map((kind) => {
     const mesh = new InstancedMesh(shapes[kind], material, MOST);
@@ -374,7 +461,9 @@ export function makeLife(material: Material, eye: { value: Vector3 }) {
     pool,
     shine,
     cable,
-    drive,
+    drive: populate,
+    /** The same rule for one vehicle, apart from any picture. */
+    step: drive,
     fleet: fleet.map(({ mesh }) => mesh),
     lines: (geometry: BufferGeometry) => new LineSegments(geometry, cable),
     /** Chooses who is near enough to be seen. */
@@ -391,13 +480,36 @@ export function makeLife(material: Material, eye: { value: Vector3 }) {
         part.mesh.instanceColor!.needsUpdate = true;
       }
     },
+    /** The lights of some signals, to be switched by `turn`. */
+    lights(signals: Post[]) {
+      if (!signals.length) return { meshes: [], turn: () => undefined };
+      const meshes = lenses.map(({ geometry }) => many(geometry, material, signals));
+      let shown = "";
+      return {
+        meshes,
+        turn(seconds: number) {
+          const now = [lightAt(0, seconds), lightAt(1, seconds)] as const;
+          if (shown === now.join()) return;
+          shown = now.join();
+          lenses.forEach(({ light, on, off }, n) => {
+            const [bright, dull] = [new Color(on), new Color(off)];
+            signals.forEach(({ axis }, i) =>
+              meshes[n]!.setColorAt(i, now[axis] === light ? bright : dull),
+            );
+            meshes[n]!.instanceColor!.needsUpdate = true;
+          });
+        },
+      };
+    },
     /** Moves everybody on; `seconds` since any beginning. */
     move(seconds: number) {
+      const passed = Math.min(0.2, Math.max(0, seconds - before));
+      before = seconds;
       const matrix = new Matrix4();
       for (const { mesh, own } of fleet) {
         own.forEach((mover, i) => {
           const { way, back, aside } = mover;
-          const gone = (mover.from + mover.speed * seconds) % way.long;
+          const gone = drive(mover, seconds, passed);
           const spot = along(way, back ? way.long - gone : gone, mover.i);
           mover.i = spot.i;
           const turn = spot.turn + (back ? Math.PI : 0);
@@ -415,6 +527,7 @@ export function makeLife(material: Material, eye: { value: Vector3 }) {
       for (const { mesh } of fleet) mesh.dispose();
       for (const shape of [...Object.values(shapes), ...Object.values(posts), pool])
         shape.dispose();
+      for (const { geometry } of lenses) geometry.dispose();
       shine.dispose();
       cable.dispose();
     },

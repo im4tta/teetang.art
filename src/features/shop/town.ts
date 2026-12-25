@@ -22,8 +22,9 @@ import {
 import { loadHeights } from "./heights";
 import { buildHouses } from "./houses";
 import { Kit, townMaterial } from "./kit";
-import { furnish, makeLife, many, type Mover, type Put } from "./life";
+import { furnish, makeLife, many, paintRoad, type Mover, type Put } from "./life";
 import { LANDMARKS } from "./landmarks";
+import { loadSignals, placeCrossings, placeSignals } from "./signals";
 import { luck, readStreets } from "./streets";
 import { shadeAt, type skyAt } from "./sun";
 import type { Point } from "./tour";
@@ -55,6 +56,7 @@ interface Tile {
   trimmings: Group;
   water: Mesh | null;
   movers: Mover[];
+  lights: ReturnType<ReturnType<typeof makeLife>["lights"]>;
 }
 
 export function addTown(map: maplibregl.Map, from: Point) {
@@ -181,7 +183,7 @@ export function addTown(map: maplibregl.Map, from: Point) {
     tile.water?.geometry.dispose();
     for (const part of [...tile.things.children, ...tile.trimmings.children]) {
       if (part instanceof InstancedMesh) part.dispose();
-      else if (part instanceof LineSegments) part.geometry.dispose();
+      else if (part instanceof LineSegments || part instanceof Mesh) part.geometry.dispose();
     }
   };
   const built = new Set<string>();
@@ -198,12 +200,13 @@ export function addTown(map: maplibregl.Map, from: Point) {
     if (!address) return;
     tiles.set(key, null);
     try {
-      const [answer, heights] = await Promise.all([
+      const [answer, heights, mapped] = await Promise.all([
         fetch(
           address.replace("{z}", String(ZOOM)).replace("{x}", String(x)).replace("{y}", String(y)),
           { signal: stop.signal },
         ),
         loadHeights(x, y, stop.signal),
+        loadSignals(),
       ]);
       if (!answer.ok) throw new Error(`tile-${answer.status}`);
       const data = await answer.arrayBuffer();
@@ -219,6 +222,14 @@ export function addTown(map: maplibregl.Map, from: Point) {
       const trees = plantTrees(data, spot, taken, streets);
       await rest();
       if (gone) return houses.dispose();
+      // Those a little outside also hold up the traffic that is drawn to there.
+      const close = (points: Point[]) => points.map(place).filter((p) => streets.inside(p, 60));
+      const signals = placeSignals(streets, close(mapped.signals)).filter((post) =>
+        streets.inside([post.x, post.z]),
+      );
+      const crossings = placeCrossings(streets, close(mapped.crossings)).filter((crossing) =>
+        streets.inside([crossing.x, crossing.z]),
+      );
       const { lamps, poles, wires, parked } = furnish(streets, small ? 0.5 : 1);
       const avenue = streets.avenue().filter(({ x, z }) => !taken([x, z]));
       const grown = [
@@ -231,7 +242,12 @@ export function addTown(map: maplibregl.Map, from: Point) {
         [kinds[1]!, grown.filter(({ palm }) => palm)],
         [life.posts.lamp, lamps],
         [life.posts.pole, poles],
+        [life.posts.signal, signals],
       );
+      const lights = life.lights(signals);
+      const paint = new Mesh(paintRoad(crossings, signals), material);
+      paint.receiveShadow = true;
+      things.add(paint, ...lights.meshes);
       const trimmings = group(
         true,
         ...(["car", "suv", "tuktuk", "moto"] as const).map((kind): [BufferGeometry, Put[]] => [
@@ -261,6 +277,7 @@ export function addTown(map: maplibregl.Map, from: Point) {
         trimmings,
         water,
         movers: life.drive(streets.ways),
+        lights,
       });
       gather();
       castShadows();
@@ -418,6 +435,7 @@ export function addTown(map: maplibregl.Map, from: Point) {
         mind(now);
         lookFrom();
         life.move(now / 1000);
+        for (const tile of tiles.values()) tile?.lights.turn(now / 1000);
         camera.projectionMatrix = project(args);
         // The map's canvas may have changed its size since; the shadows leave another view behind.
         const { width, height } = map.getCanvas();

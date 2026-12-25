@@ -33,6 +33,8 @@ export const LAMP = 5;
 export const BACK = 6;
 /** Upright bars with nothing between them. */
 export const RAIL = 7;
+/** Shines day and night. */
+export const SHINE = 8;
 
 type Flat = [x: number, y: number];
 /** Metres: x is east, y is up and z is south, before `inside` turns them. */
@@ -272,7 +274,7 @@ export function townMaterial() {
           float fine = 1.0 - smoothstep(0.25, 0.7, fwidth(row));
           float tile = fract(sin(dot(floor(vec2(vFace.x / 0.5, row)), vec2(41.3, 289.1))) * 43758.5);
           diffuseColor.rgb *= 1.0 - fine * (0.2 * (1.0 - smoothstep(0.0, 0.35, fract(row))) + 0.12 * tile);
-        } else if (kind > 0 && kind != 5) {
+        } else if (kind > 0 && kind != 5 && kind != 8) {
           bool glass = kind == 2;
           vec2 at = vFace.xy / (glass ? vec2(2.4, 3.8) : vec2(3.2, 3.4));
           vec2 soft = clamp(fwidth(at), 0.001, 0.5);
@@ -317,7 +319,7 @@ export function townMaterial() {
             ? mix(diffuseColor.rgb * 1.5 + 0.08, tint, pane)
             : mix(diffuseColor.rgb, tint, pane * 0.85);
         }
-        if (kind != 2 && kind != 5 && kind != 7) {
+        if (kind != 2 && kind != 5 && kind != 7 && kind != 8) {
           vec2 skin = kind == 0 ? vSpot.xz + vSpot.y : vec2(vSpot.x + vSpot.z, vSpot.y);
           float near = 1.0 - smoothstep(0.1, 0.9, fwidth(skin.x) + fwidth(skin.y));
           float worn = cloudy(skin * vec2(0.35, 0.16)) * 0.6 + cloudy(skin * 1.7) * 0.4;
@@ -325,13 +327,14 @@ export function townMaterial() {
         }
         // Less of the sky reaches the foot of a wall.
         diffuseColor.rgb *= 0.74 + 0.26 * smoothstep(0.0, 7.0, vSpot.y);
-        if (kind == 5) diffuseColor.rgb = vColor.rgb;`,
+        if (kind == 5 || kind == 8) diffuseColor.rgb = vColor.rgb;`,
       )
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
         totalEmissiveRadiance += vec3(1.0, 0.72, 0.36) * lit * night;
         if (kind == 5) totalEmissiveRadiance += diffuseColor.rgb * night * 1.6;
+        if (kind == 8) totalEmissiveRadiance += diffuseColor.rgb * (0.7 + night);
         // Panes give back the sky, the more the flatter they are looked at.
         vec3 look = normalize(eye - vSpot);
         if (mirror > 0.0) {

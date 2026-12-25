@@ -184,7 +184,7 @@ export default function ShopTour(props: ShopTourProps) {
     // A short way is not rushed and a long one does not drag: 15 to 60 seconds.
     const pace = total / Math.min(60, Math.max(15, total / 25));
     const view = VIEWS[mode];
-    const made = makeScene(map);
+    const made = makeScene(map, mode === "drive");
     scene.current = made;
     made.setTime(live.current.time);
     // The credits fold up to their button, as they do once a map is moved by hand.

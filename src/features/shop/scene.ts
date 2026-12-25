@@ -105,7 +105,7 @@ function drawMoon(context: CanvasRenderingContext2D, x: number, y: number, phase
  * Dresses the map for the hour of the day. `restore` leaves it as it was.
  * MapLibre draws nothing above the horizon, so the sky is a picture behind the map.
  */
-export function makeScene(map: MaplibreMap) {
+export function makeScene(map: MaplibreMap, low = false) {
   const canvas = document.createElement("canvas");
   canvas.className = "shop-sky";
   map.getContainer().prepend(canvas);
@@ -133,6 +133,20 @@ export function makeScene(map: MaplibreMap) {
   for (const id of walls) map.setPaintProperty(id, "fill-extrusion-opacity", 1);
 
   const unpave = pave(map, layers, walls[0] ?? "shop-way-edge");
+  // Along a street its number plates would stand every few metres, and in the way of the signals;
+  // from down there the names written on the asphalt are only streaks.
+  const plates = layers
+    .filter(
+      (layer) =>
+        layer.id.includes("shield") ||
+        (low && layer.type === "symbol" && layer["source-layer"] === "transportation_name"),
+    )
+    .map(({ id }) => id);
+  const showPlates = (shown: boolean) => {
+    for (const id of plates)
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
+  };
+  showPlates(false);
   const clouds = cloudShapes();
 
   let sky: Sky | null = null;
@@ -268,6 +282,7 @@ export function makeScene(map: MaplibreMap) {
       }
       namesFor(false, true);
       unpave();
+      showPlates(true);
     },
   };
 }
