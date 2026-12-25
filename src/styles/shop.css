@@ -15,6 +15,13 @@
 .shop-page .shop-map {
   position: absolute;
   inset: 0;
+  /* Signs and pins stay under the controls, however near they come. */
+  isolation: isolate;
+}
+
+/* Google does not allow Street View beside another map. */
+.shop-map:has(~ .shop-ride-on[data-mode="street"]) {
+  visibility: hidden;
 }
 
 .shop-views {
@@ -163,6 +170,17 @@
   cursor: pointer;
 }
 
+/* Before the first ride a phone shows the page; from then on the tour is all there is. */
+@media (width < 900px) {
+  .shop-stage[data-playing] {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    height: auto;
+    background: #1b1a17;
+  }
+}
+
 .shop-pin {
   display: flex;
   flex-direction: column;
@@ -172,6 +190,9 @@
 }
 
 .shop-pin__label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   max-width: 180px;
   padding: 3px 8px;
   border-radius: 8px;
@@ -198,8 +219,11 @@
   }
 
   .shop-stage {
+    position: sticky;
+    top: 0;
     flex: 1;
-    height: auto;
+    align-self: flex-start;
+    height: calc(100dvh - 65px);
   }
 
   .shop-panel {
@@ -275,4 +299,400 @@
   border-radius: 50%;
   background: #1a73e8;
   box-shadow: 0 0 0 6px rgb(26 115 232 / 30%);
+}
+
+/* While the way is played, a touch looks round and only the shop's own pin stays. */
+.shop-stage[data-playing] .maplibregl-canvas-container {
+  touch-action: none;
+}
+
+.shop-stage[data-playing] .shop-pin[data-kind="from"],
+.shop-stage[data-playing] .shop-via,
+.shop-stage[data-playing] .maplibregl-ctrl-top-right {
+  display: none;
+}
+
+.shop-stage[data-playing] .shop-pin {
+  z-index: 200;
+}
+
+.shop-sky {
+  position: absolute;
+  inset: 0;
+}
+
+.shop-haze {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 26%;
+  translate: 0 -46%;
+  background: linear-gradient(transparent, var(--haze) 46%, transparent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.shop-drawing {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.shop-page .shop-via {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+}
+
+.shop-via i {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 4px solid #1a73e8;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 40%);
+}
+
+/* Boards beside the road, bigger as they come nearer. */
+.shop-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.shop-page .shop-sign button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 170px;
+  padding: 4px 11px 4px 4px;
+  border: 0;
+  border-bottom: 3px solid var(--sign);
+  border-radius: 10px;
+  background: linear-gradient(#fff, #eef0f4);
+  color: #1b1a17;
+  font-family: Inter, "Kantumruy Pro", "Noto Sans Khmer", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  box-shadow:
+    0 2px 0 rgb(0 0 0 / 18%),
+    0 8px 18px rgb(0 0 0 / 30%);
+  cursor: pointer;
+  pointer-events: auto;
+  scale: var(--near);
+  transform-origin: bottom;
+  animation: shop-sign 0.45s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.shop-sign__badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--sign);
+  color: #fff;
+}
+
+.shop-sign__name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.shop-sign__pole {
+  width: 3px;
+  height: var(--pole);
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff, #8d94a3);
+  box-shadow: 0 0 3px rgb(0 0 0 / 35%);
+}
+
+.shop-sign__pole::after {
+  content: "";
+  display: block;
+  width: 13px;
+  height: 5px;
+  margin: calc(var(--pole) - 3px) 0 0 -5px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 35%);
+}
+
+@keyframes shop-sign {
+  from {
+    opacity: 0;
+    transform: translateY(30px) rotateX(70deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-page .shop-sign button {
+    animation: none;
+  }
+}
+
+.shop-mini,
+.shop-street__map {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  overflow: hidden;
+  border: 2px solid #fff;
+  border-radius: 14px;
+  background: #e8e4dc;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+}
+
+.shop-mini {
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+}
+
+.shop-mini > div {
+  position: absolute;
+  inset: 0;
+}
+
+.shop-mini svg {
+  position: absolute;
+  inset: calc(50% - 20px);
+  width: 40px;
+  height: 40px;
+}
+
+.shop-street {
+  position: absolute;
+  inset: 0;
+  background: #1b1a17;
+}
+
+.shop-street__view {
+  position: absolute;
+  inset: 0;
+}
+
+.shop-street iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.shop-street iframe[data-waiting] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shop-street__map {
+  width: 150px;
+  height: 130px;
+}
+
+.shop-street__steps {
+  position: absolute;
+  right: 10px;
+  bottom: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shop-page .shop-street__steps > *,
+.shop-page .shop-settings button,
+.shop-page .shop-place > :not(strong) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: #1b1a17;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  cursor: pointer;
+}
+
+.shop-page .shop-place {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 170px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 460px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgb(27 26 23 / 92%);
+  color: #fff;
+}
+
+.shop-place strong {
+  flex: 1 1 100%;
+  font-size: 17px;
+}
+
+.shop-page .shop-settings {
+  position: absolute;
+  left: 10px;
+  bottom: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(330px, calc(100% - 20px));
+  max-height: calc(100% - 190px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgb(27 26 23 / 94%);
+  color: #fff;
+}
+
+.shop-settings__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shop-settings__row strong {
+  flex: 1;
+}
+
+.shop-page .shop-settings button[aria-pressed="true"],
+.shop-page .shop-choice button[aria-pressed="true"] {
+  background: #f5c542;
+  color: #1b1a17;
+}
+
+.shop-settings input[type="range"],
+.shop-tour__line {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: #f5c542;
+  cursor: pointer;
+}
+
+.shop-settings__slide {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  font-size: 14px;
+}
+
+.shop-settings__check,
+.shop-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.shop-settings__check input,
+.shop-check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: #f5c542;
+}
+
+.shop-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shop-choice > span {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+
+.shop-page .shop-choice button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 1px solid var(--plate-line);
+  border-radius: 12px;
+  background: var(--plate-raised);
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shop-page .shop-settings .shop-choice button {
+  background: #3a3832;
+  color: #fff;
+}
+
+.shop-page .shop-settings .shop-choice button[aria-pressed="true"] {
+  background: #f5c542;
+  color: #1b1a17;
+}
+
+.shop-page .shop-tour--on {
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  padding: 2px 10px 10px;
+  border-radius: 16px;
+  background: rgb(27 26 23 / 78%);
+}
+
+.shop-stage[data-playing] .maplibregl-ctrl-bottom-right {
+  bottom: 176px;
+}
+
+.shop-page .shop-guide {
+  top: 10px;
+  right: 124px;
+}
+
+@media (width >= 900px) {
+  .shop-mini,
+  .shop-street__map {
+    width: 200px;
+    height: 170px;
+  }
+
+  .shop-page .shop-guide {
+    right: 230px;
+  }
+
+  .shop-page .shop-tour--on {
+    right: auto;
+    width: min(620px, calc(100% - 20px));
+    box-sizing: border-box;
+  }
+
+  .shop-stage[data-playing] .maplibregl-ctrl-bottom-right {
+    bottom: 0;
+  }
 }

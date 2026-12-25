@@ -11,6 +11,7 @@ interface ImportMetaEnv {
   readonly VITE_SOCIAL_INSTAGRAM?: string;
   readonly VITE_ABA_ACCOUNT?: string;
   readonly VITE_APP_CREDIT_URL?: string;
+  readonly VITE_GOOGLE_MAPS_KEY?: string;
 }
 
 interface ImportMeta {

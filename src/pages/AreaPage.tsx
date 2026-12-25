@@ -419,7 +419,7 @@ function AreaDesigner() {
             </label>
           )}
           <h2>{t("area.where")}</h2>
-          <PlaceSearch label={t("shop.search")} onFound={moveTo} />
+          <PlaceSearch label={t("shop.search")} near={{ lat, lon }} onFound={moveTo} />
           <button
             type="button"
             className="shop-button area-place"
@@ -496,6 +496,7 @@ function AreaDesigner() {
           </h2>
           <PlaceSearch
             label={t("area.add")}
+            near={{ lat, lon }}
             onFound={(spot, label) => {
               if (metresApart(lat, lon, spot.lat, spot.lon) > radius * 1000) {
                 notify(t("area.tooFar"), { tone: "error" });
