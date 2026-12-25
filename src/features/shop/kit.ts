@@ -18,10 +18,15 @@ import {
   Vector3,
 } from "three";
 
-/** What is drawn on a wall: nothing, the windows of a house, or the panes of a glass tower. */
+/**
+ * What is drawn on a face: nothing, windows, the panes of a glass tower, a house with shutters
+ * on the street and ledges above, or the rows of a tiled roof.
+ */
 export const PLAIN = 0;
 export const WINDOWS = 1;
 export const GLASS = 2;
+export const HOUSE = 3;
+export const TILED = 4;
 
 type Flat = [x: number, y: number];
 /** Metres: x is east, y is up and z is south, before `inside` turns them. */
@@ -215,13 +220,20 @@ export function townMaterial() {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.night = night;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 face;\nvarying vec3 vFace;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFace = face;");
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute vec3 face;\nvarying vec3 vFace;\nvarying float vHigh;",
+      )
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvFace = face;\nvHigh = (modelMatrix * vec4(position, 1.0)).y;",
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
         varying vec3 vFace;
+        varying float vHigh;
         uniform float night;
         float pane = 0.0;
         float lit = 0.0;
@@ -232,8 +244,15 @@ export function townMaterial() {
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-        if (vFace.z > 0.5) {
-          bool glass = vFace.z > 1.5;
+        int kind = int(vFace.z + 0.1);
+        if (kind == 4) {
+          // Rows of tiles, each with its shaded foot.
+          float row = vFace.y / 0.55;
+          float fine = 1.0 - smoothstep(0.25, 0.7, fwidth(row));
+          float tile = fract(sin(dot(floor(vec2(vFace.x / 0.5, row)), vec2(41.3, 289.1))) * 43758.5);
+          diffuseColor.rgb *= 1.0 - fine * (0.2 * (1.0 - smoothstep(0.0, 0.35, fract(row))) + 0.12 * tile);
+        } else if (kind > 0) {
+          bool glass = kind == 2;
           vec2 at = vFace.xy / (glass ? vec2(2.4, 3.8) : vec2(3.2, 3.4));
           vec2 soft = clamp(fwidth(at), 0.001, 0.5);
           vec2 gap = glass ? vec2(0.05, 0.1) : vec2(0.24, at.y < 1.0 ? 0.12 : 0.24);
@@ -243,11 +262,34 @@ export function townMaterial() {
           pane = mix(pane, glass ? 0.7 : 0.25, far);
           float luck = fract(sin(dot(floor(at), vec2(12.9898, 78.233))) * 43758.5453);
           lit = pane * mix(step(glass ? 0.6 : 0.5, luck), 0.35, far);
+          if (kind == 3) {
+            // Rain leaves its streaks, and every floor has a ledge with its shadow.
+            float streak = sin(vFace.x * 1.7 + sin(vFace.x * 5.1)) * 0.5 + 0.5;
+            diffuseColor.rgb *= 1.0 - 0.1 * streak * (1.0 - far);
+            float rise = fract(at.y);
+            float ledge = 1.0 - smoothstep(0.05, 0.05 + soft.y, rise);
+            float under = smoothstep(0.9 - soft.y, 0.96, rise);
+            diffuseColor.rgb *= 1.0 + (0.14 * ledge - 0.2 * under) * (1.0 - far);
+            if (at.y < 1.0 && at.y > 0.0) {
+              // Metal shutters on the street, some of them open.
+              float door = side(fract(at.x), 0.08, soft.x) * (1.0 - smoothstep(0.78, 0.78 + soft.y, at.y));
+              float ribs = 0.9 + 0.1 * sin(at.y * 80.0) * (1.0 - smoothstep(0.02, 0.06, soft.y));
+              vec3 metal = luck < 0.35 ? vec3(0.1, 0.11, 0.12) : luck < 0.6 ? vec3(0.42, 0.46, 0.48)
+                : luck < 0.8 ? vec3(0.16, 0.3, 0.42) : vec3(0.2, 0.36, 0.28);
+              diffuseColor.rgb = mix(diffuseColor.rgb, metal * ribs, door * mix(1.0, 0.6, far));
+              lit = door * step(luck, 0.35) * (1.0 - far * 0.5);
+              pane = 0.0;
+            }
+          }
+          // Glass shows more of the sky the higher it is.
+          if (glass) diffuseColor.rgb *= 0.86 + 0.3 * smoothstep(0.0, 90.0, vHigh);
           vec3 tint = glass ? diffuseColor.rgb * (0.75 + luck * 0.35) : vec3(0.1, 0.16, 0.2);
           diffuseColor.rgb = glass
             ? mix(diffuseColor.rgb * 1.5 + 0.08, tint, pane)
             : mix(diffuseColor.rgb, tint, pane * 0.85);
-        }`,
+        }
+        // Less of the sky reaches the foot of a wall.
+        diffuseColor.rgb *= 0.74 + 0.26 * smoothstep(0.0, 7.0, vHigh);`,
       )
       .replace(
         "#include <emissivemap_fragment>",

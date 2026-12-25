@@ -2,7 +2,8 @@
 import { classifyRings, VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
 import { ShapeUtils, Vector2 } from "three";
-import { Kit, PLAIN, WINDOWS } from "./kit";
+import type { Heights } from "./heights";
+import { HOUSE, Kit, PLAIN, TILED, WINDOWS } from "./kit";
 import { vihara } from "./khmer";
 
 /** Metres east and south of the middle the town is built round. */
@@ -47,7 +48,7 @@ function oblong(ring: Spot[]): Spot[] | null {
   return apart(a, b) >= apart(b, c) ? [a, b, c, d] : [b, c, d, a];
 }
 
-function walls(kit: Kit, ring: Spot[], from: number, to: number, colour: string) {
+function walls(kit: Kit, ring: Spot[], from: number, to: number, colour: string, style: number) {
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length]!;
     const long = apart(a, b);
@@ -61,7 +62,7 @@ function walls(kit: Kit, ring: Spot[], from: number, to: number, colour: string)
       [b[0], to, b[1]],
       [a[0], to, a[1]],
       colour,
-      count ? WINDOWS : PLAIN,
+      count ? style : PLAIN,
       [
         [0, from],
         [end, from],
@@ -75,7 +76,12 @@ function walls(kit: Kit, ring: Spot[], from: number, to: number, colour: string)
 function house(
   kit: Kit,
   rings: Spot[][],
-  { known, base, colour }: { known: number; base: number; colour?: string },
+  {
+    known,
+    measured,
+    base,
+    colour,
+  }: { known: number; measured: number; base: number; colour?: string },
   worship: Spot[],
 ) {
   const [ring] = rings as [Spot[]];
@@ -98,12 +104,14 @@ function house(
     });
     return;
   }
-  // Most are two to four storeys; the open data seldom says.
+  // The map seldom says how high; then it is as measured from above, or else likely.
   const storeys =
     area < 60 ? 1 + luck(at, 1) * 2 : area < 1500 ? 2 + luck(at, 1) * 3 : 2 + luck(at, 1);
-  const high = known === UNKNOWN ? Math.floor(storeys) * 3.4 : known;
+  const floors = measured ? Math.max(1, Math.round(measured / 3.4)) : Math.floor(storeys);
+  const high = known === UNKNOWN ? floors * 3.4 : known;
   const paint = colour ?? pick(WALLS, luck(at, 2));
-  for (const each of rings) walls(kit, each, base, high, paint);
+  for (const each of rings)
+    walls(kit, each, base, high, paint, colour || high > 28 ? WINDOWS : HOUSE);
 
   if (!colour && four && high < 15 && wide > 4 && area < 700 && luck(at, 3) < 0.65) {
     const [a, b, c, d] = four as [Spot, Spot, Spot, Spot];
@@ -121,10 +129,18 @@ function house(
       high,
       z + (z - at[1]) * 0.05,
     ];
-    kit.quad(eave(a), eave(b), far, near, roof);
-    kit.quad(eave(c), eave(d), near, far, roof);
-    kit.triangle([eave(b), eave(c), far], cut ? roof : paint);
-    kit.triangle([eave(d), eave(a), near], cut ? roof : paint);
+    const slope = Math.hypot(wide / 2, top - high);
+    const marks: [number, number][] = [
+      [0, 0],
+      [long, 0],
+      [long, slope],
+      [0, slope],
+    ];
+    kit.quad(eave(a), eave(b), far, near, roof, TILED, marks);
+    kit.quad(eave(c), eave(d), near, far, roof, TILED, marks);
+    const end = [marks[0]!, [wide, 0], [wide / 2, slope]] as [number, number][];
+    kit.triangle([eave(b), eave(c), far], cut ? roof : paint, cut ? TILED : PLAIN, end);
+    kit.triangle([eave(d), eave(a), near], cut ? roof : paint, cut ? TILED : PLAIN, end);
     return;
   }
 
@@ -170,6 +186,19 @@ function house(
   }
 }
 
+/** The middle one of the heights measured over a house. */
+function measure(ring: { x: number; y: number }[], extent: number, heights: Heights) {
+  const [mx, my] = [0, 1].map(
+    (k) => ring.slice(0, -1).reduce((sum, p) => sum + (k ? p.y : p.x), 0) / (ring.length - 1),
+  ) as [number, number];
+  const found = [{ x: mx, y: my }, ...ring.slice(0, -1)]
+    // Corners are half drawn in, off the street and the neighbour.
+    .map((p) => heights((p.x + (mx - p.x) / 2) / extent, (p.y + (my - p.y) / 2) / extent))
+    .filter(Boolean)
+    .sort((a, b) => a - b);
+  return found[Math.floor(found.length / 2)] ?? 0;
+}
+
 /** Milliseconds of building at a time, so that the ride goes on smoothly meanwhile. */
 const SLICE = 8;
 
@@ -178,6 +207,7 @@ export async function buildHouses(
   tile: ArrayBuffer,
   place: (x: number, y: number) => Spot,
   taken: (spot: Spot) => boolean,
+  heights?: Heights,
 ) {
   const { layers } = new VectorTile(new Pbf(tile));
   const kit = new Kit();
@@ -213,6 +243,7 @@ export async function buildHouses(
         rings,
         {
           known: Number(render_height) || UNKNOWN,
+          measured: heights ? measure(polygon[0]!, building.extent, heights) : 0,
           base: Number(render_min_height) || 0,
           // Seldom told, and then of old stone more than of paint.
           ...(/^#[0-9a-f]{6}$/i.test(String(colour)) && { colour: String(colour) }),

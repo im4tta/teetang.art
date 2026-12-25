@@ -1,10 +1,13 @@
+import { readFile } from "node:fs/promises";
+import { gunzipSync } from "node:zlib";
 import { buildHouses } from "../../src/features/shop/houses";
 import { Kit } from "../../src/features/shop/kit";
 import { LANDMARKS } from "../../src/features/shop/landmarks";
 import { plusCodeSpot, readPlusCode } from "../../src/features/shop/plusCode";
 import { shadeAt, skyAt } from "../../src/features/shop/sun";
+import { plantTrees } from "../../src/features/shop/trees";
 import { auditTouchSizes, expect, test } from "./fixtures";
-import { buildingTile } from "./vectorTiles";
+import { buildingTile, text, vectorLayer } from "./vectorTiles";
 
 /** A bare map style and a road with one bend, in place of the real services. */
 test.beforeEach(async ({ page }) => {
@@ -156,6 +159,32 @@ test.describe("shop directions", () => {
     await expect(page.getByRole("button", { name: "Save card" })).toBeEnabled();
   });
 
+  test("measured heights are there for the middle of Phnom Penh", async () => {
+    const file = await readFile("public/heights/12967-7662.bin");
+    const heights = gunzipSync(file);
+    expect(heights).toHaveLength(256 * 256);
+    expect(Math.max(...heights)).toBeGreaterThan(60);
+  });
+
+  test("trees grow in a park, but not on its houses", () => {
+    const layer = (name: string, square: [number, number, number, number], kind?: string) =>
+      vectorLayer(name, square, "class", text(1, kind ?? "house"));
+    const tile = Buffer.from([
+      ...layer("landcover", [0, 0, 1024, 1024], "grass"),
+      ...layer("building", [0, 0, 512, 1024]),
+    ]);
+    const data = tile.buffer.slice(tile.byteOffset, tile.byteOffset + tile.length) as ArrayBuffer;
+    const place = (x: number, y: number): [number, number] => [x * 2400, y * 2400];
+    const trees = plantTrees(data, place, () => false);
+    expect(trees.length).toBeGreaterThan(100);
+    for (const { x, z } of trees) {
+      expect(x).toBeGreaterThan(300);
+      expect(x).toBeLessThan(600);
+      expect(z).toBeLessThan(600);
+    }
+    expect(plantTrees(data, place, () => true)).toHaveLength(0);
+  });
+
   test("landmarks are as tall as the real ones, and houses stand on their outlines", async () => {
     const height = (name: string) => {
       const kit = new Kit();
@@ -184,6 +213,18 @@ test.describe("shop directions", () => {
     expect([min.x, max.x, min.z, max.z].map(Math.round)).toEqual([600, 647, 600, 623]);
     expect(max.y).toBeGreaterThanOrEqual(40);
     // A landmark takes the place of the houses on the map.
+    // One whose height the map does not know is as high as it was measured: five floors.
+    const unknown = buildingTile([1024, 1024, 1104, 1064], 5);
+    const measured = await buildHouses(
+      unknown.buffer.slice(unknown.byteOffset, unknown.byteOffset + unknown.length) as ArrayBuffer,
+      place,
+      () => false,
+      () => 17,
+    );
+    measured.computeBoundingBox();
+    expect(measured.boundingBox!.max.y).toBeGreaterThanOrEqual(17);
+    expect(measured.boundingBox!.max.y).toBeLessThan(26);
+
     const none = await buildHouses(data, place, () => true);
     expect(none.getAttribute("position").count).toBe(0);
   });
