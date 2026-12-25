@@ -1,19 +1,20 @@
 /** Real-looking houses and landmarks round the way, in place of the map's plain blocks. */
 import maplibregl from "maplibre-gl";
 import {
-  AmbientLight,
   Camera,
   Color,
   DirectionalLight,
   Group,
+  HemisphereLight,
   InstancedMesh,
+  LineSegments,
   Matrix4,
   Mesh,
   PCFShadowMap,
   PlaneGeometry,
-  Quaternion,
   Scene,
   ShadowMaterial,
+  Vector2,
   Vector3,
   WebGLRenderer,
   type BufferGeometry,
@@ -21,12 +22,16 @@ import {
 import { loadHeights } from "./heights";
 import { buildHouses } from "./houses";
 import { Kit, townMaterial } from "./kit";
+import { furnish, makeLife, many, type Mover, type Put } from "./life";
 import { LANDMARKS } from "./landmarks";
-import type { skyAt } from "./sun";
+import { luck, readStreets } from "./streets";
+import { shadeAt, type skyAt } from "./sun";
 import type { Point } from "./tour";
-import { broadTree, plantTrees, sugarPalm, type Tree } from "./trees";
+import { broadTree, plantTrees, sugarPalm } from "./trees";
+import { seen, waterMaterial, waterSurface } from "./water";
 
 const TOWN_LAYER = "shop-town";
+const WATER_LAYER = "shop-water";
 const ZOOM = 14;
 /** Metres round the traveller that are built, and from where a landmark is. */
 const NEAR = 1100;
@@ -36,11 +41,20 @@ const SHADED = 520;
 const SHADE_STEP = 90;
 /** The most tiles kept; the farthest goes first. */
 const MOST_TILES = 6;
+/** Metres round the traveller where vehicles move. */
+const TRAFFIC = 420;
+/** Milliseconds a picture may take before the town sheds its trimmings. */
+const SLOW = 65;
 
 type Sky = ReturnType<typeof skyAt>;
 interface Tile {
   houses: Mesh;
-  wood: Group;
+  /** Trees, lamps, poles and what is parked. */
+  things: Group;
+  /** Dropped first on a slow device. */
+  trimmings: Group;
+  water: Mesh | null;
+  movers: Mover[];
 }
 
 export function addTown(map: maplibregl.Map, from: Point) {
@@ -56,20 +70,59 @@ export function addTown(map: maplibregl.Map, from: Point) {
 
   const scene = new Scene();
   scene.visible = false;
-  const { material, night } = townMaterial();
-  const all = new AmbientLight("#ffffff", 1.5);
+  const { material, night, eye, sun: sunlight, top, low: horizon } = townMaterial();
+  /** A small screen gets half as much in its streets. */
+  const small = window.innerWidth < 700;
+  const life = makeLife(material, eye);
+  scene.add(...life.fleet);
+  const pond = new Scene();
+  const ripples = waterMaterial();
+  // The sky from above, and what the ground gives back from below.
+  const all = new HemisphereLight("#ffffff", "#8a8072", 1.9);
   const lamp = new DirectionalLight("#ffffff", 2);
   scene.add(all, lamp, lamp.target);
   // The shadows are cast once and kept until the sun, the town or the traveller has moved.
   lamp.castShadow = true;
   // A phone gets softer ones, a quarter of the work.
-  const fine = window.innerWidth < 700 ? 1024 : 2048;
+  const fine = small ? 1024 : 2048;
   lamp.shadow.mapSize.set(fine, fine);
   // Faces are drawn from both sides, so only the depth can keep a wall from shading itself.
   lamp.shadow.bias = -0.0004;
   Object.assign(lamp.shadow.camera, { left: -SHADED, right: SHADED, top: SHADED, bottom: -SHADED });
   Object.assign(lamp.shadow.camera, { near: 100, far: 2600 });
+  const shadeAround = new Vector2();
   const shade = new ShadowMaterial({ color: "#1c2740", transparent: true, depthWrite: false });
+  // The ground is not one flat colour: stains, dust and the grain of the asphalt.
+  shade.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xz;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec2 vGround;
+        float dot2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float cloudy(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(dot2(i), dot2(i + vec2(1, 0)), f.x), mix(dot2(i + vec2(0, 1)), dot2(i + vec2(1, 1)), f.x), f.y);
+        }`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `#include <opaque_fragment>
+        float near = 1.0 - smoothstep(0.1, 0.8, fwidth(vGround.x) + fwidth(vGround.y));
+        float worn = cloudy(vGround * 0.045) * 0.5 + cloudy(vGround * 0.31) * 0.3 + near * 0.35 * cloudy(vGround * 5.0);
+        float rim = 1.0 - smoothstep(0.75, 1.0, length(vGround - uMiddle) / ${SHADED}.0);
+        gl_FragColor.a = 1.0 - (1.0 - gl_FragColor.a) * (1.0 - 0.2 * worn * rim);`,
+      )
+      .replace("varying vec2 vGround;", "varying vec2 vGround;\nuniform vec2 uMiddle;");
+    shader.uniforms.uMiddle = { value: shadeAround };
+  };
   const ground = new Mesh(new PlaneGeometry(SHADED * 2, SHADED * 2).rotateX(-Math.PI / 2), shade);
   ground.receiveShadow = true;
   ground.renderOrder = 1;
@@ -80,6 +133,7 @@ export function addTown(map: maplibregl.Map, from: Point) {
     lamp.target.position.set(middle[0], 0, middle[1]);
     lamp.position.copy(lamp.target.position).addScaledVector(towards, 1300);
     ground.position.set(middle[0], 0.06, middle[1]);
+    shadeAround.set(...middle);
     if (renderer) renderer.shadowMap.needsUpdate = true;
     map.triggerRepaint();
   };
@@ -108,32 +162,27 @@ export function addTown(map: maplibregl.Map, from: Point) {
     return mesh;
   };
   const kinds = [broadTree(), sugarPalm()];
-  const plant = (trees: Tree[]) => {
-    const wood = new Group();
-    kinds.forEach((geometry, kind) => {
-      const own = trees.filter(({ palm }) => palm === Boolean(kind));
-      if (!own.length) return;
-      const mesh = new InstancedMesh(geometry, material, own.length);
-      own.forEach(({ x, z, size, turn }, i) =>
-        mesh.setMatrixAt(
-          i,
-          new Matrix4().compose(
-            new Vector3(x, 0, z),
-            new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn),
-            new Vector3(size, size, size),
-          ),
-        ),
-      );
-      mesh.castShadow = mesh.receiveShadow = true;
-      wood.add(mesh);
-    });
-    scene.add(wood);
-    return wood;
+  const group = (shaded: boolean, ...parts: [BufferGeometry, Put[]][]) => {
+    const all = new Group();
+    for (const [geometry, puts] of parts) {
+      if (!puts.length) continue;
+      const mesh = many(geometry, material, puts);
+      mesh.castShadow = shaded;
+      mesh.receiveShadow = true;
+      all.add(mesh);
+    }
+    scene.add(all);
+    return all;
   };
   const clear = (tile: Tile) => {
-    scene.remove(tile.houses, tile.wood);
+    scene.remove(tile.houses, tile.things, tile.trimmings);
+    if (tile.water) pond.remove(tile.water);
     tile.houses.geometry.dispose();
-    for (const part of tile.wood.children) (part as InstancedMesh).dispose();
+    tile.water?.geometry.dispose();
+    for (const part of [...tile.things.children, ...tile.trimmings.children]) {
+      if (part instanceof InstancedMesh) part.dispose();
+      else if (part instanceof LineSegments) part.geometry.dispose();
+    }
   };
   const built = new Set<string>();
   const tiles = new Map<string, Tile | null>();
@@ -163,14 +212,102 @@ export function addTown(map: maplibregl.Map, from: Point) {
         ((x + u) / n - origin.x) / metre,
         ((y + v) / n - origin.y) / metre,
       ];
-      const houses = await buildHouses(data, spot, taken, heights);
+      const streets = readStreets(data, spot);
+      await rest();
+      const houses = await buildHouses(data, spot, taken, heights, { streets, rich: !small });
       if (gone) return houses.dispose();
-      tiles.set(key, { houses: stand(houses), wood: plant(plantTrees(data, spot, taken)) });
+      const trees = plantTrees(data, spot, taken, streets);
+      await rest();
+      if (gone) return houses.dispose();
+      const { lamps, poles, wires, parked } = furnish(streets, small ? 0.5 : 1);
+      const avenue = streets.avenue().filter(({ x, z }) => !taken([x, z]));
+      const grown = [
+        ...trees,
+        ...avenue.map(({ x, z }) => ({ x, z, turn: x, size: 0.6 + luck(x) * 0.35, palm: false })),
+      ];
+      const things = group(
+        true,
+        [kinds[0]!, grown.filter(({ palm }) => !palm)],
+        [kinds[1]!, grown.filter(({ palm }) => palm)],
+        [life.posts.lamp, lamps],
+        [life.posts.pole, poles],
+      );
+      const trimmings = group(
+        true,
+        ...(["car", "suv", "tuktuk", "moto"] as const).map((kind): [BufferGeometry, Put[]] => [
+          life.shapes[kind],
+          parked[kind],
+        ]),
+      );
+      trimmings.add(life.lines(wires));
+      if (lamps.length) {
+        // The light of a lamp lies on the street before it.
+        const pools = lamps.map(({ x, z, turn }) => ({
+          x: x + Math.sin(turn) * 2,
+          z: z - Math.cos(turn) * 2,
+          turn,
+        }));
+        const shine = many(life.pool, life.shine, pools, 0.1);
+        shine.renderOrder = 2;
+        trimmings.add(shine);
+      }
+      trimmings.visible = !plain;
+      const surface = waterSurface(data, spot);
+      const water = surface && new Mesh(surface, ripples);
+      if (water) pond.add(water);
+      tiles.set(key, {
+        houses: stand(houses),
+        things,
+        trimmings,
+        water,
+        movers: life.drive(streets.ways),
+      });
+      gather();
       castShadows();
     } catch {
       // The plain blocks stay when nothing could be built; a gap is not tried again.
     }
   }
+
+  /** Lets the ride go on before the next piece of work. */
+  const rest = () => new Promise((resume) => setTimeout(resume));
+  let plain = false;
+  const gather = () => {
+    const movers = [...tiles.values()].flatMap((tile) => tile?.movers ?? []);
+    life.near(plain ? [] : movers, middle, TRAFFIC, small ? 0.4 : 1);
+  };
+  /** Watches how long pictures take, and sheds what can be missed. */
+  let [before, pace, counted] = [0, 0, 0];
+  const mind = (now: number) => {
+    const took = now - before;
+    before = now;
+    if (plain || took > 400) return;
+    pace += (took - pace) * 0.05;
+    if (++counted < 120 || pace < SLOW) return;
+    plain = true;
+    for (const tile of tiles.values()) if (tile) tile.trimmings.visible = false;
+    gather();
+    castShadows();
+  };
+  const lookFrom = () => {
+    const { lng, lat } = map.getCenter();
+    const [x, z] = place([lng, lat]);
+    const [pitch, bearing, field] = [
+      map.getPitch(),
+      map.getBearing(),
+      map.getVerticalFieldOfView(),
+    ].map((v) => (v * Math.PI) / 180) as [number, number, number];
+    const pixel = 1 / (512 * 2 ** map.getZoom() * metre);
+    const far = (map.getContainer().clientHeight / 2 / Math.tan(field / 2)) * pixel;
+    const back = Math.sin(pitch) * far;
+    eye.value.set(
+      x - Math.sin(bearing) * back,
+      Math.cos(pitch) * far,
+      z + Math.cos(bearing) * back,
+    );
+    ripples.uniforms.eye!.value.copy(eye.value);
+    ripples.uniforms.here!.value.set(x, 0, z);
+  };
 
   let loading = false;
   async function around(here: Point) {
@@ -178,6 +315,7 @@ export function addTown(map: maplibregl.Map, from: Point) {
     const at = place(here);
     if (Math.hypot(at[0] - middle[0], at[1] - middle[1]) > SHADE_STEP) {
       middle = at;
+      gather();
       castShadows();
     }
     if (loading) return;
@@ -219,6 +357,38 @@ export function addTown(map: maplibregl.Map, from: Point) {
     }
   }
 
+  const project = (args: maplibregl.CustomRenderMethodInput) =>
+    new Matrix4()
+      .fromArray(args.defaultProjectionData.mainMatrix as unknown as number[])
+      .multiply(frame);
+  // Under the streets, so that bridges stay above it.
+  const { layers } = map.getStyle();
+  const overWater = layers[layers.findIndex(({ id }) => id === "water") + 1]?.id;
+  let painter: WebGLRenderer | null = null;
+  if (overWater && map.getLayer("water"))
+    map.addLayer(
+      {
+        id: WATER_LAYER,
+        type: "custom",
+        onAdd(_, gl) {
+          painter = new WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
+          painter.autoClear = false;
+        },
+        render(_, args) {
+          if (!painter || !scene.visible) return;
+          lookFrom();
+          ripples.uniforms.time!.value = (performance.now() / 1000) % 1000;
+          camera.projectionMatrix = project(args);
+          painter.resetState();
+          painter.render(pond, camera);
+        },
+        onRemove() {
+          painter?.dispose();
+        },
+      },
+      overWater,
+    );
+
   map.addLayer(
     {
       id: TOWN_LAYER,
@@ -244,9 +414,11 @@ export function addTown(map: maplibregl.Map, from: Point) {
       },
       render(_, args) {
         if (!renderer || !scene.visible) return;
-        camera.projectionMatrix = new Matrix4()
-          .fromArray(args.defaultProjectionData.mainMatrix as unknown as number[])
-          .multiply(frame);
+        const now = performance.now();
+        mind(now);
+        lookFrom();
+        life.move(now / 1000);
+        camera.projectionMatrix = project(args);
         // The map's canvas may have changed its size since; the shadows leave another view behind.
         const { width, height } = map.getCanvas();
         renderer.setViewport(0, 0, width, height);
@@ -279,8 +451,18 @@ export function addTown(map: maplibregl.Map, from: Point) {
       all.color = new Color("#eef3ff")
         .lerp(new Color("#e8c3c0"), low)
         .lerp(new Color("#5c6cb0"), dark);
-      lamp.intensity = 2.3 - 1.8 * dark;
-      all.intensity = 1.5 - 0.7 * dark;
+      all.groundColor = new Color("#8f8576").lerp(new Color("#2b2f4a"), dark);
+      lamp.intensity = 2.5 - 2 * dark;
+      all.intensity = 1.9 - 1.1 * dark;
+      const air = shadeAt(day);
+      top.value.set(air.top);
+      horizon.value.set(air.low);
+      sunlight.value.copy(towards);
+      ripples.uniforms.top!.value.copy(seen(air.top));
+      ripples.uniforms.low!.value.copy(seen(air.low));
+      ripples.uniforms.sun!.value.copy(towards);
+      ripples.uniforms.glint!.value.copy(seen("#fff1d0")).multiplyScalar(1 - 0.75 * dark);
+      life.shine.opacity = dark * 0.5;
       shade.opacity = 0.42 - 0.2 * dark;
       night.value = dark;
       castShadows();
@@ -289,13 +471,15 @@ export function addTown(map: maplibregl.Map, from: Point) {
       gone = true;
       stop.abort();
       scene.traverse((part) => part instanceof Mesh && part.geometry.dispose());
-      for (const tile of tiles.values())
-        tile?.wood.children.forEach((part) => (part as InstancedMesh).dispose());
+      for (const tile of tiles.values()) if (tile) clear(tile);
       lamp.shadow.dispose();
       shade.dispose();
+      life.remove();
+      ripples.dispose();
+      kinds.forEach((geometry) => geometry.dispose());
       material.dispose();
       if (!map.style?._loaded) return;
-      if (map.getLayer(TOWN_LAYER)) map.removeLayer(TOWN_LAYER);
+      for (const id of [TOWN_LAYER, WATER_LAYER]) if (map.getLayer(id)) map.removeLayer(id);
       for (const { id, layout } of blocks)
         map.setLayoutProperty(id, "visibility", layout?.visibility ?? "visible");
     },

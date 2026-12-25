@@ -2,6 +2,7 @@
 import { classifyRings, VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
 import { Kit } from "./kit";
+import { luck, readStreets, within } from "./streets";
 
 export interface Tree {
   x: number;
@@ -14,8 +15,6 @@ export interface Tree {
 /** The most trees in a tile, and the metres between them. */
 const MOST = 450;
 const APART = { wood: 15, grass: 24 };
-/** Squares across the tile that are kept free or not. */
-const GRID = 480;
 
 /** A broad tree of the city's parks, 8 metres high. */
 export function broadTree() {
@@ -49,57 +48,18 @@ export function sugarPalm() {
   return kit.finish();
 }
 
-const luck = (n: number) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
-
 /** `place` turns a spot of the tile, from 0 to 1 across, into metres. */
 export function plantTrees(
   tile: ArrayBuffer,
   place: (x: number, y: number) => [number, number],
   taken: (spot: [number, number]) => boolean,
+  streets = readStreets(tile, place),
 ): Tree[] {
   const { layers } = new VectorTile(new Pbf(tile));
-  const { landcover, transportation, building, water } = layers;
+  const { landcover } = layers;
   if (!landcover) return [];
   const [west, north] = place(0, 0);
   const wide = place(1, 0)[0] - west;
-  const full = new Uint8Array(GRID * GRID);
-  const fill = (u: number, v: number, reach: number) => {
-    const [x, y] = [Math.floor(u * GRID), Math.floor(v * GRID)];
-    for (let j = Math.max(0, y - reach); j <= Math.min(GRID - 1, y + reach); j++)
-      for (let i = Math.max(0, x - reach); i <= Math.min(GRID - 1, x + reach); i++)
-        full[j * GRID + i] = 1;
-  };
-  for (let i = 0; transportation && i < transportation.length; i++) {
-    const way = transportation.feature(i);
-    const path = /path|track/.test(String(way.properties.class));
-    for (const line of way.loadGeometry())
-      line.forEach((b, k) => {
-        const a = line[k - 1] ?? b;
-        const steps = Math.ceil((Math.hypot(b.x - a.x, b.y - a.y) / transportation.extent) * GRID);
-        for (let s = 0; s <= steps; s++) {
-          const part = s / (steps || 1);
-          fill(
-            (a.x + (b.x - a.x) * part) / transportation.extent,
-            (a.y + (b.y - a.y) * part) / transportation.extent,
-            path ? 0 : 2,
-          );
-        }
-      });
-  }
-  for (const layer of [building, water])
-    for (let i = 0; layer && i < layer.length; i++)
-      for (const [ring] of classifyRings(layer.feature(i).loadGeometry())) {
-        if (!ring) continue;
-        const [xs, ys] = [ring.map((p) => p.x), ring.map((p) => p.y)];
-        // Half a square at a time, so that rounding leaves none out.
-        const step = layer.extent / GRID / 2;
-        const [right, low] = [Math.max(...xs), Math.max(...ys)];
-        for (let x = Math.min(...xs); x < right + step; x += step)
-          for (let y = Math.min(...ys); y < low + step; y += step)
-            if (layer === building || within([ring], x, y))
-              fill(x / layer.extent, y / layer.extent, 0);
-      }
-
   const trees: Tree[] = [];
   for (let i = 0; i < landcover.length; i++) {
     const area = landcover.feature(i);
@@ -124,8 +84,8 @@ export function plantTrees(
           const y = (gy + luck(seed + 1) * 0.8 - 0.4) * step;
           const [u, v] = [x / landcover.extent, y / landcover.extent];
           if (u < 0 || v < 0 || u >= 1 || v >= 1 || !within(rings, x, y)) continue;
-          if (full[Math.floor(v * GRID) * GRID + Math.floor(u * GRID)]) continue;
           const spot: [number, number] = [west + u * wide, north + v * wide];
+          if (!streets.free(...spot, 2.4)) continue;
           if (taken(spot)) continue;
           trees.push({
             x: spot[0],
@@ -141,15 +101,4 @@ export function plantTrees(
   // A forest is thinned evenly.
   const every = trees.length / MOST;
   return Array.from({ length: MOST }, (_, i) => trees[Math.floor(i * every)]!);
-}
-
-function within(rings: { x: number; y: number }[][], x: number, y: number) {
-  let inside = false;
-  for (const ring of rings)
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [a, b] = [ring[i]!, ring[j]!];
-      if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x)
-        inside = !inside;
-    }
-  return inside;
 }

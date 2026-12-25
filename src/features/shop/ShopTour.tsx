@@ -20,6 +20,7 @@ import MiniMap from "./MiniMap";
 import RidePicker from "./RidePicker";
 import StreetView from "./StreetView";
 import { makeScene } from "./scene";
+import type { Phone } from "./phone";
 import type { Ride, Spot } from "./shopLink";
 import { makeSigns, type Place } from "./signs";
 import { atHour, hourAt, skyAt } from "./sun";
@@ -80,12 +81,20 @@ interface ShopTourProps {
   onPlaying: (playing: boolean) => void;
   ride: Ride;
   onRide: (ride: Ride) => void;
+  /** The phone that leads, in place of the clock. */
+  phone?: RefObject<Phone | null>;
 }
 
 export default function ShopTour(props: ShopTourProps) {
-  const { mapRef, road, shop, shopName, pitch, playing, onPlaying, ride, onRide } = props;
+  const { mapRef, road, shop, shopName, pitch, playing, onPlaying, ride, onRide, phone } = props;
   const { t } = useI18n();
-  const [mode, setMode] = useState<Mode>("fly");
+  // Led by the phone one looks along the street, as one stands in it.
+  const [mode, setMode] = useState<Mode>(phone ? "drive" : "fly");
+  const [reading, setReading] = useState<{
+    speed: number | null;
+    within: number;
+    off: number;
+  } | null>(null);
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [camera, setCamera] = useState(STRAIGHT);
@@ -106,14 +115,16 @@ export default function ShopTour(props: ShopTourProps) {
   const total = marks[marks.length - 1]!;
   const travelled = useRef(0);
   const heading = useRef<number | null>(null);
-  const live = useRef({ paused, speed, camera, signs, time: now });
+  /** Where the traveller is drawn, on its way to the phone's last spot. */
+  const stand = useRef<Point | null>(null);
+  const live = useRef({ paused, speed, camera, signs, time: now, road, phone });
   const scene = useRef<ReturnType<typeof makeScene> | null>(null);
   const model = useRef<{ light: (night: boolean) => void } | null>(null);
   const houses = useRef<ReturnType<(typeof import("./town"))["addTown"]> | null>(null);
 
   const time = hour === null ? now : atHour(now, shop.lon, hour);
   useEffect(() => {
-    live.current = { paused, speed, camera, signs, time };
+    live.current = { paused, speed, camera, signs, time, road, phone };
   });
 
   const seek = (metres: number) => {
@@ -154,7 +165,7 @@ export default function ShopTour(props: ShopTourProps) {
     import("./town")
       .then(({ addTown }) => {
         if (gone) return;
-        const [lon, lat] = road.points[0]!;
+        const [lon, lat] = live.current.road.points[0]!;
         houses.current = addTown(map, [lon, lat]);
         houses.current.light(skyAt(live.current.time, lat, lon));
       })
@@ -164,7 +175,7 @@ export default function ShopTour(props: ShopTourProps) {
       houses.current?.remove();
       houses.current = null;
     };
-  }, [mapRef, road, playing]);
+  }, [mapRef, playing]);
 
   // The way travelled in the 3D map.
   useEffect(() => {
@@ -207,17 +218,34 @@ export default function ShopTour(props: ShopTourProps) {
     const draw = (stamp: number) => {
       const passed = last === undefined ? 0 : Math.min(0.1, (stamp - last) / 1000);
       last = stamp;
+      const { phone } = live.current;
       const { paused: still, speed: times, camera: user, signs: shown } = live.current;
-      if (!still) travelled.current = Math.min(total, travelled.current + passed * pace * times);
+      if (!still && !phone)
+        travelled.current = Math.min(total, travelled.current + passed * pace * times);
       const metres = travelled.current;
-      const here = pointAt(road.points, marks, metres);
+      const leader = phone?.current;
+      let here = pointAt(road.points, marks, metres);
+      if (leader?.fix) {
+        const { at: near, off } = nearestOn(road.points, marks, leader.fix.spot);
+        travelled.current = near;
+        // Near the way one is on it: GPS wanders by some metres.
+        const on = off < Math.max(25, Math.min(60, leader.fix.within));
+        const aim = on ? pointAt(road.points, marks, near) : leader.fix.spot;
+        const old = stand.current ?? aim;
+        const part =
+          Math.hypot(aim[0] - old[0], aim[1] - old[1]) > 0.002 ? 1 : 1 - Math.exp(-passed * 2);
+        here = [old[0] + (aim[0] - old[0]) * part, old[1] + (aim[1] - old[1]) * part];
+        stand.current = here;
+      }
       // Looking a little ahead, and turning gently, keeps corners from jerking.
       const ahead = pointAt(road.points, marks, Math.min(total, metres + 35));
-      const wanted = metres < total - 1 ? bearing(here, ahead) : null;
+      const wanted = leader?.heading ?? (metres < total - 1 ? bearing(here, ahead) : null);
       const old =
         heading.current ?? wanted ?? bearing(pointAt(road.points, marks, total - 20), here);
       heading.current =
-        wanted === null ? old : old + swing(old, wanted) * Math.min(1, passed * 3 * times);
+        wanted === null
+          ? old
+          : old + swing(old, wanted) * Math.min(1, passed * (phone ? 6 : 3 * times));
       rider.setLngLat(here);
       vehicle?.move(here, heading.current);
       map.jumpTo({
@@ -230,9 +258,13 @@ export default function ShopTour(props: ShopTourProps) {
       made.draw();
       if (stamp - told > 120) {
         told = stamp;
-        setAt(metres);
+        setAt(travelled.current);
         setFacing(heading.current);
-        boards.update(metres, shown);
+        if (leader?.fix) {
+          const { speed, within, spot } = leader.fix;
+          setReading({ speed, within, off: nearestOn(road.points, marks, spot).off });
+        }
+        boards.update(travelled.current, shown);
         void houses.current?.around(here);
       }
       frame = requestAnimationFrame(draw);
@@ -304,7 +336,22 @@ export default function ShopTour(props: ShopTourProps) {
 
   // The same way in Street View goes from picture to picture.
   useEffect(() => {
-    if (!playing || mode !== "street" || paused) return;
+    if (!playing || mode !== "street" || !phone) return;
+    // Pictures change by whole steps and turns, not with every tremble.
+    const timer = window.setInterval(() => {
+      const { fix, heading: faced } = phone.current ?? {};
+      if (!fix) return;
+      const { at: near, off } = nearestOn(road.points, marks, fix.spot);
+      setAt((old) => (Math.abs(near - old) > STEP / 2 ? near : old));
+      if (faced != null) setFacing((old) => (Math.abs(swing(old, faced)) > 4 ? faced : old));
+      travelled.current = near;
+      setReading({ speed: fix.speed, within: fix.within, off });
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [playing, mode, phone, road, marks]);
+
+  useEffect(() => {
+    if (!playing || mode !== "street" || paused || phone) return;
     const timer = window.setInterval(
       () => {
         travelled.current = Math.min(total, travelled.current + STEP);
@@ -314,7 +361,41 @@ export default function ShopTour(props: ShopTourProps) {
       (PICTURE_SECONDS * 1000) / speed,
     );
     return () => window.clearInterval(timer);
-  }, [playing, mode, paused, speed, total]);
+  }, [playing, mode, paused, phone, speed, total]);
+
+  // A phone that leads must not fall asleep.
+  useEffect(() => {
+    if (!playing || !phone || !("wakeLock" in navigator)) return;
+    let gone = false;
+    let lock: WakeLockSentinel | undefined;
+    const hold = () => {
+      if (document.visibilityState !== "visible") return;
+      navigator.wakeLock.request("screen").then(
+        (held) => (gone ? void held.release() : (lock = held)),
+        () => undefined,
+      );
+    };
+    hold();
+    document.addEventListener("visibilitychange", hold);
+    return () => {
+      gone = true;
+      document.removeEventListener("visibilitychange", hold);
+      void lock?.release();
+    };
+  }, [playing, phone]);
+
+  // Some iPhone browsers lay the page under the clock without saying so.
+  useEffect(() => {
+    if (!playing || !stage || !/iPhone/.test(navigator.userAgent)) return;
+    const measure = () => {
+      const { height } = window.screen;
+      const under = height >= 812 && window.innerHeight >= height - 20;
+      stage.style.setProperty("--clock", under ? "54px" : "0px");
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [playing, stage]);
 
   // The sky follows the clock, or the hour that was chosen.
   useEffect(() => {
@@ -358,6 +439,8 @@ export default function ShopTour(props: ShopTourProps) {
   useEffect(
     () => () => {
       travelled.current = 0;
+      // A phone that left the way goes on along the new one.
+      if (live.current.phone?.current) return;
       heading.current = null;
       onPlaying(false);
       mapRef.current?.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
@@ -376,12 +459,16 @@ export default function ShopTour(props: ShopTourProps) {
   }
 
   const said = guide(road, total, at);
-  const arrived = said.turn === "arrive" && said.ahead < 1;
+  // Past its end the nearest point of the way is the shop, however far off that is.
+  const astray = Boolean(phone && reading && reading.off > Math.max(40, reading.within));
+  const arrived = said.turn === "arrive" && said.ahead < (phone ? 25 : 1) && !astray;
   const spot = pointAt(road.points, marks, at);
   // At the end of the way Street View turns to the shop's door.
   const door: Point = [shop.lon, shop.lat];
   const onward = arrived ? door : pointAt(road.points, marks, Math.min(total, at + 15));
-  const wayFacing = onward[0] === spot[0] && onward[1] === spot[1] ? facing : bearing(spot, onward);
+  const wayFacing =
+    (onward[0] === spot[0] && onward[1] === spot[1]) || phone ? facing : bearing(spot, onward);
+  const winds = t("shop.winds").split(" ");
   const shownHour = hour ?? hourAt(now, shop.lon);
 
   const choose = (value: Mode) => {
@@ -425,15 +512,47 @@ export default function ShopTour(props: ShopTourProps) {
           </strong>
         ) : (
           <>
-            <strong>
-              <span aria-hidden="true">{ARROWS[said.turn]}</span> {t(`shop.turn.${said.turn}`)}
-              {said.onto && ` · ${said.onto}`}
-            </strong>
-            <span className="shop-guide__ahead">{Math.round(said.ahead / 10) * 10} m</span>
-            {said.street && <span className="shop-guide__street">{said.street}</span>}
+            {astray ? (
+              <strong>{t("shop.astray")}</strong>
+            ) : (
+              <>
+                {" "}
+                <strong>
+                  <span aria-hidden="true">{ARROWS[said.turn]}</span> {t(`shop.turn.${said.turn}`)}
+                  {said.onto && ` · ${said.onto}`}
+                </strong>
+                <span className="shop-guide__ahead">{Math.round(said.ahead / 10) * 10} m</span>
+              </>
+            )}{" "}
+            {said.street && !astray && <span className="shop-guide__street">{said.street}</span>}
+            {phone && reading && (
+              <span className="shop-guide__street">
+                {Math.round(Math.max(0, reading.speed ?? 0) * 3.6)} km/h · GPS ±
+                {Math.round(reading.within)} m
+              </span>
+            )}
           </>
         )}
       </div>
+
+      {mode !== "street" && (
+        <button
+          type="button"
+          className="shop-compass"
+          onClick={() => setCamera({ ...camera, look: 0 })}
+          aria-label={`${t("shop.compass")}: ${Math.round((facing + camera.look + 720) % 360)}°`}
+        >
+          <svg
+            viewBox="0 0 44 44"
+            style={{ rotate: `${-facing - camera.look}deg` }}
+            aria-hidden="true"
+          >
+            <path d="m22 5 6 17H16Z" fill="#d23f31" />
+            <path d="m22 39 6-17H16Z" fill="#8b8f96" />
+          </svg>
+          <span>{winds[Math.round(((facing + camera.look + 720) % 360) / 45) % 8]}</span>
+        </button>
+      )}
 
       {place && mode !== "street" && (
         <div className="shop-place" role="dialog" aria-label={place.name}>
@@ -521,46 +640,53 @@ export default function ShopTour(props: ShopTourProps) {
       )}
 
       <div className="shop-tour shop-tour--on">
-        <input
-          type="range"
-          className="shop-tour__line"
-          aria-label={t("shop.along")}
-          aria-valuetext={`${Math.round(at)} m`}
-          min={0}
-          max={Math.ceil(total)}
-          value={at}
-          onChange={(event) => seek(Number(event.target.value))}
-        />
-        {arrived ? (
-          <button
-            type="button"
-            onClick={() => {
-              seek(0);
-              setPaused(mode === "street");
-            }}
-            aria-label={t("shop.again")}
-          >
-            <RotateCcw size={20} />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setPaused(!paused)}
-            aria-label={t(paused ? "shop.play" : "shop.pause")}
-          >
-            {paused ? <Play size={20} /> : <Pause size={20} />}
-          </button>
-        )}
+        {!phone && (
+          <>
+            {" "}
+            <input
+              type="range"
+              className="shop-tour__line"
+              aria-label={t("shop.along")}
+              aria-valuetext={`${Math.round(at)} m`}
+              min={0}
+              max={Math.ceil(total)}
+              value={at}
+              onChange={(event) => seek(Number(event.target.value))}
+            />
+            {arrived ? (
+              <button
+                type="button"
+                onClick={() => {
+                  seek(0);
+                  setPaused(mode === "street");
+                }}
+                aria-label={t("shop.again")}
+              >
+                <RotateCcw size={20} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPaused(!paused)}
+                aria-label={t(paused ? "shop.play" : "shop.pause")}
+              >
+                {paused ? <Play size={20} /> : <Pause size={20} />}
+              </button>
+            )}
+          </>
+        )}{" "}
         <button type="button" onClick={stop} aria-label={t("shop.stop")}>
           <Square size={20} />
         </button>
-        <button
-          type="button"
-          onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!)}
-          aria-label={`${t("shop.speed")} ${speed}×`}
-        >
-          {speed}×
-        </button>
+        {!phone && (
+          <button
+            type="button"
+            onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]!)}
+            aria-label={`${t("shop.speed")} ${speed}×`}
+          >
+            {speed}×
+          </button>
+        )}{" "}
         {MODES.map((value) => (
           <button
             key={value}

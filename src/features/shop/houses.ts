@@ -3,8 +3,9 @@ import { classifyRings, VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
 import { ShapeUtils, Vector2 } from "three";
 import type { Heights } from "./heights";
-import { HOUSE, Kit, PLAIN, TILED, WINDOWS } from "./kit";
+import { BACK, HOUSE, Kit, LAMP, PLAIN, RAIL, TILED, WINDOWS } from "./kit";
 import { vihara } from "./khmer";
+import type { Streets } from "./streets";
 
 /** Metres east and south of the middle the town is built round. */
 type Spot = [x: number, z: number];
@@ -48,11 +49,113 @@ function oblong(ring: Spot[]): Spot[] | null {
   return apart(a, b) >= apart(b, c) ? [a, b, c, d] : [b, c, d, a];
 }
 
-function walls(kit: Kit, ring: Spot[], from: number, to: number, colour: string, style: number) {
+/** What a house needs to know to turn its shop to the street; `rich` adds balconies. */
+interface Front {
+  streets: Streets;
+  rich: boolean;
+}
+const AWNINGS = ["#2f6ea3", "#2f7d57", "#b23b34", "#d9a63a", "#e4e1d8", "#7a7f86"];
+const BOARDS = ["#c8322b", "#1f5fa8", "#1d7a4b", "#e8b52c", "#f2f2ee", "#6b2f7a", "#e0702a"];
+
+/** Awnings, name boards, balconies and coolers on a wall that looks at a street. */
+function shopfront(
+  kit: Kit,
+  a: Spot,
+  b: Spot,
+  out: Spot,
+  high: number,
+  paint: string,
+  rich: boolean,
+) {
+  const long = apart(a, b);
+  const at = middle([a, b]);
+  // Along x to the right, z towards the street.
+  const turn = (Math.atan2(out[0], out[1]) * 180) / Math.PI;
+  const shops = Math.max(1, Math.round(long / 4.6));
+  const wide = long / shops;
+  const floors = Math.round(high / 3.4);
+  const balconies = luck(at, 11) < 0.45;
+  kit.inside([at[0], 0, at[1]], turn, () => {
+    for (let n = 0; n < shops; n++) {
+      const x = (n + 0.5) * wide - long / 2;
+      const own = (k: number) => luck([at[0] + n * 31, at[1]], k);
+      const [l, r] = [x - wide / 2 + 0.12, x + wide / 2 - 0.12];
+      const board = own(12) < 0.55;
+      if (board) {
+        const colour = pick(BOARDS, own(13));
+        kit.quad([l, 2.95, 0.22], [r, 2.95, 0.22], [r, 3.85, 0.3], [l, 3.85, 0.3], colour, LAMP);
+        // A paler band stands for the writing, which is nobody's real name.
+        kit.quad(
+          [l + wide * 0.14, 3.25, 0.27],
+          [r - wide * 0.14, 3.25, 0.27],
+          [r - wide * 0.14, 3.5, 0.3],
+          [l + wide * 0.14, 3.5, 0.3],
+          colour === "#f2f2ee" || colour === "#e8b52c" ? "#3a3a3a" : "#f6f2e6",
+          LAMP,
+        );
+      }
+      if (own(14) < 0.6) {
+        const colour = pick(AWNINGS, own(15));
+        kit.quad([l, 2.9, 0.05], [r, 2.9, 0.05], [r, 2.4, 1.7], [l, 2.4, 1.7], colour);
+        kit.quad([l, 2.4, 1.7], [r, 2.4, 1.7], [r, 2.2, 1.7], [l, 2.2, 1.7], colour);
+      }
+      if (!rich || floors > 6) continue;
+      for (let floor = 1; floor < floors; floor++) {
+        const y = floor * 3.4;
+        if (balconies && !(board && floor === 1 && own(16) < 0.3)) {
+          const [d, top] = [1.05, y + 1];
+          kit.quad([l, y, 0], [r, y, 0], [r, y, d], [l, y, d], "#d5d0c4");
+          kit.quad([l, y - 0.16, d], [r, y - 0.16, d], [r, y, d], [l, y, d], paint);
+          kit.quad(
+            [l, y - 0.16, 0],
+            [r, y - 0.16, 0],
+            [r, y - 0.16, d],
+            [l, y - 0.16, d],
+            "#8f8a80",
+          );
+          const bars: Spot[] = [
+            [0, 0],
+            [wide, 0],
+            [wide, 1],
+            [0, 1],
+          ];
+          const rail = own(17) < 0.3 ? PLAIN : RAIL;
+          const tint = rail === RAIL ? "#50565c" : paint;
+          kit.quad([l, y, d], [r, y, d], [r, top, d], [l, top, d], tint, rail, bars);
+          if (own(18 + floor) < 0.15)
+            // Plants and washing.
+            kit.box(
+              [0.5, 0.75, 0.4],
+              [l + 0.6, y, d - 0.35],
+              own(20) < 0.5 ? "#5c8746" : "#c9776a",
+            );
+        } else if (own(24 + floor) < 0.22)
+          kit.box([0.85, 0.6, 0.34], [r - 0.7, y + 0.35, 0.2], "#d9dbd8");
+      }
+    }
+  });
+}
+
+function walls(
+  kit: Kit,
+  ring: Spot[],
+  from: number,
+  to: number,
+  colour: string,
+  style: number,
+  front?: Front,
+) {
+  const turned = ShapeUtils.area(ring.map(([x, z]) => new Vector2(x, z))) > 0 ? 1 : -1;
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length]!;
     const long = apart(a, b);
     if (long < 0.3) return;
+    const out: Spot = [((b[1] - a[1]) / long) * turned, ((a[0] - b[0]) / long) * turned];
+    const street =
+      style === HOUSE &&
+      long > 2.4 &&
+      (!front || front.streets.facesStreet((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, ...out));
+    if (street && front) shopfront(kit, a, b, out, to, colour, front.rich);
     // Whole windows only, and none on a wall too short for one.
     const count = Math.round(long / 3.2);
     const end = count * 3.2;
@@ -62,7 +165,7 @@ function walls(kit: Kit, ring: Spot[], from: number, to: number, colour: string,
       [b[0], to, b[1]],
       [a[0], to, a[1]],
       colour,
-      count ? style : PLAIN,
+      !count ? PLAIN : style === HOUSE && !street ? BACK : style,
       [
         [0, from],
         [end, from],
@@ -83,6 +186,7 @@ function house(
     colour,
   }: { known: number; measured: number; base: number; colour?: string },
   worship: Spot[],
+  front?: Front,
 ) {
   const [ring] = rings as [Spot[]];
   const at = middle(ring);
@@ -111,7 +215,7 @@ function house(
   const high = known === UNKNOWN ? floors * 3.4 : known;
   const paint = colour ?? pick(WALLS, luck(at, 2));
   for (const each of rings)
-    walls(kit, each, base, high, paint, colour || high > 28 ? WINDOWS : HOUSE);
+    walls(kit, each, base, high, paint, colour || high > 28 ? WINDOWS : HOUSE, front);
 
   if (!colour && four && high < 15 && wide > 4 && area < 700 && luck(at, 3) < 0.65) {
     const [a, b, c, d] = four as [Spot, Spot, Spot, Spot];
@@ -208,6 +312,7 @@ export async function buildHouses(
   place: (x: number, y: number) => Spot,
   taken: (spot: Spot) => boolean,
   heights?: Heights,
+  front?: Front,
 ) {
   const { layers } = new VectorTile(new Pbf(tile));
   const kit = new Kit();
@@ -225,14 +330,18 @@ export async function buildHouses(
     if (point) worship.push(place(point.x / poi.extent, point.y / poi.extent));
   }
   let since = performance.now();
+  let slice = SLICE;
   for (let i = 0; building && i < building.length; i++) {
     const feature = building.feature(i);
     const { render_height, render_min_height, hide_3d, colour } = feature.properties;
     if (hide_3d) continue;
     for (const polygon of classifyRings(feature.loadGeometry())) {
-      if (performance.now() - since > SLICE) {
+      if (performance.now() - since > slice) {
+        const rested = performance.now();
         await new Promise((resume) => setTimeout(resume));
         since = performance.now();
+        // Where pictures take long anyway, longer slices are not felt, and the town comes sooner.
+        slice = Math.min(60, Math.max(SLICE, (since - rested) * 0.3));
       }
       const rings = polygon.map((ring) =>
         ring.slice(0, -1).map(({ x, y }) => place(x / building.extent, y / building.extent)),
@@ -249,6 +358,7 @@ export async function buildHouses(
           ...(/^#[0-9a-f]{6}$/i.test(String(colour)) && { colour: String(colour) }),
         },
         worship,
+        front,
       );
     }
   }
