@@ -267,6 +267,67 @@ test.describe("shop directions", () => {
     await expect(page.locator(".shop-guide")).toContainText("Street 154");
   });
 
+  test("the way is saved as a video, or called off @layout", async ({ page }) => {
+    await page.goto(LINK);
+    await page.getByRole("button", { name: "Save video" }).click();
+    const panel = page.getByRole("dialog", { name: "Save video" });
+    await panel.getByRole("button", { name: "Tall 9:16" }).click();
+    await expect(panel.getByRole("button", { name: "Full HD" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const audit = await auditTouchSizes(page);
+    expect(audit.overflowsSideways).toBe(false);
+    for (const button of await panel.getByRole("button").all())
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    const size = () =>
+      page.locator(".shop-map").evaluate((box) => [box.clientWidth, box.clientHeight]);
+    const before = await size();
+    await panel.getByRole("button", { name: "Make video" }).click();
+    const picture = page.locator(".shop-film canvas");
+    await expect(picture).toHaveJSProperty("width", 1080);
+    await expect(picture).toHaveJSProperty("height", 1920);
+    await expect(page.locator(".shop-panel")).toHaveAttribute("inert");
+    await expect(page.locator(".shop-film progress")).not.toHaveJSProperty("value", 0, {
+      timeout: 25_000,
+    });
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(panel.getByRole("button", { name: "Make video" })).toBeVisible();
+    // The map has its own size again, and nobody is told that something failed.
+    expect(await size()).toEqual(before);
+    await expect(page.locator(".app-toast--error")).toHaveCount(0);
+  });
+
+  test("a finished video has the length and size that were asked for", async ({ page }) => {
+    test.setTimeout(180_000);
+    const points = [
+      [104.9298, 11.56],
+      [104.93, 11.56],
+    ];
+    await page.route("https://router.project-osrm.org/**", (route) =>
+      route.fulfill({
+        json: { code: "Ok", routes: [{ legs: [], geometry: { coordinates: points } }] },
+      }),
+    );
+    await page.goto(LINK);
+    await page.getByRole("button", { name: "Save video" }).click();
+    // The shortest film there is: a short way at four times the speed.
+    await page.getByRole("button", { name: "Speed 1×" }).click();
+    await page.getByRole("button", { name: "Speed 2×" }).click();
+    const panel = page.getByRole("dialog", { name: "Save video" });
+    await panel.getByRole("button", { name: "Square 1:1" }).click();
+    await panel.getByRole("checkbox", { name: /turns/ }).uncheck();
+    const saved = page.waitForEvent("download", { timeout: 160_000 });
+    await panel.getByRole("button", { name: "Make video" }).click();
+    expect((await saved).suggestedFilename()).toMatch(/^shop-directions\.(mp4|webm)$/);
+    const video = page.locator(".shop-film video");
+    await expect(video).toHaveJSProperty("videoWidth", 1080);
+    await expect(video).toHaveJSProperty("videoHeight", 1080);
+    // Fifteen seconds at four times the speed, with a stand of 1 s before and 2.5 s after.
+    expect(await video.evaluate((film: HTMLVideoElement) => film.duration)).toBeCloseTo(7.25, 1);
+  });
+
   test("Street View walks the way, without our map beside it", async ({ page }) => {
     await page.goto(LINK);
     await page.getByRole("button", { name: "Preview the way" }).click();

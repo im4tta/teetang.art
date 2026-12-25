@@ -2,7 +2,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
-import { Compass, Download, LocateFixed, MapPinned, Navigation, Share2, Undo2 } from "lucide-react";
+import {
+  Compass,
+  Download,
+  LocateFixed,
+  MapPinned,
+  Navigation,
+  Share2,
+  Undo2,
+  Video,
+} from "lucide-react";
 import Toaster from "@/components/ui/Toaster";
 import { AppProviders } from "@/context/AppProviders";
 import { useI18n } from "@/context/i18n/context";
@@ -67,6 +76,8 @@ function ShopDirections() {
   const [found, setFound] = useState<Way | null>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [film, setFilm] = useState(false);
+  const [filming, setFilming] = useState(false);
   /** While the phone leads, the way starts where it was last found. */
   const [here, setHere] = useState<Spot | null>(null);
   const [seeking, setSeeking] = useState(false);
@@ -101,7 +112,9 @@ function ShopDirections() {
   const play = useCallback(
     (on: boolean) => {
       setPlaying(on);
-      if (!on) unfollow();
+      if (on) return;
+      setFilm(false);
+      unfollow();
     },
     [unfollow],
   );
@@ -292,10 +305,15 @@ function ShopDirections() {
               ride={shop.ride}
               onRide={(ride) => change({ ride })}
               shopName={title}
+              icon={shop.icon}
               pitch={shop.tilted ? TILT : 0}
               playing={playing}
               onPlaying={play}
               phone={here ? phone : undefined}
+              film={film}
+              onFilm={setFilm}
+              filming={filming}
+              onFilming={setFilming}
             />
           )}
           {!playing && shop.shop && (
@@ -319,7 +337,7 @@ function ShopDirections() {
           )}
         </section>
 
-        <section className="shop-panel">
+        <section className="shop-panel" inert={filming}>
           {shop.shop && (
             <a
               className="shop-button shop-button--main"
@@ -466,6 +484,19 @@ function ShopDirections() {
               <Download size={20} /> {t("shop.save")}
             </button>
           </div>
+          {way?.road && !here && (
+            <button
+              type="button"
+              className="shop-button"
+              disabled={film}
+              onClick={() => {
+                setFilm(true);
+                setPlaying(true);
+              }}
+            >
+              <Video size={20} /> {t("shop.film")}
+            </button>
+          )}
         </section>
       </main>
       <Toaster />

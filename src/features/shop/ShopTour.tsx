@@ -12,19 +12,25 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Square,
+  Video,
   X,
 } from "lucide-react";
 import { useI18n } from "@/context/i18n/context";
+import { DRAWINGS } from "@/features/design/drawings";
 import { clamp } from "@/utils/geo/math";
+import type { Rig } from "./film";
+import FilmPanel from "./FilmPanel";
+import { SHOP_COLOR } from "./ShopMap";
 import MiniMap from "./MiniMap";
 import RidePicker from "./RidePicker";
 import StreetView from "./StreetView";
 import { makeScene } from "./scene";
 import type { Phone } from "./phone";
-import type { Ride, Spot } from "./shopLink";
+import type { Ride, ShopIcon, Spot } from "./shopLink";
 import { makeSigns, type Place } from "./signs";
 import { atHour, hourAt, skyAt } from "./sun";
 import {
+  ARROWS,
   bearing,
   guide,
   measure,
@@ -33,7 +39,6 @@ import {
   swing,
   type Point,
   type Road,
-  type Turn,
 } from "./tour";
 
 const VIEWS = {
@@ -48,15 +53,6 @@ const SPEEDS = [0.5, 1, 2, 4];
 const STEP = 25;
 const PICTURE_SECONDS = 4;
 
-const ARROWS: Record<Turn, string> = {
-  start: "↑",
-  straight: "↑",
-  left: "←",
-  right: "→",
-  back: "↓",
-  arrive: "●",
-};
-
 /** What the user has added to the camera of the mode. */
 const STRAIGHT = { look: 0, tilt: 0, zoom: 0 };
 const turned = (camera: typeof STRAIGHT, by: Partial<typeof STRAIGHT>) => ({
@@ -64,6 +60,9 @@ const turned = (camera: typeof STRAIGHT, by: Partial<typeof STRAIGHT>) => ({
   tilt: clamp(camera.tilt + (by.tilt ?? 0), -60, 12),
   zoom: clamp(camera.zoom + (by.zoom ?? 0), -3, 2),
 });
+
+/** Seconds: a short way is not rushed and a long one does not drag. */
+const lasts = (total: number) => Math.min(60, Math.max(15, total / 25));
 
 const clock = (hour: number) => {
   const minutes = Math.floor(hour * 60) % 1440;
@@ -75,6 +74,8 @@ interface ShopTourProps {
   road: Road;
   shop: Spot;
   shopName: string;
+  /** On the shop's pin. */
+  icon: ShopIcon;
   /** The camera's tilt to go back to afterwards. */
   pitch: number;
   playing: boolean;
@@ -83,10 +84,17 @@ interface ShopTourProps {
   onRide: (ride: Ride) => void;
   /** The phone that leads, in place of the clock. */
   phone?: RefObject<Phone | null>;
+  /** Whether a film of the way is being set up or made. */
+  film: boolean;
+  onFilm: (film: boolean) => void;
+  /** While its pictures are being drawn nothing may change the way. */
+  filming: boolean;
+  onFilming: (filming: boolean) => void;
 }
 
 export default function ShopTour(props: ShopTourProps) {
   const { mapRef, road, shop, shopName, pitch, playing, onPlaying, ride, onRide, phone } = props;
+  const { film, onFilm, filming, onFilming, icon } = props;
   const { t } = useI18n();
   // Led by the phone one looks along the street, as one stands in it.
   const [mode, setMode] = useState<Mode>(phone ? "drive" : "fly");
@@ -122,6 +130,8 @@ export default function ShopTour(props: ShopTourProps) {
   const model = useRef<{ light: (night: boolean) => void } | null>(null);
   const houses = useRef<ReturnType<(typeof import("./town"))["addTown"]> | null>(null);
 
+  const rig = useRef<Rig | null>(null);
+
   const time = hour === null ? now : atHour(now, shop.lon, hour);
   useEffect(() => {
     live.current = { paused, speed, camera, signs, time, road, phone };
@@ -143,6 +153,7 @@ export default function ShopTour(props: ShopTourProps) {
 
   const stop = () => {
     onPlaying(false);
+    onFilm(false);
     leave();
     const map = mapRef.current;
     if (!map) return;
@@ -181,8 +192,7 @@ export default function ShopTour(props: ShopTourProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !playing || mode === "street") return;
-    // A short way is not rushed and a long one does not drag: 15 to 60 seconds.
-    const pace = total / Math.min(60, Math.max(15, total / 25));
+    const pace = total / lasts(total);
     const view = VIEWS[mode];
     const made = makeScene(map, mode === "drive");
     scene.current = made;
@@ -215,13 +225,9 @@ export default function ShopTour(props: ShopTourProps) {
     let frame = 0;
     let last: number | undefined;
     let told = 0;
-    const draw = (stamp: number) => {
-      const passed = last === undefined ? 0 : Math.min(0.1, (stamp - last) / 1000);
-      last = stamp;
-      const { phone } = live.current;
-      const { paused: still, speed: times, camera: user, signs: shown } = live.current;
-      if (!still && !phone)
-        travelled.current = Math.min(total, travelled.current + passed * pace * times);
+    const move = (passed: number, going: boolean, ratio?: number) => {
+      const { phone, speed: times, camera: user } = live.current;
+      if (going) travelled.current = Math.min(total, travelled.current + passed * pace * times);
       const metres = travelled.current;
       const leader = phone?.current;
       let here = pointAt(road.points, marks, metres);
@@ -255,11 +261,18 @@ export default function ShopTour(props: ShopTourProps) {
         bearing: heading.current + user.look,
         padding: { top: map.getContainer().clientHeight * view.low, bottom: 0, left: 0, right: 0 },
       });
-      made.draw();
+      return { here, facing: heading.current, air: made.draw(ratio) };
+    };
+    const draw = (stamp: number) => {
+      const passed = last === undefined ? 0 : Math.min(0.1, (stamp - last) / 1000);
+      last = stamp;
+      const { phone, paused: still, signs: shown } = live.current;
+      const { here, facing: faced } = move(passed, !still && !phone);
+      const leader = phone?.current;
       if (stamp - told > 120) {
         told = stamp;
         setAt(travelled.current);
-        setFacing(heading.current);
+        setFacing(faced);
         if (leader?.fix) {
           const { speed, within, spot } = leader.fix;
           setReading({ speed, within, off: nearestOn(road.points, marks, spot).off });
@@ -270,6 +283,37 @@ export default function ShopTour(props: ShopTourProps) {
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
+
+    // A film is made picture by picture, however long each one takes.
+    rig.current = {
+      begin() {
+        cancelAnimationFrame(frame);
+        const before = travelled.current;
+        travelled.current = 0;
+        heading.current = null;
+        return () => {
+          houses.current?.freeze(null);
+          travelled.current = before;
+          heading.current = null;
+          last = undefined;
+          if (!gone) frame = requestAnimationFrame(draw);
+        };
+      },
+      move(passed, going, ratio) {
+        const moved = move(passed, going, ratio);
+        return { ...moved, at: travelled.current };
+      },
+      ready: () => Boolean(vehicle && houses.current),
+      async build(here) {
+        await houses.current?.around(here);
+        return !houses.current?.busy();
+      },
+      freeze: (time) => houses.current?.freeze(time),
+      signs(at) {
+        boards.update(at, live.current.signs);
+        return boards.standing();
+      },
+    };
 
     // Dragging looks round, and the wheel or two fingers come nearer.
     const surface = map.getCanvasContainer();
@@ -288,7 +332,7 @@ export default function ShopTour(props: ShopTourProps) {
       const [a, b] = [...fingers.values()];
       return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
     };
-    const move = (event: PointerEvent) => {
+    const drag = (event: PointerEvent) => {
       const old = fingers.get(event.pointerId);
       if (!old) return;
       const before = span();
@@ -311,16 +355,17 @@ export default function ShopTour(props: ShopTourProps) {
       setCamera((camera) => turned(camera, { zoom: clamp(-event.deltaY / 400, -0.4, 0.4) }));
     };
     surface.addEventListener("pointerdown", down);
-    window.addEventListener("pointermove", move);
+    window.addEventListener("pointermove", drag);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     surface.addEventListener("wheel", wheel, { passive: false });
 
     return () => {
       gone = true;
+      rig.current = null;
       cancelAnimationFrame(frame);
       surface.removeEventListener("pointerdown", down);
-      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointermove", drag);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       surface.removeEventListener("wheel", wheel);
@@ -333,6 +378,9 @@ export default function ShopTour(props: ShopTourProps) {
       model.current = null;
     };
   }, [mapRef, road, marks, total, mode, playing, ride]);
+
+  // Street View belongs to Google and cannot be filmed.
+  if (film && mode === "street" && playing) setMode("drive");
 
   // The same way in Street View goes from picture to picture.
   useEffect(() => {
@@ -363,9 +411,10 @@ export default function ShopTour(props: ShopTourProps) {
     return () => window.clearInterval(timer);
   }, [playing, mode, paused, phone, speed, total]);
 
-  // A phone that leads must not fall asleep.
+  // A phone that leads, or makes a film, must not fall asleep.
+  const awake = Boolean(phone) || filming;
   useEffect(() => {
-    if (!playing || !phone || !("wakeLock" in navigator)) return;
+    if (!playing || !awake || !("wakeLock" in navigator)) return;
     let gone = false;
     let lock: WakeLockSentinel | undefined;
     const hold = () => {
@@ -382,7 +431,7 @@ export default function ShopTour(props: ShopTourProps) {
       document.removeEventListener("visibilitychange", hold);
       void lock?.release();
     };
-  }, [playing, phone]);
+  }, [playing, awake]);
 
   // Some iPhone browsers lay the page under the clock without saying so.
   useEffect(() => {
@@ -399,10 +448,10 @@ export default function ShopTour(props: ShopTourProps) {
 
   // The sky follows the clock, or the hour that was chosen.
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || filming) return;
     const timer = window.setInterval(() => setNow(Date.now()), 20_000);
     return () => window.clearInterval(timer);
-  }, [playing]);
+  }, [playing, filming]);
   useEffect(() => {
     const sky = scene.current?.setTime(time);
     if (!sky) return;
@@ -417,7 +466,7 @@ export default function ShopTour(props: ShopTourProps) {
   }, []);
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || filming) return;
     const press = (event: KeyboardEvent) => {
       if (event.target instanceof Element && event.target.closest("input, button, a, select"))
         return;
@@ -433,7 +482,7 @@ export default function ShopTour(props: ShopTourProps) {
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
-  }, [playing, total]);
+  }, [playing, filming, total]);
 
   // A new way ends the tour of the old one.
   useEffect(
@@ -474,6 +523,7 @@ export default function ShopTour(props: ShopTourProps) {
   const choose = (value: Mode) => {
     setMode(value);
     setPlace(null);
+    if (value === "street") onFilm(false);
     // Each picture is for looking at: it goes on when asked to.
     if (value === "street") {
       setPaused(true);
@@ -579,7 +629,7 @@ export default function ShopTour(props: ShopTourProps) {
         </div>
       )}
 
-      {open && (
+      {open && !film && (
         <div className="shop-settings" role="dialog" aria-label={t("shop.settings")}>
           <div className="shop-settings__row">
             <strong>{t("shop.sky")}</strong>
@@ -700,11 +750,27 @@ export default function ShopTour(props: ShopTourProps) {
         <button
           type="button"
           aria-pressed={open}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            setOpen(!open);
+            onFilm(false);
+          }}
           aria-label={t("shop.settings")}
         >
           <SlidersHorizontal size={20} />
         </button>
+        {!phone && (
+          <button
+            type="button"
+            aria-pressed={film}
+            onClick={() => {
+              setOpen(false);
+              onFilm(!film);
+            }}
+            aria-label={t("shop.film")}
+          >
+            <Video size={20} />
+          </button>
+        )}
         {document.fullscreenEnabled && (
           <button
             type="button"
@@ -715,6 +781,20 @@ export default function ShopTour(props: ShopTourProps) {
           </button>
         )}
       </div>
+      {film && !phone && (
+        <FilmPanel
+          mapRef={mapRef}
+          rig={rig}
+          road={road}
+          shop={shop}
+          shopName={shopName}
+          icon={DRAWINGS[icon]}
+          colour={SHOP_COLOR}
+          seconds={lasts(total) / speed}
+          onFilming={onFilming}
+          onClose={() => onFilm(false)}
+        />
+      )}
     </div>
   );
 }
