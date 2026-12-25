@@ -74,7 +74,7 @@ test.describe("city layers", () => {
     expect(audit.overflowsSideways).toBe(false);
   });
 
-  test("a commune, a circle, and a second place beside it", async ({ page }) => {
+  test("a commune, and a circle around it", async ({ page }) => {
     await openCity(page);
     await page.getByLabel("Commune or sangkat").selectOption({ index: 1 });
     await expect(page.locator(".city-heading h2")).not.toHaveText("Doun Penh");
@@ -83,6 +83,14 @@ test.describe("city layers", () => {
     await expect(page.locator(".city-heading")).toContainText("0.8 km circle");
     await ready(page);
     await expect(page.locator('[data-total="area"] dd')).toHaveText("0.50 km²");
+  });
+
+  // On its own: each city drawn takes seconds, and three in one test ran out of time.
+  test("a circle, and a second place beside it", async ({ page }) => {
+    await openCity(page);
+    await page.getByRole("button", { name: "Circle 0.8 km" }).click();
+    await expect(page.locator(".city-heading")).toContainText("0.8 km circle");
+    await ready(page);
 
     await page.getByRole("button", { name: "Compare with another place" }).click();
     await page
