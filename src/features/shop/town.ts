@@ -326,6 +326,10 @@ export function addTown(map: maplibregl.Map, from: Point) {
     ripples.uniforms.here!.value.set(x, 0, z);
   };
 
+  /** The film's own time, in milliseconds, in place of the clock. */
+  let still: number | null = null;
+  const clock = () => still ?? performance.now();
+
   let loading = false;
   async function around(here: Point) {
     if (gone) return;
@@ -394,8 +398,10 @@ export function addTown(map: maplibregl.Map, from: Point) {
         render(_, args) {
           if (!painter || !scene.visible) return;
           lookFrom();
-          ripples.uniforms.time!.value = (performance.now() / 1000) % 1000;
+          ripples.uniforms.time!.value = (clock() / 1000) % 1000;
           camera.projectionMatrix = project(args);
+          const { width, height } = map.getCanvas();
+          painter.setViewport(0, 0, width, height);
           painter.resetState();
           painter.render(pond, camera);
         },
@@ -431,8 +437,9 @@ export function addTown(map: maplibregl.Map, from: Point) {
       },
       render(_, args) {
         if (!renderer || !scene.visible) return;
-        const now = performance.now();
-        mind(now);
+        const now = clock();
+        // A film takes the time it needs.
+        if (still === null) mind(now);
         lookFrom();
         life.move(now / 1000);
         for (const tile of tiles.values()) tile?.lights.turn(now / 1000);
@@ -453,6 +460,12 @@ export function addTown(map: maplibregl.Map, from: Point) {
   return {
     /** Builds what has come near; cheap to ask again and again. */
     around,
+    /** Whether something near is still being built. */
+    busy: () => loading,
+    /** Lets time go by picture by picture; nothing gives it back to the clock. */
+    freeze(time: number | null) {
+      still = time;
+    },
     light({ sun, moon }: Sky) {
       const day = sun.altitude;
       const from = day > -4 ? sun : moon;

@@ -28,13 +28,13 @@ test.describe("what's new", () => {
     await expect(page.locator(".home-search input")).toBeVisible();
     const releases = page.locator("#whats-new .home-whats-new__release");
     await expect(releases).toHaveCount(2);
-    for (const [k, version, link] of [
-      [0, "2.10.0", "/shop"],
-      [1, "2.9.0", "/shop"],
+    for (const [k, version, link, points] of [
+      [0, "2.10.0", "/shop", 5],
+      [1, "2.9.0", "/shop", 4],
     ] as const) {
       const release = releases.nth(k);
       await expect(release).toHaveAttribute("data-version", version);
-      await expect(release.locator(".home-whats-new__list li")).toHaveCount(4);
+      await expect(release.locator(".home-whats-new__list li")).toHaveCount(points);
       await expect(release.locator(".home-whats-new__cta")).toHaveAttribute("href", link);
     }
   });

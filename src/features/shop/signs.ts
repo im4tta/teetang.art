@@ -10,6 +10,17 @@ export interface Place {
   spot: Point;
 }
 
+/** A board as it stands on the screen: the foot of its pole, the pole's height and its size. */
+export interface Board {
+  key: string;
+  name: string;
+  drawing: Drawing;
+  colour: string;
+  spot: Point;
+  high: number;
+  size: number;
+}
+
 interface Found extends Place {
   at: number;
 }
@@ -80,6 +91,7 @@ export function makeSigns(
 ) {
   const found = new Map<string, Found>();
   const standing = new Map<string, maplibregl.Marker>();
+  let boards: Board[] = [];
 
   const look = () => {
     if (!map.getSource("openmaptiles")) return;
@@ -100,6 +112,8 @@ export function makeSigns(
   };
 
   return {
+    /** What stands now, the farthest first. */
+    standing: () => boards,
     update(at: number, shown: boolean) {
       look();
       const { clientWidth } = map.getContainer();
@@ -122,6 +136,7 @@ export function makeSigns(
         taken.push({ x, y: y - high });
         wanted.set(key, { high, near: 1 - Math.max(0, place.at - at) / AHEAD });
       }
+      boards = [];
       for (const [key, marker] of standing) {
         if (wanted.has(key)) continue;
         marker.remove();
@@ -137,8 +152,13 @@ export function makeSigns(
           standing.set(key, marker);
         }
         const { style } = marker.getElement();
+        const { name, kind, spot } = found.get(key)!;
+        const [, drawing, colour] = lookOf(kind);
+        const size = 0.72 + near * 0.33;
+        // The nearest comes first, and is drawn last.
+        boards.unshift({ key, name, drawing, colour, spot, high, size });
         style.setProperty("--pole", `${high}px`);
-        style.setProperty("--near", (0.72 + near * 0.33).toFixed(2));
+        style.setProperty("--near", size.toFixed(2));
         style.zIndex = String(Math.round(near * 100));
       }
     },

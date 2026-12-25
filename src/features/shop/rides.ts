@@ -128,6 +128,9 @@ export function addRide(map: maplibregl.Map, ride: Ride, pixels: number) {
         .scale({ x: size, y: -size, z: size } as never)
         .multiply(new Matrix4().makeRotationX(Math.PI / 2));
       model.rotation.y = (-heading * Math.PI) / 180;
+      // The map's canvas may have changed its size since.
+      const { width, height } = map.getCanvas();
+      renderer.setViewport(0, 0, width, height);
       renderer.resetState();
       // Never lost behind a house.
       renderer.clearDepth();

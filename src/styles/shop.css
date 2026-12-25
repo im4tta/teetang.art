@@ -319,6 +319,8 @@
 .shop-sky {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .shop-haze {
@@ -777,4 +779,91 @@
     top: auto;
     bottom: 0;
   }
+}
+
+/* A film is drawn on a map of the film's own size, behind the picture that shows how far it is. */
+.shop-stage:has(.shop-film) {
+  overflow: hidden;
+}
+
+.shop-page .shop-film {
+  position: absolute;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: var(--clear) 16px calc(env(safe-area-inset-bottom) + 16px);
+  background: #1b1a17;
+  color: #fff;
+  text-align: center;
+}
+
+.shop-film > :is(canvas, video) {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  max-height: 65%;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+.shop-film p {
+  max-width: 420px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.shop-film progress {
+  width: min(420px, 100%);
+  accent-color: #f5c542;
+}
+
+.shop-film__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.shop-page .shop-film :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: #1b1a17;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.shop-page .shop-film a,
+.shop-page .shop-settings .shop-film__make {
+  background: #f5c542;
+}
+
+.shop-page .shop-settings button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.shop-panel[inert] {
+  opacity: 0.5;
+}
+
+.shop-page .shop-film[hidden] {
+  display: none;
+}
+
+.shop-settings p {
+  margin: 0;
+  font-size: 13px;
 }

@@ -16,6 +16,18 @@ interface Step {
 
 export type Turn = "start" | "straight" | "left" | "right" | "back" | "arrive";
 
+export const ARROWS: Record<Turn, string> = {
+  start: "↑",
+  straight: "↑",
+  left: "←",
+  right: "→",
+  back: "↓",
+  arrive: "●",
+};
+
+/** Seconds a film of the way stands before setting off and after arriving. */
+export const STANDS = [1, 2.5] as const;
+
 export interface Road {
   points: Point[];
   steps: Step[];

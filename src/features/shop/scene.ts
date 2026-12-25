@@ -56,6 +56,13 @@ const painted = ([plain, ...others]: string[]) => [
   plain,
 ];
 
+/** The painted sky, and the haze that lies over the map along the horizon. */
+export interface Air {
+  canvas: HTMLCanvasElement;
+  horizon: number;
+  haze: string;
+}
+
 type Sky = ReturnType<typeof skyAt>;
 type SymbolLayer = { id: string; paint?: object; "source-layer"?: string };
 
@@ -204,20 +211,23 @@ export function makeScene(map: MaplibreMap, low = false) {
       return sky;
     },
 
-    draw() {
-      if (!sky) return;
+    /** Paints the sky, finer than the screen for a film; tells where the haze lies, if any is seen. */
+    draw(ratio = 1): Air | null {
+      if (!sky) return null;
       const { clientWidth: width, clientHeight: height } = map.getContainer();
       const see = lens(map);
       const horizon = see({ azimuth: map.getBearing(), altitude: GROUND_ENDS })?.y ?? -1;
       haze.style.display = horizon > -60 ? "" : "none";
-      if (horizon <= 0) return;
+      if (horizon <= 0) return null;
       haze.style.top = `${horizon}px`;
       haze.style.setProperty("--haze", shade.low);
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
+      const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
       }
       const context = canvas.getContext("2d")!;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
       const air = context.createLinearGradient(0, Math.min(0, horizon - height * 0.45), 0, horizon);
       air.addColorStop(0, shade.top);
       air.addColorStop(1, shade.low);
@@ -266,6 +276,7 @@ export function makeScene(map: MaplibreMap, low = false) {
         context.arc(sunAt.x, sunAt.y, 17, 0, Math.PI * 2);
         context.fill();
       }
+      return { canvas, horizon, haze: shade.low };
     },
 
     restore() {
