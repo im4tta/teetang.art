@@ -237,6 +237,8 @@ test.describe("shop directions", () => {
   test("the tour's sky, speed, camera and rider can be set, and signs stand by the road @layout", async ({
     page,
   }) => {
+    // Without a graphics card this alone fills the usual half minute.
+    test.slow();
     await page.goto(LINK);
     await page.getByRole("button", { name: "Preview the way" }).click();
     await page.getByRole("button", { name: "Pause" }).click();
@@ -268,6 +270,8 @@ test.describe("shop directions", () => {
   });
 
   test("the way is saved as a video, or called off @layout", async ({ page }) => {
+    // Every picture is drawn in full, and CI has no graphics card.
+    test.slow();
     await page.goto(LINK);
     await page.getByRole("button", { name: "Save video" }).click();
     const panel = page.getByRole("dialog", { name: "Save video" });
@@ -290,7 +294,7 @@ test.describe("shop directions", () => {
     await expect(picture).toHaveJSProperty("height", 1920);
     await expect(page.locator(".shop-panel")).toHaveAttribute("inert");
     await expect(page.locator(".shop-film progress")).not.toHaveJSProperty("value", 0, {
-      timeout: 25_000,
+      timeout: 60_000,
     });
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(panel.getByRole("button", { name: "Make video" })).toBeVisible();

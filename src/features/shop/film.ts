@@ -306,6 +306,9 @@ export async function makeFilm(options: FilmOptions): Promise<Blob> {
     // A device that cannot draw so large would only blow a small picture up.
     if (sheet.width < width * 0.98) throw new Error("too large");
 
+    // The map would draw itself again between two pictures, for nobody to see.
+    map.triggerRepaint = () => undefined;
+
     await output.start();
     let now = began;
     maplibregl.setNow(now);
@@ -396,6 +399,8 @@ export async function makeFilm(options: FilmOptions): Promise<Blob> {
     throw error;
   } finally {
     maplibregl.restoreNow();
+    // Uncovers the map's own.
+    delete (map as Partial<MaplibreMap>).triggerRepaint;
     Object.assign(box.style, { inset: "", width: "", height: "" });
     // The map itself may be gone already, when the page was left mid-way.
     if (map.style?._loaded) map.setPixelRatio(window.devicePixelRatio);
