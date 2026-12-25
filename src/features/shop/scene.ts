@@ -1,5 +1,6 @@
 /** What the preview puts around the way: the sky with its sun, moon and stars, and the light they give. */
 import type { Map as MaplibreMap } from "maplibre-gl";
+import { LANES, pave } from "./pave";
 import { shadeAt, skyAt, type Aloft } from "./sun";
 import { swing } from "./tour";
 
@@ -14,6 +15,39 @@ const STARS = Array.from({ length: 420 }, (_, i) => {
   return { azimuth: loose(12.9898) * 360, altitude: loose(78.233) * 70, size: 0.4 + loose(39.425) };
 });
 
+/** Fair-weather clouds round the horizon; they are made up, not today's. */
+const CLOUDS = Array.from({ length: 22 }, (_, i) => {
+  const loose = (n: number) => Math.abs(Math.sin((i + 3) * n) * 43758.5453) % 1;
+  return {
+    azimuth: i * 16.4 + loose(12.9898) * 14,
+    altitude: 3 + loose(78.233) ** 2 * 26,
+    size: 0.6 + loose(39.425) * 0.9,
+    shape: i % 4,
+  };
+});
+
+/** Soft heaps with a flat foot, painted once: white, to be tinted by the light. */
+function cloudShapes() {
+  return Array.from({ length: 4 }, (_, n) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [360, 130];
+    const context = canvas.getContext("2d")!;
+    for (let i = 0; i < 46; i++) {
+      const loose = (k: number) => Math.abs(Math.sin((n * 50 + i + 1) * k) * 43758.5453) % 1;
+      const across = loose(12.9898);
+      const heap = Math.sin(across * Math.PI);
+      const r = 12 + heap * 26 * (0.5 + loose(39.425));
+      const [x, y] = [30 + across * 300, 96 - heap * loose(78.233) * 52];
+      const puff = context.createRadialGradient(x, y - r * 0.2, 0, x, y, r);
+      puff.addColorStop(0, "rgb(255 255 255 / 42%)");
+      puff.addColorStop(1, "rgb(255 255 255 / 0%)");
+      context.fillStyle = puff;
+      context.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    return canvas;
+  });
+}
+
 /** Every house keeps its own paint, told by its number on the map. */
 const painted = ([plain, ...others]: string[]) => [
   "match",
@@ -23,6 +57,7 @@ const painted = ([plain, ...others]: string[]) => [
 ];
 
 type Sky = ReturnType<typeof skyAt>;
+type SymbolLayer = { id: string; paint?: object; "source-layer"?: string };
 
 /** Where on the screen something in the sky is seen, or nothing when it is behind the camera. */
 function lens(map: MaplibreMap) {
@@ -70,7 +105,7 @@ function drawMoon(context: CanvasRenderingContext2D, x: number, y: number, phase
  * Dresses the map for the hour of the day. `restore` leaves it as it was.
  * MapLibre draws nothing above the horizon, so the sky is a picture behind the map.
  */
-export function makeScene(map: MaplibreMap) {
+export function makeScene(map: MaplibreMap, low = false) {
   const canvas = document.createElement("canvas");
   canvas.className = "shop-sky";
   map.getContainer().prepend(canvas);
@@ -97,19 +132,52 @@ export function makeScene(map: MaplibreMap) {
   for (const id of signs) map.setLayoutProperty(id, "visibility", "none");
   for (const id of walls) map.setPaintProperty(id, "fill-extrusion-opacity", 1);
 
+  const unpave = pave(map, layers, walls[0] ?? "shop-way-edge");
+  // Along a street its number plates would stand every few metres, and in the way of the signals;
+  // from down there the names written on the asphalt are only streaks.
+  const plates = layers
+    .filter(
+      (layer) =>
+        layer.id.includes("shield") ||
+        (low && layer.type === "symbol" && layer["source-layer"] === "transportation_name"),
+    )
+    .map(({ id }) => id);
+  const showPlates = (shown: boolean) => {
+    for (const id of plates)
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
+  };
+  showPlates(false);
+  const clouds = cloudShapes();
+
   let sky: Sky | null = null;
   let shade = shadeAt(90);
   let night: boolean | null = null;
 
-  const namesFor = (dark: boolean) => {
-    if (dark === night) return;
+  const namesFor = (dark: boolean, leaving = false) => {
+    if (dark === night && !leaving) return;
     night = dark;
-    for (const { id, paint } of words) {
+    for (const { id, paint, "source-layer": from } of words as SymbolLayer[]) {
       // Road numbers keep their dark ink: their plates stay white.
       if (id.includes("shield")) continue;
       const old = paint as Record<string, unknown> | undefined;
-      map.setPaintProperty(id, "text-color", dark ? "#e7ecff" : old?.["text-color"]);
-      map.setPaintProperty(id, "text-halo-color", dark ? "#121a3a" : old?.["text-halo-color"]);
+      // Street names are written on asphalt now.
+      const street = !leaving && from === "transportation_name";
+      map.setPaintProperty(
+        id,
+        "text-color",
+        dark ? "#e7ecff" : street ? "#f7f4ec" : old?.["text-color"],
+      );
+      map.setPaintProperty(
+        id,
+        "text-halo-color",
+        dark ? "#121a3a" : street ? "#55565a" : old?.["text-halo-color"],
+      );
+      if (from === "transportation_name")
+        map.setPaintProperty(
+          id,
+          "text-halo-width",
+          leaving ? (old?.["text-halo-width"] ?? 0) : 1.2,
+        );
     }
   };
 
@@ -131,6 +199,7 @@ export function makeScene(map: MaplibreMap) {
       map.setPaintProperty(SHADE, "background-opacity", shade.dark);
       for (const id of walls)
         map.setPaintProperty(id, "fill-extrusion-color", painted(shade.walls));
+      if (map.getLayer(LANES)) map.setPaintProperty(LANES, "line-opacity", shade.night ? 0.25 : 1);
       namesFor(shade.night);
       return sky;
     },
@@ -173,6 +242,16 @@ export function makeScene(map: MaplibreMap) {
         drawMoon(context, moonAt.x, moonAt.y, phase);
         context.globalAlpha = 1;
       }
+      // Thin at night, and warm when the sun is low.
+      const lit = Math.min(1, Math.max(0.1, (sun.altitude + 8) / 14));
+      for (const { azimuth, altitude, size, shape } of CLOUDS) {
+        const at = see({ azimuth, altitude });
+        const wide = height * 0.62 * size;
+        if (!at || at.x < -wide || at.x > width + wide || at.y > horizon) continue;
+        context.globalAlpha = lit * 0.85;
+        context.drawImage(clouds[shape]!, at.x - wide / 2, at.y - wide * 0.22, wide, wide * 0.36);
+      }
+      context.globalAlpha = 1;
       const sunAt = sun.altitude > -8 && see(sun);
       if (sunAt) {
         const reach = height * 0.5;
@@ -201,7 +280,9 @@ export function makeScene(map: MaplibreMap) {
         const [id, property] = key.split(" ") as [string, "fill-extrusion-color"];
         map.setPaintProperty(id, property, value);
       }
-      namesFor(false);
+      namesFor(false, true);
+      unpave();
+      showPlates(true);
     },
   };
 }

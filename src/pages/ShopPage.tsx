@@ -1,8 +1,8 @@
 /** Shop directions: a 2D or 3D map from a landmark to a shop, to send or print. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
-import { Download, LocateFixed, MapPinned, Navigation, Share2, Undo2 } from "lucide-react";
+import { Compass, Download, LocateFixed, MapPinned, Navigation, Share2, Undo2 } from "lucide-react";
 import Toaster from "@/components/ui/Toaster";
 import { AppProviders } from "@/context/AppProviders";
 import { useI18n } from "@/context/i18n/context";
@@ -22,7 +22,15 @@ import {
 import PlaceSearch from "@/features/shop/PlaceSearch";
 import RidePicker from "@/features/shop/RidePicker";
 import ShopTour from "@/features/shop/ShopTour";
-import { drawnRoad, fetchRoad, measure, type Point, type Road } from "@/features/shop/tour";
+import { followPhone, type Fix, type Phone } from "@/features/shop/phone";
+import {
+  drawnRoad,
+  fetchRoad,
+  measure,
+  nearestOn,
+  type Point,
+  type Road,
+} from "@/features/shop/tour";
 import { DRAWINGS } from "@/features/design/drawings";
 import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { notify } from "@/services/notify";
@@ -37,7 +45,17 @@ interface Way {
   road: Road | null;
 }
 
+/** Metres off the way, and seconds of it, before a new one is looked for. */
+const ASTRAY = 60;
+const PATIENCE = 8;
+/** Seconds between two such searches, to go easy on the free road service. */
+const AGAIN = 20;
+/** A first spot better than this is taken at once; after some seconds any is. */
+const SURE = 60;
+const WAIT = 6;
+
 const NO_WAY: Way["points"] = [];
+const NO_VIA: Spot[] = [];
 
 const distanceText = (metres: number) =>
   metres < 1000 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
@@ -49,6 +67,11 @@ function ShopDirections() {
   const [found, setFound] = useState<Way | null>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
   const [playing, setPlaying] = useState(false);
+  /** While the phone leads, the way starts where it was last found. */
+  const [here, setHere] = useState<Spot | null>(null);
+  const [seeking, setSeeking] = useState(false);
+  const phone = useRef<Phone | null>(null);
+  const from = here ?? shop.from;
   const change = (changes: Partial<Shop>) => setShop((old) => ({ ...old, ...changes }));
 
   // The address bar always holds the map on screen.
@@ -61,24 +84,55 @@ function ShopDirections() {
   }, [t]);
 
   const key =
-    shop.shop && shop.from ? JSON.stringify([shop.free, shop.from, ...shop.via, shop.shop]) : "";
+    shop.shop && from
+      ? JSON.stringify(here ? [false, here, shop.shop] : [shop.free, from, ...shop.via, shop.shop])
+      : "";
+  const tell = useRef(t);
+  /** The road being followed, for the phone's own news to be held against. */
+  const onWay = useRef<Road | null>(null);
+  const unfollow = useCallback(() => {
+    phone.current?.stop();
+    phone.current = null;
+    onWay.current = null;
+    setHere(null);
+    setSeeking(false);
+  }, []);
+  // One and the same for the whole visit: the tour stops when it changes.
+  const play = useCallback(
+    (on: boolean) => {
+      setPlaying(on);
+      if (!on) unfollow();
+    },
+    [unfollow],
+  );
+  useEffect(() => {
+    tell.current = t;
+  });
+  useEffect(() => () => phone.current?.stop(), []);
   useEffect(() => {
     if (!key) return;
     let cancelled = false;
     const [free, ...spots] = JSON.parse(key) as [boolean, ...Spot[]];
     const stops = spots.map(({ lon, lat }): Point => [lon, lat]);
     void (free ? Promise.resolve(drawnRoad(stops)) : fetchRoad(stops)).then((road) => {
-      if (!cancelled) setFound({ key, points: road?.points ?? stops, road });
+      if (cancelled) return;
+      if (road || !phone.current) return setFound({ key, points: road?.points ?? stops, road });
+      // Better the old way than none; without one there is nothing to follow.
+      notify(tell.current("shop.noRoad"), { tone: "error" });
+      if (!onWay.current) unfollow();
     });
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  }, [key, unfollow]);
 
-  const way = found && found.key === key ? found : null;
+  const way = found && (found.key === key || (here && playing)) ? found : null;
+  useEffect(() => {
+    onWay.current = here ? (way?.road ?? null) : null;
+  }, [here, way]);
   const distance = useMemo(() => (way ? distanceText(measure(way.points).pop()!) : ""), [way]);
   const title = shop.name.trim() || t("shop.defaultName");
-  const fromLabel = shop.landmark.trim() || t("shop.defaultFrom");
+  const fromLabel = here ? t("shop.here") : shop.landmark.trim() || t("shop.defaultFrom");
 
   const place = (kind: PinKind, spot: Spot) =>
     change(kind === "shop" ? { shop: spot } : { from: spot });
@@ -105,6 +159,54 @@ function ShopDirections() {
       failed,
       { timeout: 10_000, maximumAge: 60_000 },
     );
+  };
+
+  // Starts from where the phone is, and finds a new way when it leaves this one.
+  const follow = () => {
+    const began = Date.now();
+    let asked = 0;
+    let lost = 0;
+    const lead = ({ spot: [lon, lat] }: Fix) => {
+      asked = Date.now();
+      lost = 0;
+      setHere({ lat, lon });
+    };
+    const first = window.setTimeout(() => {
+      if (!asked && led.fix) lead(led.fix);
+    }, WAIT * 1000);
+    setSeeking(true);
+    const led = followPhone(
+      (fix) => {
+        const now = Date.now();
+        if (!asked) {
+          if (fix.within <= SURE || now - began > WAIT * 1000) lead(fix);
+          return;
+        }
+        const road = onWay.current;
+        if (!road) return;
+        const { off } = nearestOn(road.points, measure(road.points), fix.spot);
+        if (off < Math.max(ASTRAY, fix.within * 1.5)) lost = 0;
+        else if (!lost) lost = now;
+        else if (now - lost > PATIENCE * 1000 && now - asked > AGAIN * 1000) lead(fix);
+      },
+      () => {
+        notify(t("plate.locateFailed"), { tone: "error" });
+        unfollow();
+      },
+    );
+    const { stop } = led;
+    phone.current = {
+      get fix() {
+        return led.fix;
+      },
+      get heading() {
+        return led.heading;
+      },
+      stop() {
+        window.clearTimeout(first);
+        stop();
+      },
+    };
   };
 
   const share = async () => {
@@ -134,6 +236,17 @@ function ShopDirections() {
     }
   };
 
+  // The tour begins by itself once the way from here is known.
+  const led = here && way?.road ? way.key : "";
+  const [started, setStarted] = useState("");
+  if (led !== started) {
+    setStarted(led);
+    if (led) {
+      setSeeking(false);
+      setPlaying(true);
+    }
+  }
+
   return (
     <div className="plate-page shop-page">
       <header className="plate-header">
@@ -157,13 +270,13 @@ function ShopDirections() {
           <ShopMap
             mapRef={mapRef}
             shop={shop.shop}
-            from={shop.from}
+            from={from}
             shopLabel={title}
             fromLabel={fromLabel}
             way={way?.points ?? NO_WAY}
             straight={way ? !way.road : false}
             tilted={shop.tilted || playing}
-            via={shop.via}
+            via={here ? NO_VIA : shop.via}
             locked={playing}
             icon={shop.icon}
             viaLabel={t("shop.viaRemove")}
@@ -181,8 +294,14 @@ function ShopDirections() {
               shopName={title}
               pitch={shop.tilted ? TILT : 0}
               playing={playing}
-              onPlaying={setPlaying}
+              onPlaying={play}
+              phone={here ? phone : undefined}
             />
+          )}
+          {!playing && shop.shop && (
+            <button type="button" className="shop-lead" disabled={seeking} onClick={follow}>
+              <Compass size={20} /> {t(seeking ? "shop.finding" : "shop.lead")}
+            </button>
           )}
           {!playing && (
             <div className="shop-views" role="group" aria-label={t("shop.view")}>

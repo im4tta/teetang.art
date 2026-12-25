@@ -1,13 +1,18 @@
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
+import { MeshBasicMaterial, Vector3 } from "three";
 import { buildHouses } from "../../src/features/shop/houses";
 import { Kit } from "../../src/features/shop/kit";
+import { makeLife, type Mover } from "../../src/features/shop/life";
 import { LANDMARKS } from "../../src/features/shop/landmarks";
+import { compassHeading } from "../../src/features/shop/phone";
 import { plusCodeSpot, readPlusCode } from "../../src/features/shop/plusCode";
+import { along, readStreets } from "../../src/features/shop/streets";
+import { lightAt, placeSignals } from "../../src/features/shop/signals";
 import { shadeAt, skyAt } from "../../src/features/shop/sun";
 import { plantTrees } from "../../src/features/shop/trees";
 import { auditTouchSizes, expect, test } from "./fixtures";
-import { buildingTile, text, vectorLayer } from "./vectorTiles";
+import { buildingTile, roadTile, text, vectorLayer } from "./vectorTiles";
 
 /** A bare map style and a road with one bend, in place of the real services. */
 test.beforeEach(async ({ page }) => {
@@ -333,4 +338,187 @@ test.describe("shop directions", () => {
     expect(shadeAt(-20).night).toBe(true);
     expect(shadeAt(60).dark).toBe(0);
   });
+});
+
+test("the compass is read however the phone is held", () => {
+  const read = (alpha: number, beta: number, gamma: number, screen = 0) =>
+    Math.round(compassHeading({ alpha, beta, gamma, absolute: true }, screen)!) % 360;
+  // Flat on the hand, tipped up, and upright: turned right by 90 degrees each time.
+  for (const beta of [0, 45, 80]) expect(read(270, beta, 0)).toBe(90);
+  expect(read(0, 0, 0, 90)).toBe(90);
+  const none = { alpha: 10, beta: 0, gamma: 0, absolute: false };
+  // A compass that does not know north says nothing; an iPhone gives the answer ready made.
+  expect(compassHeading(none)).toBeNull();
+  expect(compassHeading({ ...none, webkitCompassHeading: 200 })).toBe(200);
+  expect(
+    compassHeading({ ...none, webkitCompassHeading: 200, webkitCompassAccuracy: -1 }),
+  ).toBeNull();
+});
+
+test("the phone's own place and compass lead the way", async ({ page, context }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("router.project-osrm")) asked.push(request.url());
+  });
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 11.55, longitude: 104.92, accuracy: 8 });
+  await page.clock.install();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/shop?s=11.56,104.93");
+  await page.getByRole("button", { name: "Guide me" }).click();
+  await expect(page.locator(".shop-tour--on")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".shop-guide")).toContainText("GPS ±8 m");
+  await expect(page.locator(".shop-guide")).toContainText("1110 m");
+  // The phone sets the pace, so there is nothing to play.
+  await expect(page.locator(".shop-tour__line")).toHaveCount(0);
+
+  await context.setGeolocation({ latitude: 11.555, longitude: 104.92, accuracy: 8 });
+  await expect(page.locator(".shop-guide")).toContainText(/5[56]0 m/);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new DeviceOrientationEvent("deviceorientationabsolute", {
+        alpha: 270,
+        beta: 40,
+        gamma: 0,
+        absolute: true,
+      }),
+    ),
+  );
+  await expect(page.locator(".shop-compass")).toHaveText("E");
+  expect(asked).toHaveLength(1);
+
+  // Off the way for a while, a new one is asked for from there, and the tour goes on.
+  await context.setGeolocation({ latitude: 11.555, longitude: 104.94, accuracy: 9 });
+  // Its accuracy tells that the new place has come.
+  await expect(page.locator(".shop-guide")).toContainText("GPS ±9 m");
+  // The shop is the nearest point of the way, but a kilometre from here.
+  await expect(page.locator(".shop-guide")).toContainText("Off the way");
+  await page.clock.fastForward(31_000);
+  // A phone tells its place again and again.
+  let latitude = 11.555;
+  await expect
+    .poll(async () => {
+      latitude += 0.00001;
+      await context.setGeolocation({ latitude, longitude: 104.94, accuracy: 10 });
+      return asked.length;
+    })
+    .toBe(2);
+  expect(asked[1]).toContain("104.94");
+  await expect(page.locator(".shop-tour--on")).toBeVisible();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByRole("button", { name: "Guide me" })).toBeVisible();
+  // What was shared stays as it was: nobody's own place is written into the link.
+  expect(page.url()).not.toContain("104.94");
+});
+
+test("without leave to know the place, one is told so", async ({ page, context }) => {
+  await context.clearPermissions();
+  await page.goto("/shop?s=11.56,104.93");
+  await page.getByRole("button", { name: "Guide me" }).click();
+  await expect(page.locator(".app-toast--error")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guide me" })).toBeEnabled();
+});
+
+test("the tour stays clear of the phone's clock", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/shop?s=11.56,104.93&f=11.55,104.92");
+  await page.locator(".shop-tour__start").click();
+  // As on a phone whose page lies under the clock.
+  await page.locator(".shop-stage").evaluate((stage) => stage.style.setProperty("--clock", "54px"));
+  for (const part of [".shop-guide", ".shop-mini"])
+    expect((await page.locator(part).boundingBox())!.y).toBeGreaterThanOrEqual(64);
+  const boxes = await Promise.all(
+    [".shop-mini", ".shop-compass", ".maplibregl-ctrl-attrib"].map((part) =>
+      page.locator(`.shop-stage ${part}`).last().boundingBox(),
+    ),
+  );
+  expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height);
+  expect(boxes[2]!.y).toBeGreaterThanOrEqual(boxes[1]!.y + boxes[1]!.height);
+  expect(boxes[1]!.height).toBeGreaterThanOrEqual(44);
+});
+
+test("street furniture stands beside the asphalt, not on it", () => {
+  const tile = roadTile([0, 2048], [4096, 2048], "primary");
+  const streets = readStreets(tile, (x, y) => [x * 2400, y * 2400]);
+  expect(streets.ways).toHaveLength(1);
+  expect(along(streets.ways[0]!, 600)).toMatchObject({ x: 600, z: 1200, turn: 0 });
+  const lamps = streets.lamps();
+  expect(lamps.length).toBeGreaterThan(50);
+  // A primary street is 13 metres wide.
+  for (const { z } of [...lamps, ...streets.avenue()])
+    expect(Math.abs(z - 1200)).toBeGreaterThan(6.5);
+  expect(streets.facesStreet(600, 1210, 0, -1)).toBe(true);
+  expect(streets.facesStreet(600, 1210, 0, 1)).toBe(false);
+});
+
+test("signals stand only where they are mapped, and never green for both streets", async () => {
+  const streets = readStreets(roadTile([0, 2048], [4096, 2048], "primary"), (x, y) => [
+    x * 2400,
+    y * 2400,
+  ]);
+  expect(placeSignals(streets, [])).toEqual([]);
+  // A mapped point far from any street belongs to none of these.
+  expect(placeSignals(streets, [[600, 1300]])).toEqual([]);
+  const posts = placeSignals(streets, [[600, 1200]]);
+  expect(posts).toHaveLength(2);
+  for (const { x, z } of posts) {
+    expect(Math.abs(x - 600)).toBeLessThan(25);
+    expect(Math.abs(z - 1200)).toBeGreaterThan(6.5);
+  }
+  // One for each direction, on the right of those who come.
+  expect(posts.map(({ z }) => Math.sign(z - 1200)).sort()).toEqual([-1, 1]);
+
+  for (let second = 0; second < 90; second += 0.5) {
+    const lights = [lightAt(0, second), lightAt(1, second)];
+    expect(lights.filter((light) => light === "red").length).toBeGreaterThan(0);
+  }
+
+  const { signals, crossings, source } = JSON.parse(
+    await readFile("public/signals.json", "utf8"),
+  ) as { signals: [number, number][]; crossings: [number, number][]; source: string };
+  expect(source).toContain("OpenStreetMap");
+  expect(signals.length).toBeGreaterThan(400);
+  for (const [lon, lat] of [...signals, ...crossings]) {
+    expect(lon).toBeGreaterThan(102.3);
+    expect(lon).toBeLessThan(107.7);
+    expect(lat).toBeGreaterThan(9.9);
+    expect(lat).toBeLessThan(14.7);
+  }
+});
+
+test("vehicles wait at red, one behind the other, and go on at green", () => {
+  const streets = readStreets(roadTile([0, 2048], [4096, 2048], "primary"), (x, y) => [
+    x * 2400,
+    y * 2400,
+  ]);
+  placeSignals(streets, [[600, 1200]]);
+  const [way] = streets.ways;
+  const stop = way!.stops!.find(({ back }) => !back)!;
+  const life = makeLife(new MeshBasicMaterial(), { value: new Vector3() });
+  const car = (from: number): Mover => ({
+    way: way!,
+    kind: "car",
+    from,
+    speed: 7,
+    aside: 2,
+    back: false,
+    colour: "#fff",
+    i: 1,
+  });
+  const cars = [car(stop.at - 20), car(stop.at - 40)];
+  const run = (from: number, to: number) => {
+    for (let t = from; t < to; t += 0.05) cars.forEach((mover) => life.step(mover, t, 0.05));
+  };
+  let red = 0;
+  while (lightAt(stop.axis, red) !== "red") red++;
+  run(red, red + 12);
+  expect(cars[0]!.from).toBeLessThan(stop.at);
+  expect(cars[0]!.from).toBeGreaterThan(stop.at - 8);
+  // Not one inside the other.
+  expect(cars[0]!.from - cars[1]!.from).toBeGreaterThan(4.5);
+  let green = red + 12;
+  while (lightAt(stop.axis, green) !== "green") green++;
+  run(green, green + 8);
+  for (const mover of cars) expect(mover.from).toBeGreaterThan(stop.at);
+  life.remove();
 });

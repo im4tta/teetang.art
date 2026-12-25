@@ -1,5 +1,46 @@
 [
   {
+    "version": "2.10.0",
+    "date": "2026-12-25",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "Follow your phone through a living 3D town",
+      "titleKm": "ឱ្យទូរសព្ទនាំផ្លូវ ក្នុងទីក្រុង 3D ដ៏រស់រវើក",
+      "image": "/assets/updates/shop-town.webp",
+      "link": "/shop",
+      "linkLabel": "Open shop directions",
+      "linkLabelKm": "បើកផ្លូវទៅហាង",
+      "points": [
+        {
+          "type": "new",
+          "text": "Guide me: the shop's map starts where you stand, follows your phone's GPS, and finds a new way when you leave the road.",
+          "km": "នាំផ្លូវខ្ញុំ៖ ផែនទីចាប់ផ្ដើមពីកន្លែងអ្នកឈរ ដើរតាម GPS ទូរសព្ទ ហើយរកផ្លូវថ្មីពេលអ្នកចេញពីផ្លូវ។"
+        },
+        {
+          "type": "new",
+          "text": "A real compass: turn your phone and the 3D town turns with it.",
+          "km": "ត្រីវិស័យពិត៖ បង្វិលទូរសព្ទ ទីក្រុង 3D ក៏បង្វិលតាម។"
+        },
+        {
+          "type": "new",
+          "text": "Streets that look like streets: shopfronts, balconies, a rippling river, moving tuk-tuks and motos, and traffic lights exactly where OpenStreetMap has them.",
+          "km": "ផ្លូវដូចផ្លូវពិត៖ ហាងមុខផ្ទះ យ៉រ ទន្លេមានរលក តុកតុក ម៉ូតូកំពុងបើកបរ និងភ្លើងស្តុបនៅត្រង់កន្លែងពិតតាម OpenStreetMap។"
+        },
+        {
+          "type": "fixed",
+          "text": "The tour stays clear of the clock and notch at the top of your phone.",
+          "km": "ដំណើរក្នុងផែនទីលែងបាំងនាឡិកា និងស្នាមខួងខាងលើទូរសព្ទ។"
+        }
+      ]
+    },
+    "steps": []
+  },
+  {
     "version": "2.9.0",
     "date": "2026-12-25",
     "labels": {

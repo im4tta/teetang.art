@@ -60,11 +60,23 @@ export function vectorLayer(
   key: string,
   value: number[],
 ): number[] {
-  const geometry = squareGeometry(...square);
+  return drawnLayer(name, 3, squareGeometry(...square), key, value);
+}
+
+/** One straight street of a class. */
+export function roadTile(from: [number, number], to: [number, number], kind: string) {
+  const line = [9, zigzag(from[0]), zigzag(from[1]), 10, zigzag(to[0] - from[0]), zigzag(to[1] - from[1])]; // prettier-ignore
+  const { buffer, byteOffset, length } = Buffer.from(
+    drawnLayer("transportation", 2, line, "class", text(1, kind)),
+  );
+  return buffer.slice(byteOffset, byteOffset + length) as ArrayBuffer;
+}
+
+function drawnLayer(name: string, type: number, geometry: number[], key: string, value: number[]) {
   const feature = [
     ...uint(1, 1),
     ...bytes(2, [...varint(0), ...varint(0)]),
-    ...uint(3, 3),
+    ...uint(3, type),
     ...bytes(
       4,
       geometry.flatMap((value) => varint(value)),
