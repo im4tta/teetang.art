@@ -22,7 +22,7 @@ import StreetView from "./StreetView";
 import { makeScene } from "./scene";
 import type { Ride, Spot } from "./shopLink";
 import { makeSigns, type Place } from "./signs";
-import { atHour, hourAt } from "./sun";
+import { atHour, hourAt, skyAt } from "./sun";
 import {
   bearing,
   guide,
@@ -109,6 +109,7 @@ export default function ShopTour(props: ShopTourProps) {
   const live = useRef({ paused, speed, camera, signs, time: now });
   const scene = useRef<ReturnType<typeof makeScene> | null>(null);
   const model = useRef<{ light: (night: boolean) => void } | null>(null);
+  const houses = useRef<ReturnType<(typeof import("./town"))["addTown"]> | null>(null);
 
   const time = hour === null ? now : atHour(now, shop.lon, hour);
   useEffect(() => {
@@ -144,6 +145,26 @@ export default function ShopTour(props: ShopTourProps) {
       map.fitBounds(box, { padding: 90, maxZoom: 17, pitch, duration: 800 });
     });
   };
+
+  // Built houses take the place of the plain blocks once they have come, and stay for the whole tour.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !playing) return;
+    let gone = false;
+    import("./town")
+      .then(({ addTown }) => {
+        if (gone) return;
+        const [lon, lat] = road.points[0]!;
+        houses.current = addTown(map, [lon, lat]);
+        houses.current.light(skyAt(live.current.time, lat, lon));
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+      houses.current?.remove();
+      houses.current = null;
+    };
+  }, [mapRef, road, playing]);
 
   // The way travelled in the 3D map.
   useEffect(() => {
@@ -212,6 +233,7 @@ export default function ShopTour(props: ShopTourProps) {
         setAt(metres);
         setFacing(heading.current);
         boards.update(metres, shown);
+        void houses.current?.around(here);
       }
       frame = requestAnimationFrame(draw);
     };
@@ -302,7 +324,9 @@ export default function ShopTour(props: ShopTourProps) {
   }, [playing]);
   useEffect(() => {
     const sky = scene.current?.setTime(time);
-    if (sky) model.current?.light(sky.sun.altitude < -4);
+    if (!sky) return;
+    model.current?.light(sky.sun.altitude < -4);
+    houses.current?.light(sky);
   }, [time]);
 
   useEffect(() => {

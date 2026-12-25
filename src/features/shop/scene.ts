@@ -105,6 +105,8 @@ export function makeScene(map: MaplibreMap) {
     if (dark === night) return;
     night = dark;
     for (const { id, paint } of words) {
+      // Road numbers keep their dark ink: their plates stay white.
+      if (id.includes("shield")) continue;
       const old = paint as Record<string, unknown> | undefined;
       map.setPaintProperty(id, "text-color", dark ? "#e7ecff" : old?.["text-color"]);
       map.setPaintProperty(id, "text-halo-color", dark ? "#121a3a" : old?.["text-halo-color"]);

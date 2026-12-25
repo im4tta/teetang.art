@@ -28,13 +28,13 @@
         },
         {
           "type": "new",
-          "text": "Your own route: drag the blue line, or draw it by hand through lanes the map does not know.",
-          "km": "ផ្លូវផ្ទាល់ខ្លួន៖ អូសខ្សែពណ៌ខៀវ ឬគូរដោយដៃតាមច្រកដែលផែនទីមិនស្គាល់។"
+          "text": "Your own route by tuk-tuk, moto, car or on foot: drag the blue line, or draw it by hand through lanes the map does not know.",
+          "km": "ផ្លូវផ្ទាល់ខ្លួន ដោយតុកតុក ម៉ូតូ ឡាន ឬថ្មើរជើង៖ អូសខ្សែពណ៌ខៀវ ឬគូរដោយដៃតាមច្រកដែលផែនទីមិនស្គាល់។"
         },
         {
           "type": "new",
-          "text": "Go by tuk-tuk, moto, car or on foot, past signs of the places on the way, at the speed and from the side you like.",
-          "km": "ធ្វើដំណើរដោយតុកតុក ម៉ូតូ ឡាន ឬថ្មើរជើង ឆ្លងកាត់ស្លាកឈ្មោះទីកន្លែងតាមផ្លូវ តាមល្បឿន និងមុំដែលអ្នកចូលចិត្ត។"
+          "text": "A 3D town in place of plain blocks: houses with windows and tiled roofs, pagodas, and landmarks such as Central Market, Wat Phnom and the Independence Monument, lit up at night.",
+          "km": "ទីក្រុង 3D ជំនួសប្លុកធម្មតា៖ ផ្ទះមានបង្អួច និងដំបូលក្បឿង វត្តអារាម និងទីសម្គាល់ដូចជា ផ្សារធំថ្មី វត្តភ្នំ និងវិមានឯករាជ្យ ដែលបំភ្លឺនៅពេលយប់។"
         }
       ]
     },

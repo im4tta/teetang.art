@@ -1,6 +1,10 @@
+import { buildHouses } from "../../src/features/shop/houses";
+import { Kit } from "../../src/features/shop/kit";
+import { LANDMARKS } from "../../src/features/shop/landmarks";
 import { plusCodeSpot, readPlusCode } from "../../src/features/shop/plusCode";
 import { shadeAt, skyAt } from "../../src/features/shop/sun";
 import { auditTouchSizes, expect, test } from "./fixtures";
+import { buildingTile } from "./vectorTiles";
 
 /** A bare map style and a road with one bend, in place of the real services. */
 test.beforeEach(async ({ page }) => {
@@ -150,6 +154,33 @@ test.describe("shop directions", () => {
     await page.getByRole("button", { name: /9V65\+QJ .* Siem Reap/ }).click();
     await expect(page).toHaveURL(/s=13\.36\d+%2C103\.85\d+/);
     await expect(page.getByRole("button", { name: "Save card" })).toBeEnabled();
+  });
+
+  test("landmarks are as tall as the real ones, and houses stand on their outlines", async () => {
+    const height = (name: string) => {
+      const kit = new Kit();
+      LANDMARKS.find((landmark) => landmark.name === name)!.build(kit);
+      const model = kit.finish();
+      model.computeBoundingBox();
+      expect(model.boundingBox!.min.y).toBeGreaterThan(-1);
+      return Math.round(model.boundingBox!.max.y);
+    };
+    expect(height("Independence Monument")).toBe(37);
+    expect(height("Vattanac Capital")).toBe(187);
+    expect(height("Throne Hall")).toBe(59);
+    for (const { name } of LANDMARKS) expect(height(name)).toBeGreaterThan(20);
+
+    const tile = buildingTile([1024, 1024, 1104, 1064], 40);
+    const data = tile.buffer.slice(tile.byteOffset, tile.byteOffset + tile.length) as ArrayBuffer;
+    const place = (x: number, y: number): [number, number] => [x * 2400, y * 2400];
+    const houses = await buildHouses(data, place, () => false);
+    houses.computeBoundingBox();
+    const { min, max } = houses.boundingBox!;
+    expect([min.x, max.x, min.z, max.z].map(Math.round)).toEqual([600, 647, 600, 623]);
+    expect(max.y).toBeGreaterThanOrEqual(40);
+    // A landmark takes the place of the houses on the map.
+    const none = await buildHouses(data, place, () => true);
+    expect(none.getAttribute("position").count).toBe(0);
   });
 
   test("the tour's sky, speed, camera and rider can be set, and signs stand by the road @layout", async ({
