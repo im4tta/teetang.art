@@ -14,7 +14,7 @@ test.describe("what's new", () => {
     // The pop-up waits for the editor and then fetches the notes.
     await expect(modal).toBeVisible({ timeout: 15_000 });
     await expect(modal).toContainText("អ្វីថ្មី");
-    await expect(modal.locator(".updates-try-link").first()).toHaveAttribute("href", "/shop");
+    await expect(modal.locator(".updates-try-link").first()).toHaveAttribute("href", "/town");
 
     await modal.getByRole("button", { name: "យល់ហើយ" }).click();
     await expect(modal).toHaveCount(0);
@@ -29,8 +29,8 @@ test.describe("what's new", () => {
     const releases = page.locator("#whats-new .home-whats-new__release");
     await expect(releases).toHaveCount(2);
     for (const [k, version, link, points] of [
-      [0, "2.10.0", "/shop", 5],
-      [1, "2.9.0", "/shop", 4],
+      [0, "2.11.0", "/town", 4],
+      [1, "2.10.0", "/shop", 5],
     ] as const) {
       const release = releases.nth(k);
       await expect(release).toHaveAttribute("data-version", version);
@@ -42,7 +42,7 @@ test.describe("what's new", () => {
   test("every tool is one tap away on the home page @layout", async ({ page }) => {
     await page.goto("/");
     const tools = page.locator("#tools a");
-    await expect(tools).toHaveCount(9);
+    await expect(tools).toHaveCount(10);
     const links = await tools.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
     expect(links.sort()).toEqual([
       "/area",
@@ -54,6 +54,7 @@ test.describe("what's new", () => {
       "/relief",
       "/relief/studio",
       "/shop",
+      "/town",
     ]);
     for (const picture of await page.locator("#tools img").all()) {
       await picture.scrollIntoViewIfNeeded();

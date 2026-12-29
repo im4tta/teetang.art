@@ -49,6 +49,11 @@ export class Kit {
   private frame = new Matrix4();
   private paints = new Map<string, Color>();
 
+  /** Corners so far, to know which part of the mesh is whose. */
+  get corners() {
+    return this.spots.length / 3;
+  }
+
   private paint(colour: string) {
     let found = this.paints.get(colour);
     if (!found) this.paints.set(colour, (found = new Color(colour)));
@@ -221,8 +226,11 @@ export function khmerRoof(
   return y + (tiers - 1) * wide * 0.075 + wide * RISE;
 }
 
-/** One material for the whole town; `night` lights its windows, and the rest is what glass mirrors. */
-export function townMaterial() {
+/**
+ * One material for the whole town; `night` lights its windows, and the rest is what glass mirrors.
+ * The larger `air`, in metres, the clearer it is far away.
+ */
+export function townMaterial(air = 5200) {
   const night = { value: 0 };
   const eye = { value: new Vector3() };
   const sun = { value: new Vector3(0, 1, 0) };
@@ -352,7 +360,7 @@ export function townMaterial() {
       .replace(
         "#include <opaque_fragment>",
         `// The air between takes the colour of the horizon.
-        outgoingLight = mix(outgoingLight, low, 0.75 * (1.0 - exp(-distance(eye, vSpot) / 5200.0)));
+        outgoingLight = mix(outgoingLight, low, 0.75 * (1.0 - exp(-distance(eye, vSpot) / ${air.toFixed(1)})));
         #include <opaque_fragment>`,
       );
   };

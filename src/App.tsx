@@ -1,6 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { Analytics } from "@vercel/analytics/react";
 import HomePage from "@/pages/HomePage";
 import { loadEditorPage } from "@/pages/editorLoader";
 import { loadCityPage } from "@/pages/cityLoader";
@@ -13,9 +12,18 @@ const CityPage = lazy(loadCityPage);
 const ReliefPage = lazy(() => import("@/pages/ReliefPage"));
 const ReliefStudioPage = lazy(() => import("@/pages/ReliefStudioPage"));
 const ShopPage = lazy(() => import("@/pages/ShopPage"));
+const TownPage = lazy(() => import("@/pages/TownPage"));
 const AreaPage = lazy(() => import("@/pages/AreaPage"));
 const DesignPage = lazy(() => import("@/pages/DesignPage"));
 const TranslationsPage = lazy(() => import("@/pages/TranslationsPage"));
+
+/** Counts visits. Fetched once the page has loaded; a blocker that stops it stops nothing else. */
+const Analytics = lazy(async () => {
+  if (document.readyState !== "complete")
+    await new Promise((loaded) => window.addEventListener("load", loaded, { once: true }));
+  const found = await import("@vercel/analytics/react").catch(() => null);
+  return { default: found?.Analytics ?? (() => null) };
+});
 
 function RouteLoadingFallback({ label = "Opening the editor…" }: { label?: string }) {
   return (
@@ -50,11 +58,14 @@ export default function App() {
           element={opening(<ReliefStudioPage />, "Opening the relief Studio…")}
         />
         <Route path="/shop" element={opening(<ShopPage />, "Opening…")} />
+        <Route path="/town" element={opening(<TownPage />, "Opening…")} />
         <Route path="/area" element={opening(<AreaPage />, "Opening…")} />
         <Route path="/design" element={opening(<DesignPage />, "Opening…")} />
         <Route path="/translations" element={opening(<TranslationsPage />, "Opening…")} />
       </Routes>
-      <Analytics />
+      <Suspense fallback={null}>
+        <Analytics />
+      </Suspense>
     </BrowserRouter>
   );
 }

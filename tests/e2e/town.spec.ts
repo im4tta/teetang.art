@@ -1,0 +1,196 @@
+import type { Page } from "@playwright/test";
+import {
+  fitChange,
+  inward,
+  NO_WORK,
+  outward,
+  readTown,
+  standing,
+  townQuery,
+  type Thing,
+} from "../../src/features/town/plan";
+import { auditTouchSizes, expect, test } from "./fixtures";
+import { serveBuilding } from "./vectorTiles";
+
+const [LAT, LON] = [12.2, 104.6];
+const TOWN = `/town?c=${LAT},${LON}&r=500&n=Lotus+Town`;
+
+test.beforeEach(async ({ page }) => {
+  await page.route("https://tiles.openfreemap.org/styles/liberty", (route) =>
+    route.fulfill({
+      json: {
+        version: 8,
+        sources: {},
+        layers: [{ id: "back", type: "background", paint: { "background-color": "#e8e4dc" } }],
+      },
+    }),
+  );
+  // One building of 30 m in the middle of the town.
+  await serveBuilding(page, LAT, LON, 30);
+});
+
+async function openTown(page: Page) {
+  await page.goto(TOWN);
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.locator('.town-editor[data-state="open"]')).toBeVisible({ timeout: 30_000 });
+}
+const count = (page: Page) => page.locator(".town-info [data-count]");
+const tool = (page: Page, name: string) =>
+  page.locator(".town-tools").getByRole("button", { name, exact: true }).click();
+
+/** Taps the town, as a share of the screen. */
+async function tap(page: Page, across: number, down: number) {
+  const box = (await page.locator(".town-view canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width * across, box.y + box.height * down);
+}
+
+/** Chooses the building in the middle, once the town stands still. */
+async function choose(page: Page) {
+  await tool(page, "Select");
+  await expect(async () => {
+    await tap(page, 0.5, 0.45);
+    await expect(page.locator(".town-bubble")).toBeVisible({ timeout: 500 });
+  }).toPass();
+}
+
+test("an address holds the place, the size and the name", () => {
+  const town = readTown("?c=11.5564,104.9282&r=500&n=Lotus+Town");
+  expect(town).toEqual({ lat: 11.5564, lon: 104.9282, radius: 500, name: "Lotus Town" });
+  expect(readTown(townQuery(town!))).toEqual(town);
+  for (const wrong of ["", "?c=abc", "?c=95,10&r=500", "?c=11.5"])
+    expect(readTown(wrong)).toBeNull();
+});
+
+test("changes stay in bounds, and lie over what the map says", () => {
+  const thing: Thing = { id: "w1", kind: "block", x: 10, z: -5, turn: 30, wide: 20, deep: 8, high: 6 }; // prettier-ignore
+  const [x, z] = inward(thing, outward(thing, [7, -3]));
+  expect(x).toBeCloseTo(7);
+  expect(z).toBeCloseTo(-3);
+  expect(fitChange({ high: 9000 }).high).toBeLessThanOrEqual(600);
+  const added = { ...thing, id: "a1" };
+  const work = { changes: { w1: { high: 12 } }, added: [added] };
+  expect(standing([thing], work).map(({ id, high }) => [id, high])).toEqual([
+    ["w1", 12],
+    ["a1", 6],
+  ]);
+  expect(standing([thing], { ...NO_WORK, changes: { w1: { gone: true } } })).toEqual([]);
+});
+
+test("a town is picked, drawn, built and kept @layout", async ({ page }) => {
+  test.slow();
+  await page.goto("/town");
+  await expect(page.locator('.town-map[data-ready="true"]')).toBeVisible();
+  await page.getByRole("button", { name: "Kampot" }).click();
+  await page.getByLabel("How big?").fill("500");
+  await expect(page.locator(".town-size-field b")).toHaveText("500 m");
+  expect(await auditTouchSizes(page)).toEqual({
+    smallTargets: [],
+    smallInputs: [],
+    tinyText: [],
+    overflowsSideways: false,
+  });
+  await page.getByRole("button", { name: "Build it in 3D" }).click();
+  await expect(page).toHaveURL(/\/town\?c=.*r=500/);
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(count(page)).toContainText("500 m radius", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.locator(".town-info")).toContainText("Approved");
+  await page.getByRole("button", { name: "Back to my towns" }).click();
+  const mine = page.locator(".town-list li");
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText("Kampot");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await mine.getByRole("button", { name: /^Delete/ }).click();
+  await expect(mine).toHaveCount(0);
+});
+
+test("a building is resized, coloured and removed, and each step undone @layout", async ({
+  page,
+}) => {
+  test.slow();
+  await openTown(page);
+  await expect(count(page)).toHaveAttribute("data-count", "1");
+  await choose(page);
+  const high = page.locator(".town-sizes > div").first();
+  await expect(high).toContainText("Height 30 m");
+  const audit = await auditTouchSizes(page);
+  // The credits are links inside a line of text.
+  expect(audit.smallTargets.filter((name) => !name.startsWith("a."))).toEqual([]);
+  expect({ ...audit, smallTargets: [] }).toEqual({
+    smallTargets: [],
+    smallInputs: [],
+    tinyText: [],
+    overflowsSideways: false,
+  });
+  await page.getByRole("button", { name: "More: Height" }).click();
+  await expect(high).toContainText("Height 33 m");
+  // The blue dot on the roof, pulled up.
+  const grip = (await page.locator('.town-grip[data-side="high"]').boundingBox())!;
+  await page.mouse.move(grip.x + 22, grip.y + 22);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 22, grip.y - 30, { steps: 4 });
+  await page.mouse.up();
+  await expect(high).not.toContainText("Height 33 m");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(high).toContainText("Height 33 m");
+
+  await page.getByRole("button", { name: "Colour", exact: true }).click();
+  const orange = page.getByRole("button", { name: "Colour 9" });
+  await orange.click();
+  await expect(orange).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(count(page)).toHaveAttribute("data-count", "0");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(count(page)).toHaveAttribute("data-count", "1");
+
+  // Still so the next time it is opened.
+  await page.getByRole("button", { name: "Back to my towns" }).click();
+  await page
+    .getByRole("button", { name: /Lotus Town/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.locator('.town-editor[data-state="open"]')).toBeVisible({ timeout: 30_000 });
+  await choose(page);
+  await expect(high).toContainText("Height 33 m");
+});
+
+test("new things are placed, measured, erased and saved as a picture", async ({ page }) => {
+  test.slow();
+  await openTown(page);
+  await tool(page, "House");
+  await tap(page, 0.3, 0.48);
+  await expect(count(page)).toHaveAttribute("data-count", "2");
+  await tool(page, "Building");
+  await tap(page, 0.7, 0.48);
+  await expect(count(page)).toHaveAttribute("data-count", "3");
+  await tool(page, "Bridge");
+  await tap(page, 0.3, 0.52);
+  await expect(page.locator(".town-tip")).toHaveText("Now tap the other end");
+  await tap(page, 0.6, 0.52);
+  await expect(page.locator(".town-tip")).toHaveText("Tap where the bridge begins");
+  await tool(page, "Measure");
+  await tap(page, 0.3, 0.5);
+  await tap(page, 0.7, 0.5);
+  await expect(page.locator(".town-distance")).toHaveText(/^\d{3} m$/);
+  await tool(page, "Erase");
+  await tap(page, 0.5, 0.45);
+  await expect(count(page)).toHaveAttribute("data-count", "2");
+  await page.getByRole("button", { name: "2D" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save as a picture" }).click();
+  expect((await download).suggestedFilename()).toBe("town.png");
+});
+
+test("a town that cannot be loaded says so, and can be tried again", async ({ page }) => {
+  test.slow();
+  await page.route("https://tiles.openfreemap.org/planet", (route) => route.abort());
+  await page.goto(TOWN);
+  await expect(page.getByRole("alert")).toContainText("could not be loaded");
+  await page.unroute("https://tiles.openfreemap.org/planet");
+  await serveBuilding(page, LAT, LON, 30);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(count(page)).toHaveAttribute("data-count", "1", { timeout: 30_000 });
+});

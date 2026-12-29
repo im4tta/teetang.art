@@ -30,6 +30,7 @@ import {
   Mountain,
   X,
   Box,
+  Building2,
   Layers,
   Palette,
   Shapes,
@@ -48,6 +49,7 @@ function preloadFor(target: EventTarget) {
 const TOOLS = [
   { to: "/design", picture: "design", Icon: Shapes, fresh: true },
   { to: "/city", picture: "city", Icon: Layers },
+  { to: "/town", picture: "town", Icon: Building2, fresh: true },
   { to: "/create", picture: "poster", Icon: MousePointer2 },
   { to: "/area", picture: "area", Icon: MapPinned, fresh: true },
   { to: "/shop", picture: "shop", Icon: Store, fresh: true },
