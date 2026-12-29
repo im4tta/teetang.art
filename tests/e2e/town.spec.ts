@@ -8,7 +8,10 @@ import {
   standing,
   townQuery,
   type Thing,
+  type Work,
 } from "../../src/features/town/plan";
+import { keyOf, pack, unpack } from "../../src/features/town/parcel";
+import { PROJECTS, workOf } from "../../src/features/town/projects";
 import { auditTouchSizes, expect, test } from "./fixtures";
 import { serveBuilding } from "./vectorTiles";
 
@@ -76,6 +79,115 @@ test("changes stay in bounds, and lie over what the map says", () => {
   expect(standing([thing], { ...NO_WORK, changes: { w1: { gone: true } } })).toEqual([]);
 });
 
+test("a plan fits in a link, and only what can be built is taken from one", async () => {
+  const work: Work = { ...workOf(PROJECTS[0]!), changes: { w1: { high: 12, gone: true } } };
+  const text = await pack(work);
+  expect(text).toMatch(/^[\w-]+$/);
+  expect(text.length).toBeLessThan(1000);
+  const back = (await unpack(text))!;
+  expect(back.changes).toEqual(work.changes);
+  expect(back.added.map(({ id, style }) => [id, style])).toEqual(
+    work.added.map(({ id, style }) => [id, style]),
+  );
+  expect(keyOf(text)).toBe(keyOf(text));
+  const odd = { id: "a", kind: "tower", x: 0, z: 0, turn: 0, wide: 9, deep: 9, high: 9e4, wall: "url(x)" }; // prettier-ignore
+  const taken = (await unpack(
+    await pack({ changes: {}, added: [odd, { ...odd, kind: "ship" }] as unknown as Thing[] }),
+  ))!;
+  expect(taken.added).toHaveLength(1);
+  expect(taken.added[0]!.high).toBeLessThanOrEqual(600);
+  expect(taken.added[0]!.wall).toBeUndefined();
+  expect(await unpack("nothing")).toBeNull();
+});
+
+test("the lengths of the planned bridges are the published ones", () => {
+  const [first, second, ...roads] = workOf(PROJECTS[0]!).added;
+  expect(first!.wide / 1190).toBeCloseTo(1, 1);
+  expect(second!.wide / 1180).toBeCloseTo(1, 1);
+  expect(first!.deep).toBe(27.5);
+  expect(roads.every(({ style, deep }) => style === "road" && deep === 22.5)).toBe(true);
+});
+
+test("a planned project is opened, seen now and in the future, and shown @layout", async ({
+  page,
+}) => {
+  test.slow();
+  await serveBuilding(page, PROJECTS[0]!.lat, PROJECTS[0]!.lon, 30);
+  await page.goto("/town");
+  await page.getByRole("button", { name: /Friendship Bridge/ }).click();
+  await expect(page).toHaveURL(/p=korea-bridge/);
+  await page.getByRole("button", { name: "Skip" }).click();
+  const editor = page.locator(".town-editor");
+  await expect(editor).toHaveAttribute("data-state", "open", { timeout: 30_000 });
+  const about = page.getByRole("button", { name: "About this project" });
+  if (await about.isVisible()) await about.click();
+  await expect(page.locator(".town-about")).toContainText("not published");
+  await page.locator(".town-about").getByRole("button", { name: "Close" }).click();
+  const audit = await auditTouchSizes(page);
+  expect(audit.smallTargets.filter((name) => !name.startsWith("a."))).toEqual([]);
+  expect({ ...audit, smallTargets: [] }).toEqual({
+    smallTargets: [],
+    smallInputs: [],
+    tinyText: [],
+    overflowsSideways: false,
+  });
+  const whole = await count(page).getAttribute("data-count");
+  await page.getByRole("button", { name: "Now", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Now", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(count(page)).toHaveAttribute("data-count", whole!);
+  await page.getByRole("button", { name: "Time of day: Day" }).click();
+  await expect(editor).toHaveAttribute("data-light", "dusk");
+  await page.getByRole("button", { name: "Show the plan" }).click();
+  const show = page.locator(".town-show");
+  await expect(show).toContainText("As it is now");
+  await expect(show).toContainText("rough route", { timeout: 15_000 });
+  await show.getByRole("button", { name: "Stop" }).click();
+  await expect(show).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Future", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("a drawn road and bridge go along in the shared link", async ({ page, browser }) => {
+  test.slow();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: undefined });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: (text: string) => ((window as { copied?: string }).copied = text) },
+    });
+  });
+  await openTown(page);
+  await expect(page.getByRole("button", { name: "Future", exact: true })).toHaveCount(0);
+  await tool(page, "Bridge");
+  await page.getByRole("button", { name: "Arch", exact: true }).click();
+  await tap(page, 0.3, 0.52);
+  await tap(page, 0.6, 0.52);
+  await expect(page.getByRole("button", { name: "Future", exact: true })).toBeVisible();
+  await tool(page, "Road");
+  await tap(page, 0.35, 0.56);
+  await tap(page, 0.6, 0.57);
+  await page.getByRole("button", { name: "Share link" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as { copied?: string }).copied))
+    .toContain("#w=");
+  const link = await page.evaluate(() => (window as { copied?: string }).copied!);
+  const sent = (await unpack(link.split("#w=")[1]!))!;
+  expect(sent.added.map(({ style }) => style)).toEqual(["arch", "road"]);
+
+  // Opened by someone else, it is kept among their towns.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(new URL(link.replace("https://teetang.art", ""), page.url()).href);
+  await expect(other).toHaveURL(/k=/);
+  await expect(other).not.toHaveURL(/#w=/);
+  const kept = await other.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(kept).toContain("arch");
+  await other.context().close();
+});
+
 test("a town is picked, drawn, built and kept @layout", async ({ page }) => {
   test.slow();
   await page.goto("/town");
@@ -96,7 +208,7 @@ test("a town is picked, drawn, built and kept @layout", async ({ page }) => {
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.locator(".town-info")).toContainText("Approved");
   await page.getByRole("button", { name: "Back to my towns" }).click();
-  const mine = page.locator(".town-list li");
+  const mine = page.locator(".town-list:not(.town-projects) li");
   await expect(mine).toHaveCount(1);
   await expect(mine).toContainText("Kampot");
   page.once("dialog", (dialog) => void dialog.accept());

@@ -57,17 +57,17 @@ const SHAPES: Record<Shape, [width: number, height: number]> = {
   square: [720, 720],
 };
 const SHORT: Record<Size, number> = { hd: 1080, "4k": 2160 };
-const BITS: Record<Size, number> = { hd: 14_000_000, "4k": 40_000_000 };
+export const BITS: Record<Size, number> = { hd: 14_000_000, "4k": 40_000_000 };
 /** Full HD is drawn larger and made smaller, for clean edges. */
 const FINER: Record<Size, number> = { hd: 1.5, "4k": 1 };
-const FPS = 30;
+export const FPS = 30;
 /** Milliseconds to wait for the town or the map's tiles before going on without them. */
 const PATIENCE = 15_000;
-const FACE = '"Kantumruy Pro", "Noto Sans Khmer", Inter, sans-serif';
+export const FACE = '"Kantumruy Pro", "Noto Sans Khmer", Inter, sans-serif';
 const CREDIT =
   "© OpenStreetMap contributors © OpenMapTiles · OpenFreeMap · Google Open Buildings (CC BY 4.0)";
 
-function sizeOf(shape: Shape, size: Size) {
+export function sizeOf(shape: Shape, size: Size) {
   const [w, h] = SHAPES[shape];
   const scale = SHORT[size] / Math.min(w, h);
   return { w, h, scale, width: w * scale, height: h * scale };
@@ -82,7 +82,7 @@ export async function codecFor(shape: Shape, size: Size) {
 }
 
 /** Lets the page answer; timers would sleep in a hidden tab. */
-const breathe = () =>
+export const breathe = () =>
   new Promise<void>((resume) => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {

@@ -1,5 +1,56 @@
 [
   {
+    "version": "2.12.0",
+    "date": "2026-12-29",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "Town Studio: see what is planned",
+      "titleKm": "ស្ទូឌីយោទីក្រុង៖ មើលគម្រោងអនាគត",
+      "image": "/assets/updates/town-future.webp",
+      "link": "/town",
+      "linkLabel": "Open Town Studio",
+      "linkLabelKm": "បើកស្ទូឌីយោទីក្រុង",
+      "points": [
+        {
+          "type": "new",
+          "text": "See the planned Cambodia-Korea Friendship Bridge to Areyksat in 3D, on a rough route.",
+          "km": "មើលស្ពានមិត្តភាពកម្ពុជា-កូរ៉េទៅអរិយក្សត្រដែលគ្រោងសាងសង់ ជា 3D តាមផ្លូវប្រហាក់ប្រហែល។"
+        },
+        {
+          "type": "new",
+          "text": "Draw roads, and five kinds of bridge: one tower, two towers, hanging, arch or plain.",
+          "km": "គូរផ្លូវ និងស្ពានប្រាំប្រភេទ៖ ប៉មមួយ ប៉មពីរ ព្យួរ រាងធ្នូ ឬធម្មតា។"
+        },
+        {
+          "type": "new",
+          "text": "Switch between now and the future, and between day, evening and night.",
+          "km": "ប្ដូររវាងឥឡូវ និងអនាគត ហើយរវាងថ្ងៃ ល្ងាច និងយប់។"
+        },
+        {
+          "type": "new",
+          "text": "Show your plan with a flight round it and moving cars, and save that as a Full HD video.",
+          "km": "បង្ហាញគម្រោងរបស់អ្នកដោយហោះជុំវិញ មានរថយន្តបើកបរ ហើយរក្សាទុកជាវីដេអូ Full HD។"
+        },
+        {
+          "type": "new",
+          "text": "A shared link now carries your changes with it.",
+          "km": "តំណដែលចែករំលែក ឥឡូវមានការកែប្រែរបស់អ្នកជាមួយ។"
+        },
+        {
+          "type": "new",
+          "text": "The Independence Monument is remodelled from photos, with clearer light on the streets.",
+          "km": "វិមានឯករាជ្យត្រូវបានធ្វើឡើងវិញតាមរូបថត ហើយពន្លឺលើផ្លូវច្បាស់ជាងមុន។"
+        }
+      ]
+    },
+    "steps": []
+  },
+  {
     "version": "2.11.0",
     "date": "2026-12-29",
     "labels": {

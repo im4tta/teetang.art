@@ -14,6 +14,8 @@ export const WIDTHS: Record<string, number> = {
 };
 /** Metres of pavement on each side. */
 const PAVEMENT = 1.8;
+const KERB = 0.35;
+const KERBS = "shop-kerbs";
 export const LANES = "shop-lanes";
 /** Metres that one pixel covers at zoom 0, in the middle of Cambodia. */
 const PIXEL = 76_400;
@@ -76,12 +78,41 @@ export function pave(map: MaplibreMap, layers: LayerSpecification[], above?: str
       continue;
     }
     const kerb = id.includes("casing");
-    paint(id, "line-color", kerb ? "#b2aa9c" : /service/.test(id) ? "#989389" : "#76777a");
+    paint(id, "line-color", kerb ? "#c3b9a8" : /service/.test(id) ? "#989389" : "#65676b");
     paint(id, "line-width", wide(kerb ? PAVEMENT * 2 : 0));
     paint(id, "line-opacity", 1);
   }
 
   const lanes = map.getSource("openmaptiles")?.type === "vector";
+  // The kerb stones lie on the pavement, and under the asphalt so that crossings stay open.
+  const first = layers.find(
+    ({ id, type }) => type === "line" && /^road_/.test(id) && !/casing|path|rail/.test(id),
+  );
+  if (lanes)
+    map.addLayer(
+      {
+        id: KERBS,
+        type: "line",
+        source: "openmaptiles",
+        "source-layer": "transportation",
+        minzoom: 15,
+        filter: [
+          "all",
+          ["==", ["geometry-type"], "LineString"],
+          [
+            "match",
+            ["get", "class"],
+            ["trunk", "primary", "secondary", "tertiary", "minor"],
+            true,
+            false,
+          ],
+          ["!", ["has", "brunnel"]],
+        ],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#e6dfd1", "line-width": wide(KERB * 2) },
+      },
+      first?.id,
+    );
   if (lanes)
     map.addLayer(
       {
@@ -113,7 +144,7 @@ export function pave(map: MaplibreMap, layers: LayerSpecification[], above?: str
       above,
     );
   return () => {
-    if (lanes) map.removeLayer(LANES);
+    if (lanes) for (const id of [LANES, KERBS]) map.removeLayer(id);
     for (const [id, property, value] of old)
       map.setPaintProperty(id, property as never, value as never);
   };
