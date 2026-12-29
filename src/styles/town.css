@@ -668,6 +668,211 @@
   }
 }
 
+/* ── Plans for the future ── */
+
+.town-open i {
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+
+.town-project strong {
+  white-space: normal;
+}
+
+.town-project small {
+  white-space: normal;
+}
+
+.town-opening {
+  margin: auto;
+}
+
+.town-editor[data-light="dusk"] {
+  background: linear-gradient(#43629f, #e29a86 50%, #fbd2a0);
+}
+
+.town-editor[data-light="night"] {
+  background: linear-gradient(#060b1f, #101a3b 50%, #26345f);
+}
+
+.town-page .town-when button {
+  padding: 0 14px;
+}
+
+.town-page .town-about-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--plate-raised);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 2px 12px rgb(20 40 70 / 14%);
+}
+
+.town-about {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 320px;
+  font-size: 13px;
+}
+
+.town-about h2 {
+  padding-right: 40px;
+  font-size: 15px;
+}
+
+.town-about .town-round {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+
+.town-about ul {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.town-about li {
+  margin: 2px 0;
+}
+
+.town-about a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 16px;
+  color: var(--plate-ink);
+}
+
+.town-plans {
+  display: flex;
+  gap: 8px;
+}
+
+.town-styles {
+  display: flex;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.town-page .town-styles button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--plate-raised);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 1px 5px rgb(20 40 70 / 16%);
+}
+
+.town-page .town-styles button[aria-pressed="true"] {
+  background: var(--town-blue);
+  color: #fff;
+}
+
+.town-editor[data-showing="true"] .town-back {
+  display: none;
+}
+
+.town-show {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.town-show > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #0b1020;
+  object-fit: contain;
+}
+
+.town-show > p {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 14px);
+  left: 14px;
+  max-width: calc(100% - 28px);
+  box-sizing: border-box;
+  padding: 10px 16px;
+}
+
+.town-show strong,
+.town-show span {
+  display: block;
+}
+
+.town-show strong {
+  font-size: 17px;
+}
+
+.town-show span {
+  font-size: 14px;
+}
+
+.town-show__bar {
+  position: absolute;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.town-show__bar b {
+  min-width: 44px;
+  color: #fff;
+  text-shadow: 0 1px 3px #000;
+}
+
+.town-show__bar progress {
+  width: min(320px, 40vw);
+  accent-color: var(--town-blue);
+}
+
+.town-page .town-show__bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--plate-raised);
+  font-weight: 700;
+  box-shadow: 0 2px 12px rgb(20 40 70 / 24%);
+}
+
+@media (width >= 900px) {
+  .town-info:has(.town-about) {
+    width: 270px;
+  }
+}
+
+/* A low screen puts the round buttons side by side. */
+@media (height < 640px) {
+  .town-top {
+    flex-flow: column wrap-reverse;
+    align-items: flex-start;
+    align-content: flex-start;
+    max-height: calc(100dvh - 130px);
+  }
+}
+
 /* A phone has no room for both the steps and the sizes: two fingers zoom, turn and tilt. */
 @media (width < 700px) {
   .town-steps {
@@ -684,7 +889,20 @@
     top: calc(env(safe-area-inset-top) + 12px);
     left: 64px;
     box-sizing: border-box;
-    width: 176px;
+    width: min(176px, calc(100vw - 204px));
+  }
+
+  .town-page .town-about-open,
+  .town-info .town-about {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 102px);
+    left: 12px;
+  }
+
+  .town-info .town-about {
+    z-index: 2;
+    max-width: none;
+    right: 12px;
   }
 
   .town-info .town-sizes {

@@ -476,15 +476,16 @@ export function addTown(map: maplibregl.Map, from: Point) {
       // White by day, gold when the sun is low, and blue at night.
       const low = Math.min(1, Math.max(0, (22 - day) / 22));
       const dark = Math.min(1, Math.max(0, (2 - day) / 10));
-      lamp.color = new Color("#ffffff")
+      lamp.color = new Color("#fff2dc")
         .lerp(new Color("#ffb066"), low)
         .lerp(new Color("#8fa4e8"), dark);
-      all.color = new Color("#eef3ff")
+      all.color = new Color("#dbe8ff")
         .lerp(new Color("#e8c3c0"), low)
         .lerp(new Color("#5c6cb0"), dark);
       all.groundColor = new Color("#8f8576").lerp(new Color("#2b2f4a"), dark);
-      lamp.intensity = 2.5 - 2 * dark;
-      all.intensity = 1.9 - 1.1 * dark;
+      // The sun does more than the sky, so that every wall has a bright and a shaded side.
+      lamp.intensity = 3.3 - 2.8 * dark;
+      all.intensity = 1.5 - 0.7 * dark;
       const air = shadeAt(day);
       top.value.set(air.top);
       horizon.value.set(air.low);
@@ -494,7 +495,7 @@ export function addTown(map: maplibregl.Map, from: Point) {
       ripples.uniforms.sun!.value.copy(towards);
       ripples.uniforms.glint!.value.copy(seen("#fff1d0")).multiplyScalar(1 - 0.75 * dark);
       life.shine.opacity = dark * 0.5;
-      shade.opacity = 0.42 - 0.2 * dark;
+      shade.opacity = 0.55 - 0.33 * dark;
       night.value = dark;
       castShadows();
     },

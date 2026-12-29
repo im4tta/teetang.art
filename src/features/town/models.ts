@@ -1,9 +1,9 @@
 /** Builds each thing of a town out of simple shapes. */
 import { ShapeUtils, Vector2, type BufferGeometry } from "three";
-import { Kit, PLAIN, TILED, WINDOWS, type Three } from "@/features/shop/kit";
+import { Kit, LAMP, PLAIN, TILED, WINDOWS, type Three } from "@/features/shop/kit";
 import { LANDMARKS } from "@/features/shop/landmarks";
 import { broadTree, sugarPalm } from "@/features/shop/trees";
-import type { Flat, Thing } from "./plan";
+import type { Flat, Shape, Style, Thing } from "./plan";
 
 const WALLS = ["#f4ecdb", "#f5e2b8", "#eccfb8", "#dbe7d9", "#d6e2ea", "#ebe8e3", "#f2d9cb"];
 const TOWERS = ["#c3d2e0", "#d6dee6", "#adc1d4", "#e4e2dc", "#b9cbd6"];
@@ -104,8 +104,8 @@ function building(kit: Kit, thing: Thing, size: { wide: number; deep: number }) 
 }
 
 /** Metres above the ground along a bridge: up a ramp, level, and down again. */
-function deckHeight(at: number, long: number, high: number, joined: [boolean, boolean]) {
-  const ramp = Math.min(long * 0.4, high * 9);
+function deckHeight(at: number, long: number, high: number, joined: [boolean, boolean], slope = 9) {
+  const ramp = Math.min(long * 0.4, high * slope);
   const up = (metres: number) => {
     const part = Math.min(1, Math.max(0, metres / ramp));
     return part * part * (3 - 2 * part);
@@ -113,13 +113,17 @@ function deckHeight(at: number, long: number, high: number, joined: [boolean, bo
   return high * Math.min(joined[0] ? 1 : up(at), joined[1] ? 1 : up(long - at));
 }
 
-/** A deck on piers along a line. An end that is `joined` goes on in the next bridge. */
+/**
+ * A deck on piers along a line. An end that is `joined` goes on in the next bridge.
+ * No piers stand within `clear` metres of its middle.
+ */
 export function span(
   kit: Kit,
   points: Flat[],
   wide: number,
   high: number,
   joined: [boolean, boolean] = [false, false],
+  { slope = 9, clear = 0 } = {},
 ) {
   const line: Flat[] = [];
   points.forEach((b, i) => {
@@ -144,7 +148,7 @@ export function span(
     ];
     return {
       aside,
-      y: deckHeight(marks[i]!, long, high, joined) + 0.35,
+      y: deckHeight(marks[i]!, long, high, joined, slope) + 0.35,
       turn: Math.atan2(-dz, dx),
     };
   });
@@ -163,7 +167,7 @@ export function span(
       kit.quad(a.aside(-0.15, a.y + 0.05), a.aside(0.15, a.y + 0.05), b.aside(0.15, b.y + 0.05), b.aside(-0.15, b.y + 0.05), "#ffffff"); // prettier-ignore
     if (marks[i]! > next && marks[i]! < long - 8) {
       next = marks[i]! + 32;
-      if (b.y > 2.5)
+      if (b.y > 2.5 && Math.abs(marks[i]! - long / 2) > clear)
         kit.inside([line[i]![0], 0, line[i]![1]], (b.turn * 180) / Math.PI, () =>
           kit.box([1.6, b.y - 1, wide * 0.62], [0, 0, 0], CONCRETE),
         );
@@ -172,10 +176,124 @@ export function span(
   return long;
 }
 
-/** A bridge someone has put there: a long one hangs from two towers. */
-function bridge(kit: Kit, { wide: long, deep: wide, high }: Thing) {
-  span(kit, [[-long / 2, 0], [long / 2, 0]], wide, high); // prettier-ignore
-  if (long < 110) return;
+/** As a big one climbs: some four metres in a hundred. */
+const GENTLE = 22;
+const LEVEL: [boolean, boolean] = [false, false];
+
+/** What a bridge is held up by; short ones need nothing. */
+export const styleOf = ({ style, wide }: Shape): Style => style ?? (wide < 110 ? "plain" : "hung");
+
+/** Metres above the ground of the road on a bridge, `x` metres from its middle. */
+export function deckOf(thing: Shape, x: number) {
+  const { wide: long, high } = thing;
+  const style = styleOf(thing);
+  if (style === "road") return 0.35;
+  const slope = style === "hung" || (style === "plain" && !thing.style) ? 9 : GENTLE;
+  return deckHeight(x + long / 2, long, high, LEVEL, slope) + 0.35;
+}
+
+const WHITE = "#f3f1ea";
+const GOLD = "#f0b545";
+
+/** Lamps along both edges, lanes, and a kerb down the middle of a broad one. */
+function furnish(kit: Kit, thing: Thing) {
+  const { wide: long, deep: wide } = thing;
+  const y = (x: number) => deckOf(thing, x);
+  const strip = (z: number, half: number, from: number, to: number, colour: string, up = 0.06) =>
+    kit.quad([from, y(from) + up, z - half], [to, y(to) + up, z - half], [to, y(to) + up, z + half], [from, y(from) + up, z + half], colour); // prettier-ignore
+  const broad = wide > 18;
+  for (let x = -long / 2; x < long / 2 - 1; x += 10) {
+    const to = Math.min(long / 2, x + 10);
+    if (broad) {
+      strip(0, 1.2, x, to, "#d9d4c6", 0.3);
+      for (const side of [-1, 1]) {
+        // The footpath, and the dashes between the two lanes.
+        strip(side * (wide / 2 - 1.6), 1.2, x, to, "#d9d4c6", 0.2);
+        strip(side * (wide / 4 - 0.6), 0.14, x, x + (to - x) * 0.5, "#ffffff");
+      }
+    } else strip(0, 0.14, x, x + (to - x) * 0.5, "#ffffff");
+  }
+  if (wide < 8) return;
+  const posts = Math.max(1, Math.round(long / 42));
+  for (let i = 0; i < posts; i++) {
+    const x = -long / 2 + ((i + 0.5) * long) / posts;
+    for (const side of [-1, 1]) {
+      const z = side * (wide / 2 - 0.4);
+      kit.box([0.28, 8, 0.28], [x, y(x), z], "#c9ccd0");
+      kit.box([0.6, 0.3, 2], [x, y(x) + 8, z - side], "#ffe2a8", LAMP);
+    }
+  }
+}
+
+/** A tower like an A over the road, with a golden tip, and its two fans of cables. */
+function stayed(kit: Kit, thing: Thing, x: number, reach: number) {
+  const { deep: wide } = thing;
+  const road = deckOf(thing, x);
+  const top = road + reach * 0.62;
+  // Wide enough at its foot to stand clear of the road.
+  const foot = (wide / 2 + 3.6) / (1 - road / top);
+  const thick = Math.max(0.7, reach * 0.0115);
+  kit.floodlit = true;
+  kit.box([thick * 7, 4, foot * 2 + thick * 8], [x, 0, 0], CONCRETE);
+  // How far aside a leg stands at a height.
+  const lean = (y: number) => foot * (1 - y / (top * 1.02));
+  for (const side of [-1, 1]) {
+    kit.bar([x, 2, side * lean(2)], [x, top, side * lean(top)], thick * 1.7, WHITE, thick * 0.9);
+    const strands = Math.max(5, Math.min(16, Math.round(reach / 12)));
+    for (const way of [-1, 1])
+      for (let i = 1; i <= strands; i++) {
+        const out = x + way * reach * (0.1 + (0.9 * i) / strands);
+        const up = road + (top - road) * (0.5 + (0.45 * i) / strands);
+        kit.bar([x, up, side * lean(up)], [out, deckOf(thing, out) + 0.4, side * (wide / 2 - 0.3)], 0.2, i % 3 ? WHITE : GOLD); // prettier-ignore
+      }
+  }
+  kit.box([thick * 2, thick * 2, lean(road) * 2 + 1], [x, road - thick * 2 - 1.2, 0], WHITE);
+  kit.cone(thick * 1.7, reach * 0.14, [x, top - thick, 0], GOLD, 8);
+  kit.floodlit = false;
+}
+
+/** Two bows over the road that carry it. */
+function bowed(kit: Kit, thing: Thing) {
+  const { wide: long, deep: wide } = thing;
+  const half = Math.min(long * 0.32, 130);
+  const rise = half * 0.42;
+  const y = (x: number) => deckOf(thing, x) + rise * (1 - (x / half) ** 2);
+  const steps = 18;
+  kit.floodlit = true;
+  for (let i = 0; i < steps; i++) {
+    const [a, b] = [i, i + 1].map((k) => -half + (2 * half * k) / steps) as [number, number];
+    for (const z of [-wide / 2 - 0.5, wide / 2 + 0.5]) {
+      kit.bar([a, y(a), z], [b, y(b), z], 0.9, WHITE);
+      if (i < steps - 1) kit.bar([b, deckOf(thing, b), z], [b, y(b), z], 0.16, WHITE);
+    }
+    if (i > 4 && i < steps - 5 && i % 2) kit.bar([b, y(b), -wide / 2], [b, y(b), wide / 2], 0.4, WHITE); // prettier-ignore
+  }
+  kit.floodlit = false;
+}
+
+/** A road someone has drawn on the ground. */
+function road(kit: Kit, thing: Thing) {
+  const { wide: long, deep: wide } = thing;
+  const lay = (half: number, y: number, colour: string) => {
+    const [x, z] = [long / 2, half];
+    kit.quad([-x, y, -z], [x, y, -z], [x, y, z], [-x, y, z], colour);
+    // Round ends, so that the next piece joins at any angle.
+    for (const end of [-1, 1])
+      for (let k = 0; k < 6; k++) {
+        const rim = (i: number): Three => [
+          end * (x + Math.sin((i * Math.PI) / 6) * z),
+          y,
+          Math.cos((i * Math.PI) / 6) * z,
+        ];
+        kit.triangle([[end * x, y, 0], rim(k), rim(k + 1)], colour);
+      }
+  };
+  lay(wide / 2 + 1.5, 0.2, "#eae5d8");
+  lay(wide / 2, 0.35, ASPHALT);
+}
+
+/** Two towers, with the road hanging from the ropes between them. */
+function hung(kit: Kit, { wide: long, deep: wide, high }: Thing) {
   const steel = "#6f7780";
   const post = long * 0.27;
   const top = high + long * 0.13;
@@ -198,6 +316,27 @@ function bridge(kit: Kit, { wide: long, deep: wide, high }: Thing) {
     }
   }
   for (const x of [-post, post]) kit.box([1.8, 1.8, wide + 2], [x, top - 2, 0], steel);
+}
+
+/** A bridge someone has put there, in the way they chose. */
+function bridge(kit: Kit, thing: Thing) {
+  const { wide: long, deep: wide, high } = thing;
+  const style = styleOf(thing);
+  if (style === "road") {
+    road(kit, thing);
+    return furnish(kit, thing);
+  }
+  // How far its cables or bows hold it, each way from the middle.
+  const two = Math.min(long * 0.21, 110);
+  const free = { one: Math.min(long * 0.4, 190), two: two * 2, arch: Math.min(long * 0.32, 130), hung: 0, plain: 0 }[style]; // prettier-ignore
+  const ends: Flat[] = [[-long / 2, 0], [long / 2, 0]]; // prettier-ignore
+  const old = !thing.style;
+  span(kit, ends, wide, high, LEVEL, { slope: old || style === "hung" ? 9 : GENTLE, clear: free * 0.95 }); // prettier-ignore
+  if (!old) furnish(kit, thing);
+  if (style === "one") stayed(kit, thing, 0, free);
+  if (style === "two") for (const side of [-1, 1]) stayed(kit, thing, side * two, two);
+  if (style === "arch") bowed(kit, thing);
+  if (style === "hung" && long >= 40) hung(kit, thing);
 }
 
 interface Model {

@@ -60,6 +60,7 @@ import {
 import { slug } from "@/features/relief/slug";
 import { useReliefModel } from "@/features/relief/useReliefModel";
 import { build3mf } from "@/features/studio/meshJobs";
+import { useSpentLink } from "@/hooks/useSpentLink";
 import "@/styles/plate.css";
 import "@/styles/studio.css";
 import "@/styles/relief.css";
@@ -77,14 +78,13 @@ function between(low: string, high: string, t: number | null): string {
 }
 
 function initialSettings(): ReliefSettings {
-  const settings = readRelief(window.location.search);
-  if (window.location.search) window.history.replaceState(window.history.state, "", "/relief");
-  return settings;
+  return readRelief(window.location.search);
 }
 
 function ReliefApp() {
   const { t, lang, toggleLang } = useI18n();
   const [settings, setSettings] = useState<ReliefSettings>(initialSettings);
+  useSpentLink("/relief");
   const [featured, setFeatured] = useState<ReliefPlace[]>([]);
   const [busy, setBusy] = useState<"stl" | "3mf" | "png" | null>(null);
   const [scene, setScene] = useState<ReliefScene | null>(null);

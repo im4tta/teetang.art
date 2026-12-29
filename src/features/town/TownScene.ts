@@ -31,8 +31,9 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Kit, townMaterial } from "@/features/shop/kit";
 import { layLand } from "./land";
 import { modelFor, raise } from "./models";
-import { NO_WORK, shown, type Change, type Flat, type Thing, type Work } from "./plan";
+import { NO_WORK, outward, shown, type Change, type Flat, type Thing, type Work } from "./plan";
 import type { Survey } from "./survey";
+import { makeTraffic } from "./traffic";
 
 const FIELD = 35;
 /** Pixels. */
@@ -48,6 +49,48 @@ const UP = new Vector3(0, 1, 0);
 type Home =
   | { mesh: Mesh; from: number; to: number; kept?: Float32Array }
   | { mesh: InstancedMesh; at: number };
+
+export const LIGHTS = ["day", "dusk", "night"] as const;
+export type Light = (typeof LIGHTS)[number];
+
+/** The sun or moon, the light of the sky, how far the lamps are on, and the sky from the top down. */
+const LIT: Record<
+  Light,
+  {
+    from: [number, number, number];
+    sun: [string, number];
+    air: [above: string, below: string, much: number];
+    night: number;
+    sky: [string, string, string];
+  }
+> = {
+  day: {
+    from: [-0.55, 0.78, 0.42],
+    sun: ["#fff2dc", 3.1],
+    air: ["#e6efff", "#a9a48f", 1.7],
+    night: 0,
+    sky: ["#8fc0f0", "#c4dff7", "#eef6fd"],
+  },
+  dusk: {
+    from: [-0.86, 0.3, 0.42],
+    sun: ["#ffab62", 3],
+    air: ["#d9bfd6", "#77686a", 1.25],
+    night: 0.45,
+    sky: ["#43629f", "#e29a86", "#fbd2a0"],
+  },
+  night: {
+    from: [0.5, 0.75, 0.4],
+    sun: ["#8fa4e8", 0.8],
+    air: ["#6577bd", "#2b2f4a", 1],
+    night: 1,
+    sky: ["#060b1f", "#101a3b", "#26345f"],
+  },
+};
+
+/** Seconds: the town as it is, then what is planned rises, and then the flight round it. */
+const NOW = 3;
+const BUILT = 7.5;
+export const SHOWN = 18;
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -97,6 +140,20 @@ export class TownScene {
   private gone = false;
   private glide: ((now: number) => boolean) | null = null;
   private rising: ((now: number) => boolean) | null = null;
+  private readonly air = new HemisphereLight();
+  private sky = LIT.day.sky;
+  private wide = 1000;
+  private found: Survey | null = null;
+  /** The plan that is being shown to people, and the cars in it. */
+  private tour: {
+    work: Work;
+    cars: ReturnType<typeof makeTraffic>;
+    whole: [Vector3, number];
+    main: [Vector3, number];
+  } | null = null;
+  private filming = false;
+  /** Told when a showing goes from what is there now to what is planned. */
+  private onStage: (planned: boolean) => void = () => {};
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -110,12 +167,10 @@ export class TownScene {
     this.controls.maxPolarAngle = 86 * RAD;
     this.controls.addEventListener("change", () => this.draw());
     this.controls.addEventListener("start", () => (this.glide = null));
-    this.scene.add(new HemisphereLight("#f2f7ff", "#a9a48f", 2), this.sun, this.sun.target);
+    this.scene.add(this.air, this.sun, this.sun.target);
     this.scene.add(this.town, this.mark, this.rule);
     this.mark.visible = this.rule.visible = false;
     this.mark.renderOrder = this.rule.renderOrder = 50;
-    this.look.top.value.set("#6fa9e6");
-    this.look.low.value.set("#dcebf8");
     this.watcher = new ResizeObserver(() => this.fit());
     this.watcher.observe(canvas.parentElement!);
     this.fit();
@@ -123,7 +178,7 @@ export class TownScene {
 
   private fit() {
     const { clientWidth, clientHeight } = this.canvas.parentElement!;
-    if (!clientWidth || !clientHeight) return;
+    if (!clientWidth || !clientHeight || this.filming) return;
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     this.renderer.setSize(clientWidth, clientHeight, false);
     this.camera.aspect = clientWidth / clientHeight;
@@ -158,6 +213,7 @@ export class TownScene {
   /** Builds the town in small steps; it stays hidden until `rise`. */
   async build(survey: Survey, signal: AbortSignal) {
     this.radius = survey.radius;
+    this.found = survey;
     this.town.visible = false;
     this.land = layLand(survey);
     this.scene.add(this.land.ground);
@@ -169,9 +225,8 @@ export class TownScene {
     this.sun.shadow.mapSize.set(fine, fine);
     this.sun.shadow.bias = -0.0006;
     this.sun.castShadow = true;
-    const towards = new Vector3(-0.55, 0.78, 0.42).normalize();
-    this.sun.position.copy(towards).multiplyScalar(wide * 3);
-    this.look.sun.value.copy(towards);
+    this.wide = wide;
+    this.light("day");
 
     const blocks = survey.things.filter(({ kind }) => kind === "block");
     let since = performance.now();
@@ -199,6 +254,25 @@ export class TownScene {
     for (const thing of survey.things) if (thing.kind === "mark") this.plant([thing]);
     for (const thing of survey.things) this.things.set(thing.id, thing);
     this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** Day, dusk or night. */
+  light(when: Light) {
+    const { from, sun, air, night, sky } = LIT[when];
+    const towards = new Vector3(...from).normalize();
+    this.sun.position.copy(towards).multiplyScalar(this.wide * 3);
+    this.sun.color.set(sun[0]);
+    this.sun.intensity = sun[1];
+    this.air.color.set(air[0]);
+    this.air.groundColor.set(air[1]);
+    this.air.intensity = air[2];
+    this.look.sun.value.copy(towards);
+    this.look.night.value = night;
+    this.look.top.value.set(sky[0]);
+    this.look.low.value.set(sky[2]);
+    this.sky = sky;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.draw();
   }
 
   private stand<T extends Mesh>(mesh: T) {
@@ -307,6 +381,129 @@ export class TownScene {
     this.own.delete(id);
     this.owners.delete(mesh);
     if (!shared) mesh.geometry.dispose();
+  }
+
+  /** Gets a showing of the plan ready. */
+  begin(work: Work, onStage: (planned: boolean) => void) {
+    this.onStage = onStage;
+    if (this.tour || !this.found) return;
+    this.glide = null;
+    const { added, changes } = work;
+    const planned = added.map((thing) => shown(thing, changes[thing.id]));
+    // What was added is what it is about, and the largest of it the most.
+    const spots = planned.flatMap((thing) =>
+      [-0.5, 0.5].map((end) => outward(thing, [thing.wide * end, 0])),
+    );
+    let whole: [Vector3, number] = [new Vector3(), this.radius];
+    let main: [Vector3, number] = [new Vector3(), this.radius * 0.6];
+    if (spots.length) {
+      const [xs, zs] = [spots.map(([x]) => x), spots.map(([, z]) => z)];
+      const [a, b] = [new Vector3(Math.min(...xs), 0, Math.min(...zs)), new Vector3(Math.max(...xs), 0, Math.max(...zs))]; // prettier-ignore
+      const big = planned.reduce((best, each) => (each.wide > best.wide ? each : best));
+      whole = [a.clone().add(b).multiplyScalar(0.5), Math.max(160, a.distanceTo(b) * 0.55)];
+      main = [new Vector3(big.x, big.high, big.z), Math.max(90, big.wide * 0.42)];
+    }
+    const cars = makeTraffic(this.found, planned, this.look.material);
+    this.town.add(cars.mesh);
+    this.tour = { work, cars, whole, main };
+  }
+
+  /** The showing at a moment, in seconds from its start; the same each time. */
+  pose(time: number) {
+    if (!this.tour) return;
+    const { work, cars, whole, main } = this.tour;
+    const some = work !== NO_WORK && work.added.length + Object.keys(work.changes).length > 0;
+    const planned = !some || time >= NOW;
+    this.show(planned ? work : NO_WORK);
+    this.onStage(planned);
+    if (some && planned) {
+      let i = 0;
+      for (const { id } of work.added) {
+        const mesh = this.own.get(id)?.mesh;
+        if (!mesh) continue;
+        mesh.userData.high ??= mesh.scale.y;
+        const part = Math.min(1, Math.max(0, (time - NOW - Math.min(i++ * 0.45, 2.2)) / 2.2));
+        mesh.scale.y = Math.max(0.001, 1 - (1 - part) ** 3) * (mesh.userData.high as number);
+      }
+      if (time < BUILT + 0.1) this.renderer.shadowMap.needsUpdate = true;
+    }
+    cars.at(time, time > BUILT - 1);
+
+    const soft = (from: number, to: number) => {
+      const part = Math.min(1, Math.max(0, (time - from) / (to - from)));
+      return part * part * (3 - 2 * part);
+    };
+    const near = soft(NOW, BUILT + 3);
+    // An upright picture is narrower, so it is taken from further away.
+    const back = 1.55 * Math.max(1, 0.95 / this.camera.aspect);
+    const target = whole[0].clone().lerp(main[0], near);
+    const far = (whole[1] * 1.35 * (1 - near) + main[1] * near) * back;
+    const low = (54 + 24 * soft(BUILT, SHOWN)) * RAD;
+    this.controls.target.copy(target);
+    this.controls.maxDistance = Math.max(this.controls.maxDistance, far * 1.1);
+    this.camera.position
+      .setFromSpherical(new Spherical(far, low, -0.75 + time * 0.115))
+      .add(target);
+    this.camera.lookAt(target);
+  }
+
+  /** Shows the plan by itself, until `end`. */
+  play(work: Work, onStage: (planned: boolean) => void) {
+    this.begin(work, onStage);
+    let [time, last] = [0, 0];
+    this.glide = (now) => {
+      // A slow device takes longer over it, and misses nothing.
+      if (last) time += Math.min(0.1, Math.max(0, now - last) / 1000);
+      last = now;
+      this.pose(time);
+      return Boolean(this.tour);
+    };
+    this.draw();
+  }
+
+  end() {
+    if (!this.tour) return;
+    this.onStage = () => {};
+    const { work, cars } = this.tour;
+    this.glide = null;
+    this.pose(SHOWN);
+    this.show(work);
+    this.town.remove(cars.mesh);
+    cars.dispose();
+    this.tour = null;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.frameAll(false);
+  }
+
+  /** Draws for a film of this many pixels, until what comes back is called. */
+  roll(width: number, height: number) {
+    this.filming = true;
+    this.glide = null;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.clearViewOffset();
+    return () => {
+      this.filming = false;
+      this.fit();
+    };
+  }
+
+  /** One picture of the film, on its sky. */
+  shoot(context: CanvasRenderingContext2D, time: number) {
+    this.pose(time);
+    this.render();
+    if (this.renderer.getContext().isContextLost()) throw new Error("graphics lost");
+    this.backdrop(context);
+    context.drawImage(this.canvas, 0, 0);
+  }
+
+  private backdrop(context: CanvasRenderingContext2D) {
+    const { width, height } = context.canvas;
+    const sky = context.createLinearGradient(0, 0, 0, height);
+    this.sky.forEach((colour, i) => sky.addColorStop(i / 2, colour));
+    context.fillStyle = sky;
+    context.fillRect(0, 0, width, height);
   }
 
   /** Frames a thing in blue. */
@@ -478,16 +675,13 @@ export class TownScene {
     const picture = document.createElement("canvas");
     [picture.width, picture.height] = [this.canvas.width, this.canvas.height];
     const context = picture.getContext("2d")!;
-    const sky = context.createLinearGradient(0, 0, 0, picture.height);
-    SKY.forEach((colour, i) => sky.addColorStop(i / (SKY.length - 1), colour));
-    context.fillStyle = sky;
-    context.fillRect(0, 0, picture.width, picture.height);
+    this.backdrop(context);
     context.drawImage(this.canvas, 0, 0);
     this.renderer.setPixelRatio(before);
     this.mark.visible = marked;
     this.fit();
     const size = Math.max(picture.width, picture.height) / 40;
-    context.fillStyle = "#17324f";
+    context.fillStyle = this.look.night.value > 0.3 ? "#ffffff" : "#17324f";
     context.font = `700 ${size}px Inter, "Kantumruy Pro", "Noto Sans Khmer", sans-serif`;
     context.fillText(title, size, size * 1.8, picture.width - size * 2);
     context.font = `${size * 0.4}px Inter, sans-serif`;
@@ -502,6 +696,7 @@ export class TownScene {
     cancelAnimationFrame(this.frame);
     this.watcher.disconnect();
     this.controls.dispose();
+    this.tour?.cars.dispose();
     this.land?.dispose();
     for (const [id, old] of this.own) this.drop(id, old);
     for (const mesh of this.owners.keys())
@@ -516,6 +711,3 @@ export class TownScene {
     this.renderer.dispose();
   }
 }
-
-/** The same sky as behind the page's canvas, from the top down. */
-const SKY = ["#8fc0f0", "#c4dff7", "#eef6fd"];

@@ -111,6 +111,7 @@ import { useNorthInPictures } from "@/features/compass/useNorthInPictures";
 import { useLegendOpen } from "@/features/legend/useLegendOpen";
 import { plateLegend } from "@/features/legend/plateLegend";
 import type { ThemeColors } from "@/services/theme/types";
+import { useSpentLink } from "@/hooks/useSpentLink";
 import "@/styles/plate.css";
 
 const AreaPicker = lazy(() => import("@/features/plate/components/AreaPicker"));
@@ -165,14 +166,11 @@ function readPickerPrefs(): PickerPrefs {
 
 type Load<T> = { status: "loading" } | { status: "error" } | { status: "ready"; value: T };
 
-function initialPlate(embed: boolean): PlateSettings {
-  const fromLink = parsePlateLink(window.location.search);
-  if (fromLink) {
-    // An embedded plate keeps its link: reloading the frame shows the same plate.
-    if (!embed) window.history.replaceState(window.history.state, "", "/plate");
-    return { ...DEFAULT_PLATE, ...fromLink };
-  }
-  return { ...DEFAULT_PLATE, ...readPlateDraft() };
+const isPlateLink = (search: string) => parsePlateLink(search) !== null;
+const never = () => false;
+
+function initialPlate(): PlateSettings {
+  return { ...DEFAULT_PLATE, ...(parsePlateLink(window.location.search) ?? readPlateDraft()) };
 }
 
 const slug = (text: string) =>
@@ -245,7 +243,9 @@ const formatMetres = (metres: number) => `${Math.round(metres).toLocaleString("e
 
 function PlateApp({ embed = false }: { embed?: boolean }) {
   const { t, lang, toggleLang } = useI18n();
-  const [plate, setPlate] = useState<PlateSettings>(() => initialPlate(embed));
+  const [plate, setPlate] = useState<PlateSettings>(initialPlate);
+  // An embedded plate keeps its link: reloading the frame shows the same plate.
+  useSpentLink("/plate", embed ? never : isPlateLink);
   const [mode, setMode] = useState<"plate" | "move">("plate");
   const [area, setArea] = useState<AreaChange | null>(null);
   const [picker, setPicker] = useState<PickerPrefs>(readPickerPrefs);

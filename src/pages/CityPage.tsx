@@ -50,6 +50,7 @@ import { maskOf } from "@/features/city/shape";
 import { PLACE_KINDS, type CityData } from "@/features/city/types";
 import { useCity, type CityLoad } from "@/features/city/useCity";
 import { useFindings } from "@/features/city/useFindings";
+import { useSpentLink } from "@/hooks/useSpentLink";
 import "@/styles/plate.css";
 import "@/styles/studio.css";
 import "@/styles/relief.css";
@@ -64,9 +65,7 @@ const LEGEND_ROOM = 250;
 type Export = "png" | "video" | "3mf" | "stl";
 
 function initialSettings(): CitySettings {
-  const settings = readCity(window.location.search);
-  if (window.location.search) window.history.replaceState(window.history.state, "", "/city");
-  return settings;
+  return readCity(window.location.search);
 }
 
 const dataOf = (load: CityLoad) => (load.status === "ready" ? load.data : null);
@@ -142,6 +141,7 @@ function useStack(
 function CityApp() {
   const { t, lang, toggleLang } = useI18n();
   const [settings, setSettings] = useState<CitySettings>(initialSettings);
+  useSpentLink("/city");
   const [scene, setScene] = useState<CityScene | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<Export | null>(null);

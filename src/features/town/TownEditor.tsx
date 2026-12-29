@@ -13,18 +13,23 @@ import {
   House,
   Maximize,
   Minus,
+  Moon,
   MousePointer2,
   MoveHorizontal,
   MoveVertical,
   Navigation2,
   Orbit,
   Palette,
+  Play,
   Plus,
   Redo2,
   RotateCcw,
   RotateCw,
+  Route,
   Ruler,
   Share2,
+  Sun,
+  Sunset,
   Trash2,
   TreePalm,
   Undo2,
@@ -35,23 +40,30 @@ import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { notify } from "@/services/notify";
 import { shareOrCopy, SITE_URL } from "@/services/share/shareSheet";
 import { drafting, thumbnail } from "./blueprint";
-import { paints } from "./models";
+import { paints, styleOf } from "./models";
+import { pack } from "./parcel";
 import {
   fitChange,
   FLOOR,
   inward,
   outward,
+  NO_WORK,
   standing,
+  STYLES,
   townQuery,
   type Change,
   type Flat,
   type SavedTown,
   type Shape,
+  type Style,
   type Thing,
   type Work,
 } from "./plan";
+import ProjectCard from "./ProjectCard";
+import { between, projectOf, workOf } from "./projects";
 import { survey, treeSize, type Survey } from "./survey";
-import { TownScene } from "./TownScene";
+import { LIGHTS, TownScene, type Light } from "./TownScene";
+import TownShow from "./TownShow";
 
 const TOOLS = [
   ["orbit", Orbit],
@@ -63,8 +75,10 @@ const TOOLS = [
   ["tower", Building2],
   ["tree", TreePalm],
   ["bridge", Bridge],
+  ["road", Route],
 ] as const satisfies readonly (readonly [string, LucideIcon])[];
 type Tool = (typeof TOOLS)[number][0];
+const LAMPS = { day: Sun, dusk: Sunset, night: Moon } as const;
 
 const COLOURS = [
   "#f7efda", "#ffffff", "#cfdcec", "#dedee2", "#e6d6b4", "#cdeadb",
@@ -152,8 +166,16 @@ export default function TownEditor({
   const [selected, setSelected] = useState<string | null>(null);
   const [colouring, setColouring] = useState<"wall" | "roof" | null>(null);
   const [ends, setEnds] = useState<Flat[]>([]);
+  /** How the next bridge is to be held up. */
+  const [style, setStyle] = useState<Style>("one");
+  /** What is planned, or only what is there now. */
+  const [planned, setPlanned] = useState(true);
+  const [light, setLight] = useState<Light>("day");
+  /** The scene, while it shows the plan by itself. */
+  const [showing, setShowing] = useState<TownScene | null>(null);
   const skip = useRef(false);
-  const work = draft ?? history.now;
+  const work = planned ? (draft ?? history.now) : NO_WORK;
+  const some = history.now.added.length + Object.keys(history.now.changes).length > 0;
 
   const things = found && standing(found.things, work);
   const thing = things?.find(({ id }) => id === selected) ?? null;
@@ -161,6 +183,7 @@ export default function TownEditor({
   const act = (next: Work) => {
     turn({ do: next });
     setApproved(false);
+    setPlanned(true);
   };
   const pickTool = (next: Tool) => {
     setTool(next);
@@ -213,8 +236,11 @@ export default function TownEditor({
   }, [lat, lon, radius, again]);
 
   useEffect(() => {
-    if (state === "open") scene.current?.show(work);
-  }, [work, state]);
+    if (state === "open" && !showing) scene.current?.show(work);
+  }, [work, state, showing]);
+  useEffect(() => {
+    if (state === "open") scene.current?.light(light);
+  }, [light, state]);
   useEffect(() => {
     if (state === "open") scene.current?.select(selected);
   }, [selected, work, state]);
@@ -308,7 +334,7 @@ export default function TownEditor({
 
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || state !== "open") return;
+      if (event.target instanceof HTMLInputElement || state !== "open" || showing) return;
       const key = event.key.toLowerCase();
       if ((event.ctrlKey || event.metaKey) && (key === "z" || key === "y")) {
         event.preventDefault();
@@ -325,7 +351,7 @@ export default function TownEditor({
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
-  }, [state, selected, history.now]);
+  }, [state, selected, showing, history.now]);
 
   const put = (
     kind: "house" | "tower" | "tree" | "bridge",
@@ -360,19 +386,21 @@ export default function TownEditor({
     }
     const spot = view.ground(x, y);
     if (!spot) return;
-    if (tool === "measure" || tool === "bridge") {
+    if (tool === "measure" || tool === "bridge" || tool === "road") {
       if (ends.length !== 1) return setEnds([spot]);
       if (tool === "measure") return setEnds([ends[0]!, spot]);
       const [a] = ends as [Flat];
       const long = apart(a, spot);
       if (long < 12) return notify(t("town.bridgeShort"));
-      setEnds([]);
+      // A road goes on from where it ended.
+      setEnds(tool === "road" ? [spot] : []);
+      const road = tool === "road";
+      const wide = { one: 22, two: 22, arch: 16, hung: 11, plain: 11, road: 12 }[road ? "road" : style]; // prettier-ignore
       return put("bridge", {
-        x: (a[0] + spot[0]) / 2,
-        z: (a[1] + spot[1]) / 2,
-        turn: (Math.atan2(a[1] - spot[1], spot[0] - a[0]) * 180) / Math.PI,
-        wide: long,
-        high: Math.min(9, long / 9),
+        ...between(a, spot),
+        deep: long < 110 && !road ? 11 : wide,
+        high: road ? 1 : Math.min(long < 110 ? 9 : 16, long / 9),
+        style: road ? "road" : style,
       });
     }
     put(
@@ -473,8 +501,8 @@ export default function TownEditor({
   );
   const title = town.name || t("town.unnamed");
   const count = things?.filter(({ kind }) => kind !== "tree" && kind !== "bridge").length ?? 0;
-  const nameOf = ({ name, kind }: Thing) =>
-    name ?? t(kind === "tree" ? "town.tree" : kind === "bridge" ? "town.bridge" : kind === "house" ? "town.house" : "town.tower"); // prettier-ignore
+  const nameOf = ({ name, kind, style }: Thing) =>
+    name ?? t(kind === "tree" ? "town.tree" : style === "road" ? "town.road" : kind === "bridge" ? "town.bridge" : kind === "house" ? "town.house" : "town.tower"); // prettier-ignore
   const paint = thing && paints(thing);
   const paintable = thing && thing.kind !== "mark" && thing.kind !== "tree" && thing.kind !== "bridge"; // prettier-ignore
 
@@ -486,7 +514,12 @@ export default function TownEditor({
     }
   };
   const share = async () => {
-    const outcome = await shareOrCopy({ title, url: `${SITE_URL}/town${townQuery(town)}` });
+    // The changes go along in the link, unless it is an announced project as it was.
+    const project = projectOf(town.project);
+    const plain = project ? JSON.stringify(history.now) === JSON.stringify(workOf(project)) : !some;
+    const query = townQuery({ ...town, key: undefined });
+    const plan = plain ? "" : `#w=${await pack(history.now)}`;
+    const outcome = await shareOrCopy({ title, url: `${SITE_URL}/town${query}${plan}` });
     if (outcome === "copied") notify(t("shop.copied"));
     if (outcome === "failed") notify(t("shop.failed"), { tone: "error" });
   };
@@ -522,6 +555,54 @@ export default function TownEditor({
     </div>
   );
 
+  const Lamp = LAMPS[light];
+  const road = thing && styleOf(thing) === "road";
+  const styling = tool === "bridge" || (thing?.kind === "bridge" && !road);
+
+  /** Now or later, the time of day and the showing; a phone has room for them below. */
+  const plans = (
+    <>
+      {some && (
+        <div className="town-pair town-when" role="group" aria-label={t("town.when")}>
+          {[false, true].map((later) => (
+            <button
+              key={String(later)}
+              type="button"
+              aria-pressed={planned === later}
+              onClick={() => {
+                setPlanned(later);
+                setSelected(null);
+              }}
+            >
+              {t(later ? "town.future" : "town.today")}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="town-pair">
+        <button
+          type="button"
+          aria-label={`${t("town.light")}: ${t(`town.${light}`)}`}
+          onClick={() => setLight(LIGHTS[(LIGHTS.indexOf(light) + 1) % LIGHTS.length]!)}
+        >
+          <Lamp size={20} />
+        </button>
+        <button
+          type="button"
+          aria-label={t("town.show")}
+          onClick={() => {
+            pickTool("orbit");
+            setPlanned(true);
+            setAbove(false);
+            setShowing(scene.current);
+          }}
+        >
+          <Play size={20} />
+        </button>
+      </div>
+    </>
+  );
+
   const step = (Icon: LucideIcon, name: string, go: Parameters<TownScene["step"]>[0]) => (
     <button type="button" aria-label={name} onClick={() => scene.current?.step(go)}>
       <Icon size={20} />
@@ -535,6 +616,8 @@ export default function TownEditor({
       data-state={state}
       data-tool={tool}
       data-above={above}
+      data-light={light}
+      data-showing={Boolean(showing)}
       lang={lang}
     >
       <div
@@ -587,7 +670,18 @@ export default function TownEditor({
         <ChevronLeft size={22} />
       </button>
 
-      {state === "open" && (
+      {state === "open" && showing && (
+        <TownShow
+          scene={showing}
+          work={history.now}
+          title={title}
+          credit={CREDIT}
+          planned={t(projectOf(town.project) ? "town.rough" : "town.planned")}
+          onEnd={() => setShowing(null)}
+        />
+      )}
+
+      {state === "open" && !showing && (
         <>
           <div className="town-info">
             <div className="town-card">
@@ -599,6 +693,9 @@ export default function TownEditor({
               </p>
               <small>{t(approved ? "town.isApproved" : "town.notApproved")}</small>
             </div>
+            {projectOf(town.project) && !thing && (
+              <ProjectCard project={projectOf(town.project)!} />
+            )}
             {small && palette}
             {thing && !(small && palette) && (
               <div className="town-card town-sizes">
@@ -695,6 +792,7 @@ export default function TownEditor({
                 </button>
               ))}
             </div>
+            {!small && plans}
             <div className="town-pair">
               <button
                 type="button"
@@ -819,6 +917,21 @@ export default function TownEditor({
           )}
 
           <div className="town-foot">
+            {small && !thing && <div className="town-plans">{plans}</div>}
+            {styling && !(small && thing) && (
+              <div className="town-styles" role="group" aria-label={t("town.styles")}>
+                {STYLES.map((each) => (
+                  <button
+                    key={each}
+                    type="button"
+                    aria-pressed={(thing ? styleOf(thing) : style) === each}
+                    onClick={() => (thing ? resize({ style: each }) : setStyle(each))}
+                  >
+                    {t(`town.style.${each}`)}
+                  </button>
+                ))}
+              </div>
+            )}
             <p className="town-tip">
               {t(
                 ends.length === 1

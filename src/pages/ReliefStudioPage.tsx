@@ -57,6 +57,7 @@ import {
   writePrintSettings,
   type PrintSettings,
 } from "@/features/studio/studioSettings";
+import { useSpentLink } from "@/hooks/useSpentLink";
 import "@/styles/plate.css";
 import "@/styles/studio.css";
 import "@/styles/relief.css";
@@ -65,16 +66,13 @@ const SAVE_DELAY_MS = 400;
 const VIEWS: StudioView[] = ["iso", "top", "front", "side"];
 
 function initialSettings(): ReliefSettings {
-  const settings = readRelief(window.location.search);
-  if (window.location.search) {
-    window.history.replaceState(window.history.state, "", "/relief/studio");
-  }
-  return settings;
+  return readRelief(window.location.search);
 }
 
 function ReliefStudioApp() {
   const { t, lang, toggleLang } = useI18n();
   const [settings, setSettings] = useState<ReliefSettings>(initialSettings);
+  useSpentLink("/relief/studio");
   const [print, setPrint] = useState<PrintSettings>(readPrintSettings);
   const [wireframe, setWireframe] = useState(false);
   const [section, setSection] = useState<number | null>(null);

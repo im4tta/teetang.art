@@ -86,6 +86,7 @@ import {
 import MapLegend from "@/features/legend/MapLegend";
 import { useLegendOpen } from "@/features/legend/useLegendOpen";
 import { bandLegend } from "@/features/legend/reliefLegend";
+import { useSpentLink } from "@/hooks/useSpentLink";
 import "@/styles/plate.css";
 import "@/styles/studio.css";
 
@@ -106,13 +107,10 @@ const fromSlider = (position: number) => {
   return value < 3 ? Math.round(value * 10) / 10 : Math.round(value * 2) / 2;
 };
 
+const isPlateLink = (search: string) => parsePlateLink(search) !== null;
+
 function initialPlate(): PlateSettings {
-  const fromLink = parsePlateLink(window.location.search);
-  if (fromLink) {
-    window.history.replaceState(window.history.state, "", "/plate/studio");
-    return { ...DEFAULT_PLATE, ...fromLink };
-  }
-  return { ...DEFAULT_PLATE, ...readPlateDraft() };
+  return { ...DEFAULT_PLATE, ...(parsePlateLink(window.location.search) ?? readPlateDraft()) };
 }
 
 const slug = (text: string) =>
@@ -196,6 +194,7 @@ function Slider({
 function StudioApp() {
   const { t, lang, toggleLang } = useI18n();
   const [plate, setPlate] = useState<PlateSettings>(initialPlate);
+  useSpentLink("/plate/studio", isPlateLink);
   const [print, setPrint] = useState<PrintSettings>(readPrintSettings);
   const [terrain, setTerrain] = useState<Load<HeightGrid>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);

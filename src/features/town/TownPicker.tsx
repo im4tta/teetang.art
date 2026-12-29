@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { Building2, Trash2 } from "lucide-react";
+import { Bridge, Building2, Trash2 } from "lucide-react";
 import { useI18n } from "@/context/i18n/context";
 import PlaceSearch from "@/features/shop/PlaceSearch";
 import { latinNames, STYLE_URL } from "@/features/shop/ShopMap";
 import { CITIES, fitRadius, LEAST, MOST, STEP, type SavedTown, type Spot } from "./plan";
+import { PROJECTS, type Project } from "./projects";
 
 export interface Choice extends Spot {
   radius: number;
@@ -153,6 +154,7 @@ export default function TownPicker({
   onBuild,
   onOpen,
   onDelete,
+  onProject,
 }: {
   choice: Choice;
   onChoice: (choice: Choice) => void;
@@ -160,6 +162,7 @@ export default function TownPicker({
   onBuild: () => void;
   onOpen: (town: SavedTown) => void;
   onDelete: (town: SavedTown) => void;
+  onProject: (project: Project) => void;
 }) {
   const { t, lang } = useI18n();
   return (
@@ -206,6 +209,22 @@ export default function TownPicker({
           </button>
           <p className="town-hint">{t("town.pickHint")}</p>
         </div>
+        <h2>{t("town.projects")}</h2>
+        <ul className="town-list town-projects">
+          {PROJECTS.map((project) => (
+            <li key={project.id} className="town-card">
+              <button type="button" className="town-open" onClick={() => onProject(project)}>
+                <i>
+                  <Bridge size={26} />
+                </i>
+                <span className="town-project">
+                  <strong>{lang === "km" ? project.nameKm : project.name}</strong>
+                  <small>{t("town.projectHint")}</small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
         {towns.length > 0 && (
           <>
             <h2>{t("town.mine")}</h2>

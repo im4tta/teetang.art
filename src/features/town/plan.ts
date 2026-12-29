@@ -8,6 +8,10 @@ export type Flat = [x: number, z: number];
 
 export type Kind = "block" | "mark" | "house" | "tower" | "tree" | "bridge";
 
+/** How a bridge is held up: by one tower and its cables, by two, and so on; a road lies flat. */
+export const STYLES = ["one", "two", "hung", "arch", "plain"] as const;
+export type Style = (typeof STYLES)[number] | "road";
+
 /** Where a thing stands and how big it is. */
 export interface Shape {
   x: number;
@@ -19,6 +23,7 @@ export interface Shape {
   high: number;
   wall?: string;
   roof?: string;
+  style?: Style;
 }
 
 /** A thing as it was found on the map, or as it was put there. */
@@ -51,6 +56,17 @@ export interface SavedTown extends Spot {
   approved: boolean;
   work: Work;
   picture?: string;
+  /** The announced project it shows, and what tells it from another town at the same place. */
+  project?: string;
+  key?: string;
+}
+
+/** What an address says of a town. */
+export interface Asked extends Spot {
+  radius: number;
+  name: string;
+  project?: string;
+  key?: string;
 }
 
 export const LEAST = 250;
@@ -68,37 +84,44 @@ export const CITIES = [
   { key: "town.kp", name: "Kampot", lat: 10.6104, lon: 104.1815 },
 ] as const;
 
-const between = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 export const fitRadius = (metres: number) =>
-  between(Math.round((Number.isFinite(metres) ? metres : 1000) / STEP) * STEP, LEAST, MOST);
+  within(Math.round((Number.isFinite(metres) ? metres : 1000) / STEP) * STEP, LEAST, MOST);
 
 /** Keeps sizes within what can be built. */
 export function fitChange(change: Change): Change {
   const fit = { ...change };
-  if (fit.high !== undefined) fit.high = between(fit.high, 1, TALLEST);
-  if (fit.wide !== undefined) fit.wide = between(fit.wide, 1, 800);
-  if (fit.deep !== undefined) fit.deep = between(fit.deep, 1, 800);
+  if (fit.high !== undefined) fit.high = within(fit.high, 1, TALLEST);
+  if (fit.wide !== undefined) fit.wide = within(fit.wide, 1, 800);
+  if (fit.deep !== undefined) fit.deep = within(fit.deep, 1, 800);
   if (fit.turn !== undefined) fit.turn = ((fit.turn % 360) + 360) % 360;
   return fit;
 }
 
-/** `?c=11.55950,104.92880&r=1000&n=Name` */
-export function readTown(search: string): (Spot & { radius: number; name: string }) | null {
+const WORD = /^[a-z0-9-]{1,24}$/;
+
+/** `?c=11.55950,104.92880&r=1000&n=Name`, and `p` for a project or `k` for a plan that was sent. */
+export function readTown(search: string): Asked | null {
   const query = new URLSearchParams(search);
   const [lat, lon] = (query.get("c") ?? "").split(",").map(Number);
   // The map has no poles.
   if (!query.get("c") || !(Math.abs(lat!) <= 80) || !(Math.abs(lon!) <= 180)) return null;
+  const [project, key] = [query.get("p") ?? "", query.get("k") ?? ""];
   return {
     lat: lat!,
     lon: lon!,
     radius: fitRadius(Number(query.get("r") ?? 1000)),
     name: (query.get("n") ?? "").slice(0, 60),
+    ...(WORD.test(project) && { project }),
+    ...(WORD.test(key) && { key }),
   };
 }
 
-export function townQuery({ lat, lon, radius, name }: Spot & { radius: number; name: string }) {
+export function townQuery({ lat, lon, radius, name, project, key }: Asked) {
   const query = new URLSearchParams();
+  if (project) query.set("p", project);
+  if (key) query.set("k", key);
   if (name) query.set("n", name);
   const more = query.toString();
   return `?c=${lat.toFixed(5)},${lon.toFixed(5)}&r=${radius}${more && `&${more}`}`;

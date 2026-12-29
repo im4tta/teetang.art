@@ -4,49 +4,9 @@
  */
 import { CAPITAL } from "./capital";
 import { prang, stupa, vihara, type Landmark } from "./khmer";
+import { independence } from "./independence";
 import { GLASS, khmerRoof, WINDOWS, type Kit } from "./kit";
 import { PROVINCES } from "./provinces";
-
-function independence(kit: Kit) {
-  const stone = "#c07a5f";
-  const light = "#d39a7e";
-  kit.inside([0, 0, -1], 10, () => {
-    kit.box([25, 0.6, 25], [0, 0, 0], "#d9cfc0");
-    kit.box([20, 1, 20], [0, 0.6, 0], "#c7b7a4");
-    // Four legs, so that one looks through beneath it.
-    for (const x of [-4.9, 4.9])
-      for (const z of [-4.9, 4.9]) kit.box([4.4, 9, 4.4], [x, 1.6, z], stone);
-    kit.box([15.4, 1.2, 15.4], [0, 10.6, 0], light);
-    // Five storeys that close like a lotus, each with nagas at its edge.
-    let y = 11.8;
-    [6.4, 5.5, 4.5, 3.5, 2.5].forEach((half, i) => {
-      const high = 4.2 - i * 0.35;
-      kit.box([half * 2, high, half * 1.3], [0, y, 0], stone);
-      kit.box([half * 1.3, high, half * 2], [0, y, 0], stone);
-      y += high;
-      kit.box([half * 2.25, 0.5, half * 2.25], [0, y, 0], light);
-      for (const side of [-1, 1])
-        for (const along of [-1, -0.33, 0.33, 1]) {
-          kit.cone(0.32, 1.7, [side * half * 1.08, y + 0.5, along * half], light, 4);
-          kit.cone(0.32, 1.7, [along * half, y + 0.5, side * half * 1.08], light, 4);
-        }
-      y += 0.5;
-    });
-    const top = 37 - y;
-    kit.turned(
-      [
-        [1.7, 0],
-        [2, top * 0.2],
-        [1.2, top * 0.5],
-        [0.4, top * 0.7],
-        [0.04, top],
-      ],
-      [0, y, 0],
-      stone,
-      10,
-    );
-  });
-}
 
 function watPhnom(kit: Kit) {
   // The hill the city is named after.
