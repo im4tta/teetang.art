@@ -39,7 +39,7 @@ interface ShopMapProps {
 }
 
 /** MapLibre cannot shape Khmer letters, so names on the map are shown in Latin where OSM has one. */
-function latinNames(map: maplibregl.Map) {
+export function latinNames(map: maplibregl.Map) {
   for (const layer of map.getStyle().layers) {
     if (layer.type !== "symbol") continue;
     if (!JSON.stringify(layer.layout?.["text-field"] ?? "").includes("name")) continue;

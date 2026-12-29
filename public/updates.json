@@ -1,5 +1,46 @@
 [
   {
+    "version": "2.11.0",
+    "date": "2026-12-29",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "Town Studio: build your town in 3D",
+      "titleKm": "ស្ទូឌីយោទីក្រុង៖ សាងសង់ទីក្រុងអ្នកជា 3D",
+      "image": "/assets/updates/town.webp",
+      "link": "/town",
+      "linkLabel": "Open Town Studio",
+      "linkLabelKm": "បើកស្ទូឌីយោទីក្រុង",
+      "points": [
+        {
+          "type": "new",
+          "text": "Pick any place and a circle around it: it is drawn as a blue plan, then rises in 3D with its real streets, buildings and landmarks.",
+          "km": "ជ្រើសកន្លែងណាមួយ និងរង្វង់ជុំវិញវា៖ វាត្រូវគូរជាប្លង់ពណ៌ខៀវ រួចលេចឡើងជា 3D ជាមួយផ្លូវ អគារ និងកន្លែងល្បីពិតៗ។"
+        },
+        {
+          "type": "new",
+          "text": "Tap a building to resize, turn, move, recolour or remove it, with undo for every step.",
+          "km": "ចុចលើអគារដើម្បីប្ដូរទំហំ បង្វិល ផ្លាស់ទី ប្ដូរពណ៌ ឬដកវាចេញ ហើយអាចត្រឡប់វិញបានគ្រប់ជំហាន។"
+        },
+        {
+          "type": "new",
+          "text": "Add houses, towers, trees and bridges, and measure between two points.",
+          "km": "បន្ថែមផ្ទះ អគារ ដើមឈើ និងស្ពាន ហើយវាស់ចម្ងាយរវាងពីរចំណុច។"
+        },
+        {
+          "type": "new",
+          "text": "Your towns stay on your device, ready to open again, save as a picture or share as a link.",
+          "km": "ទីក្រុងរបស់អ្នករក្សាទុកក្នុងឧបករណ៍ អាចបើកម្ដងទៀត រក្សាទុកជារូបភាព ឬចែករំលែកជាតំណ។"
+        }
+      ]
+    },
+    "steps": []
+  },
+  {
     "version": "2.10.0",
     "date": "2026-12-25",
     "labels": {

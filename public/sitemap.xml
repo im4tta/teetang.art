@@ -42,6 +42,14 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://teetang.art/town</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://teetang.art/town?lang=en"/>
+    <xhtml:link rel="alternate" hreflang="km" href="https://teetang.art/town?lang=km"/>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://teetang.art/area</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://teetang.art/area?lang=en"/>
     <xhtml:link rel="alternate" hreflang="km" href="https://teetang.art/area?lang=km"/>

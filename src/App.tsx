@@ -13,6 +13,7 @@ const CityPage = lazy(loadCityPage);
 const ReliefPage = lazy(() => import("@/pages/ReliefPage"));
 const ReliefStudioPage = lazy(() => import("@/pages/ReliefStudioPage"));
 const ShopPage = lazy(() => import("@/pages/ShopPage"));
+const TownPage = lazy(() => import("@/pages/TownPage"));
 const AreaPage = lazy(() => import("@/pages/AreaPage"));
 const DesignPage = lazy(() => import("@/pages/DesignPage"));
 const TranslationsPage = lazy(() => import("@/pages/TranslationsPage"));
@@ -50,6 +51,7 @@ export default function App() {
           element={opening(<ReliefStudioPage />, "Opening the relief Studio…")}
         />
         <Route path="/shop" element={opening(<ShopPage />, "Opening…")} />
+        <Route path="/town" element={opening(<TownPage />, "Opening…")} />
         <Route path="/area" element={opening(<AreaPage />, "Opening…")} />
         <Route path="/design" element={opening(<DesignPage />, "Opening…")} />
         <Route path="/translations" element={opening(<TranslationsPage />, "Opening…")} />
