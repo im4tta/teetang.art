@@ -1,6 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { Analytics } from "@vercel/analytics/react";
 import HomePage from "@/pages/HomePage";
 import { loadEditorPage } from "@/pages/editorLoader";
 import { loadCityPage } from "@/pages/cityLoader";
@@ -17,6 +16,14 @@ const TownPage = lazy(() => import("@/pages/TownPage"));
 const AreaPage = lazy(() => import("@/pages/AreaPage"));
 const DesignPage = lazy(() => import("@/pages/DesignPage"));
 const TranslationsPage = lazy(() => import("@/pages/TranslationsPage"));
+
+/** Counts visits. Fetched once the page has loaded; a blocker that stops it stops nothing else. */
+const Analytics = lazy(async () => {
+  if (document.readyState !== "complete")
+    await new Promise((loaded) => window.addEventListener("load", loaded, { once: true }));
+  const found = await import("@vercel/analytics/react").catch(() => null);
+  return { default: found?.Analytics ?? (() => null) };
+});
 
 function RouteLoadingFallback({ label = "Opening the editor…" }: { label?: string }) {
   return (
@@ -56,7 +63,9 @@ export default function App() {
         <Route path="/design" element={opening(<DesignPage />, "Opening…")} />
         <Route path="/translations" element={opening(<TranslationsPage />, "Opening…")} />
       </Routes>
-      <Analytics />
+      <Suspense fallback={null}>
+        <Analytics />
+      </Suspense>
     </BrowserRouter>
   );
 }
