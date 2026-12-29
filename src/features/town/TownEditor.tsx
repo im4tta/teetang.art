@@ -673,6 +673,7 @@ export default function TownEditor({
       {state === "open" && showing && (
         <TownShow
           scene={showing}
+          work={history.now}
           title={title}
           credit={CREDIT}
           planned={t(projectOf(town.project) ? "town.rough" : "town.planned")}

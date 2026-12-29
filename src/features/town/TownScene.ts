@@ -384,11 +384,11 @@ export class TownScene {
   }
 
   /** Gets a showing of the plan ready. */
-  begin(onStage: (planned: boolean) => void) {
+  begin(work: Work, onStage: (planned: boolean) => void) {
     this.onStage = onStage;
     if (this.tour || !this.found) return;
     this.glide = null;
-    const { added, changes } = this.work;
+    const { added, changes } = work;
     const planned = added.map((thing) => shown(thing, changes[thing.id]));
     // What was added is what it is about, and the largest of it the most.
     const spots = planned.flatMap((thing) =>
@@ -405,7 +405,7 @@ export class TownScene {
     }
     const cars = makeTraffic(this.found, planned, this.look.material);
     this.town.add(cars.mesh);
-    this.tour = { work: this.work, cars, whole, main };
+    this.tour = { work, cars, whole, main };
   }
 
   /** The showing at a moment, in seconds from its start; the same each time. */
@@ -448,11 +448,14 @@ export class TownScene {
   }
 
   /** Shows the plan by itself, until `end`. */
-  play(onStage: (planned: boolean) => void) {
-    this.begin(onStage);
-    const began = performance.now();
+  play(work: Work, onStage: (planned: boolean) => void) {
+    this.begin(work, onStage);
+    let [time, last] = [0, 0];
     this.glide = (now) => {
-      this.pose(Math.max(0, now - began) / 1000);
+      // A slow device takes longer over it, and misses nothing.
+      if (last) time += Math.min(0.1, Math.max(0, now - last) / 1000);
+      last = now;
+      this.pose(time);
       return Boolean(this.tour);
     };
     this.draw();

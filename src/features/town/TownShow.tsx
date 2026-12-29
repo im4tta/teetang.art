@@ -4,16 +4,19 @@ import { Clapperboard, Square, X } from "lucide-react";
 import { useI18n } from "@/context/i18n/context";
 import { triggerDownloadBlob } from "@/services/export/fileDownloader";
 import { notify } from "@/services/notify";
+import type { Work } from "./plan";
 import type { TownScene } from "./TownScene";
 
 export default function TownShow({
   scene,
+  work,
   title,
   credit,
   planned: later,
   onEnd,
 }: {
   scene: TownScene;
+  work: Work;
   title: string;
   credit: string;
   /** What the plan is called once it stands. */
@@ -27,12 +30,12 @@ export default function TownShow({
   const stop = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    scene.play(setPlanned);
+    scene.play(work, setPlanned);
     return () => {
       stop.current?.abort();
       scene.end();
     };
-  }, [scene]);
+  }, [scene, work]);
 
   const film = async () => {
     const asked = new AbortController();
@@ -43,6 +46,7 @@ export default function TownShow({
       const { makeTownFilm } = await import("./film");
       const made = await makeTownFilm({
         scene,
+        work,
         canvas: picture.current!,
         shape: window.innerHeight > window.innerWidth ? "tall" : "wide",
         words: { title, credit, now: t("town.now"), planned: later },
@@ -58,7 +62,7 @@ export default function TownShow({
       if (stop.current === asked && picture.current) {
         stop.current = null;
         setPart(null);
-        scene.play(setPlanned);
+        scene.play(work, setPlanned);
       }
     }
   };

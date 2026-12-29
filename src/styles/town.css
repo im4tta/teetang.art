@@ -889,7 +889,7 @@
     top: calc(env(safe-area-inset-top) + 12px);
     left: 64px;
     box-sizing: border-box;
-    width: 176px;
+    width: min(176px, calc(100vw - 204px));
   }
 
   .town-page .town-about-open,

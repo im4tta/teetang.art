@@ -168,8 +168,11 @@ test("a drawn road and bridge go along in the shared link", async ({ page, brows
   await tap(page, 0.6, 0.52);
   await expect(page.getByRole("button", { name: "Future", exact: true })).toBeVisible();
   await tool(page, "Road");
-  await tap(page, 0.35, 0.56);
-  await tap(page, 0.6, 0.57);
+  const tip = page.locator(".town-tip");
+  await expect(tip).toHaveText("Tap where the road begins");
+  await tap(page, 0.35, 0.54);
+  await expect(tip).toHaveText("Now tap the other end");
+  await tap(page, 0.6, 0.54);
   await page.getByRole("button", { name: "Share link" }).click();
   await expect
     .poll(() => page.evaluate(() => (window as { copied?: string }).copied))

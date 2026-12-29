@@ -8,6 +8,7 @@ import {
   WebMOutputFormat,
 } from "mediabunny";
 import { BITS, breathe, codecFor, FACE, FPS, sizeOf, type Shape } from "@/features/shop/film";
+import type { Work } from "./plan";
 import { SHOWN, type TownScene } from "./TownScene";
 
 export interface FilmWords {
@@ -19,13 +20,14 @@ export interface FilmWords {
 
 export async function makeTownFilm(options: {
   scene: TownScene;
+  work: Work;
   canvas: HTMLCanvasElement;
   shape: Shape;
   words: FilmWords;
   onProgress: (part: number) => void;
   signal: AbortSignal;
 }): Promise<Blob> {
-  const { scene, canvas, shape, words, signal } = options;
+  const { scene, work, canvas, shape, words, signal } = options;
   const codec = await codecFor(shape, "hd");
   if (!codec) throw new Error("no codec");
   await Promise.all(
@@ -46,7 +48,7 @@ export async function makeTownFilm(options: {
   output.addVideoTrack(source, { frameRate: FPS });
 
   let planned = false;
-  scene.begin((now) => (planned = now));
+  scene.begin(work, (now) => (planned = now));
   const giveBack = scene.roll(width, height);
   const unit = Math.min(width, height) / 1080;
   const write = (text: string, size: number, weight: number, x: number, y: number) => {
