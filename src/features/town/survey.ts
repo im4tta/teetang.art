@@ -6,9 +6,9 @@ import { loadHeights, type Heights } from "@/features/shop/heights";
 import { LANDMARKS } from "@/features/shop/landmarks";
 import { WIDTHS } from "@/features/shop/pave";
 import { readStreets } from "@/features/shop/streets";
-import { plantTrees } from "@/features/shop/trees";
+import { plantTrees, type Tree } from "@/features/shop/trees";
 import { modelOf } from "./models";
-import { FLOOR, type Flat, type Spot, type Thing } from "./plan";
+import { FLOOR, outward, type Flat, type Shape, type Spot, type Thing } from "./plan";
 
 const SOURCE = "https://tiles.openfreemap.org/planet";
 const ZOOM = 14;
@@ -18,6 +18,11 @@ const EARTH = 40_075_017;
 const UNKNOWN = 5;
 /** The most trees in a town; a wood is thinned evenly. */
 const TREES = 1800;
+const STREET_TREES = 900;
+/** Metres of ground past what was asked for, so that whatever is at the edge stands on it whole. */
+const APRON = 60;
+/** Metres kept free at the edge. */
+const BRINK = 3;
 
 export interface Area {
   kind: "water" | "green" | "wood" | "sand" | "pitch";
@@ -44,6 +49,16 @@ const GREENS: Record<string, Area["kind"]> = {
   wetland: "green",
   sand: "sand",
 };
+
+/** How far from the middle its farthest corner is. */
+const reachOf = (thing: Omit<Shape, "high">) =>
+  Math.max(
+    ...[-0.5, 0.5].flatMap((a) =>
+      [-0.5, 0.5].map((b) =>
+        Math.hypot(...outward({ ...thing, high: 0 }, [thing.wide * a, thing.deep * b])),
+      ),
+    ),
+  );
 
 const luck = (x: number, z: number) =>
   Math.abs(Math.sin(Math.round(x) * 12.9898 + Math.round(z) * 78.233) * 43758.5453) % 1;
@@ -232,7 +247,7 @@ function readTile(
       const size = area(flat[0]!);
       if (size < 8) continue;
       const shape = measured(flat);
-      if (!near([shape.x, shape.z]) || taken(shape.x, shape.z)) continue;
+      if (reachOf(shape) > radius - BRINK || taken(shape.x, shape.z)) continue;
       const known = Number(render_height) || UNKNOWN;
       const [mu, mv] = [0, 1].map((k) => seen.reduce((sum, p) => sum + p[k]!, 0) / seen.length);
       const above = heights
@@ -339,7 +354,7 @@ const rest = () => new Promise((resume) => setTimeout(resume));
 
 export async function survey(
   centre: Spot,
-  radius: number,
+  asked: number,
   lang: string,
   signal: AbortSignal,
 ): Promise<Survey> {
@@ -348,19 +363,26 @@ export async function survey(
   if (!address) throw new Error("no map");
   const { place, inTile, tiles } = ruler(centre);
 
-  const marks = LANDMARKS.map((mark) => ({ mark, at: place(mark) })).filter(
-    ({ at }) => Math.hypot(...at) < radius,
+  const sights = LANDMARKS.map((mark) => {
+    const at = place(mark);
+    const { middle, wide, deep, high } = modelOf(mark.name)!;
+    const where = { x: at[0] + middle[0], z: at[1] + middle[1], turn: 0, wide, deep, high };
+    return { mark, at, ...where, reach: reachOf(where) + BRINK };
+  });
+  // The ground grows for a landmark at the edge of what was asked for.
+  const radius = Math.max(
+    asked + APRON,
+    ...sights.filter(({ at }) => Math.hypot(...at) < asked).map(({ reach }) => reach),
   );
+  // Any other that would hang over the edge is left to the plain houses of the map.
+  const marks = sights.filter(({ reach }) => reach <= radius);
   const taken = (x: number, z: number) =>
     marks.some(({ mark, at }) =>
       mark.clear.some(([east, north, r]) => Math.hypot(x - at[0] - east, z - at[1] + north) < r),
     );
   const all: Survey = { radius, things: [], areas: [], lines: [] };
-  for (const { mark, at } of marks) {
-    const { middle, wide, deep, high } = modelOf(mark.name)!;
-    const [x, z] = [at[0] + middle[0], at[1] + middle[1]];
-    all.things.push({ id: `m${mark.name}`, kind: "mark", name: mark.name, x, z, turn: 0, wide, deep, high }); // prettier-ignore
-  }
+  for (const { mark, x, z, turn, wide, deep, high } of marks)
+    all.things.push({ id: `m${mark.name}`, kind: "mark", name: mark.name, x, z, turn, wide, deep, high }); // prettier-ignore
 
   const loaded = await Promise.all(
     tiles(radius).map(async ([x, y]) => {
@@ -376,7 +398,17 @@ export async function survey(
       return { x, y, heights, data: tile.ok ? await tile.arrayBuffer() : new ArrayBuffer(0) };
     }),
   );
-  const trees: Thing[] = [];
+  const [trees, lined]: [Thing[], Thing[]] = [[], []];
+  const planted = (tree: Tree): Thing => ({
+    id: `t${tree.x.toFixed(1)},${tree.z.toFixed(1)}`,
+    kind: "tree",
+    x: tree.x,
+    z: tree.z,
+    turn: (tree.turn * 180) / Math.PI,
+    palm: tree.palm,
+    ...treeSize(tree.size, tree.palm),
+  });
+  const grows = ({ x, z }: { x: number; z: number }) => Math.hypot(x, z) < radius - 4;
   for (const { x, y, heights, data } of loaded) {
     if (!data.byteLength) continue;
     const spot = (u: number, v: number) => inTile(x, y, u, v);
@@ -387,22 +419,23 @@ export async function survey(
     for (const line of lines) all.lines.push(line);
     await rest();
     signal.throwIfAborted();
-    for (const tree of plantTrees(data, spot, ([tx, tz]) => taken(tx, tz), readStreets(data, spot)))
-      if (Math.hypot(tree.x, tree.z) < radius - 4)
-        trees.push({
-          id: `t${tree.x.toFixed(1)},${tree.z.toFixed(1)}`,
-          kind: "tree",
-          x: tree.x,
-          z: tree.z,
-          turn: (tree.turn * 180) / Math.PI,
-          palm: tree.palm,
-          ...treeSize(tree.size, tree.palm),
-        });
+    const streets = readStreets(data, spot);
+    for (const tree of plantTrees(data, spot, ([tx, tz]) => taken(tx, tz), streets))
+      if (grows(tree)) trees.push(planted(tree));
+    for (const at of streets.avenue())
+      if (grows(at) && !taken(at.x, at.z))
+        lined.push(planted({ x: at.x, z: at.z, turn: at.x, size: 0.7 + luck(at.x, at.z) * 0.4, palm: false })); // prettier-ignore
     await rest();
     signal.throwIfAborted();
   }
-  const every = Math.max(1, trees.length / TREES);
-  for (let i = 0; Math.floor(i) < trees.length; i += every) all.things.push(trees[Math.floor(i)]!);
+  for (const [list, most] of [
+    [trees, TREES],
+    [lined, STREET_TREES],
+  ] as const) {
+    // prettier-ignore
+    const every = Math.max(1, list.length / most);
+    for (let i = 0; Math.floor(i) < list.length; i += every) all.things.push(list[Math.floor(i)]!);
+  }
   return all;
 }
 

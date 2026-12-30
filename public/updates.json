@@ -1,5 +1,41 @@
 [
   {
+    "version": "2.14.0",
+    "date": "2026-12-30",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "A finer Town Studio",
+      "titleKm": "ស្ទូឌីយោទីក្រុងកាន់តែស្អាត",
+      "image": "/assets/updates/town-finer.webp",
+      "link": "/town",
+      "linkLabel": "Open Town Studio",
+      "linkLabelKm": "បើកស្ទូឌីយោទីក្រុង",
+      "points": [
+        {
+          "type": "new",
+          "text": "Your town stands on a finished base with a soft shadow, by day, dusk and night.",
+          "km": "ទីក្រុងរបស់អ្នកឈរលើជើងទម្រដ៏ស្អាត មានស្រមោលទន់ ទាំងពេលថ្ងៃ ព្រលប់ និងយប់។"
+        },
+        {
+          "type": "new",
+          "text": "Paved yards, richer grass and water, trees along the big streets, shopfronts, glass towers and water tanks on the roofs.",
+          "km": "មានទីធ្លាក្រាលថ្ម ស្មៅ និងទឹកកាន់តែរស់រវើក ដើមឈើតាមផ្លូវធំ មុខហាង អគារកញ្ចក់ និងធុងទឹកលើដំបូល។"
+        },
+        {
+          "type": "fixed",
+          "text": "Buildings and landmarks at the edge no longer hang in the air.",
+          "km": "អគារ និងទីសម្គាល់នៅគែម លែងអណ្ដែតលើអាកាស។"
+        }
+      ]
+    },
+    "steps": []
+  },
+  {
     "version": "2.13.0",
     "date": "2026-12-30",
     "labels": {
