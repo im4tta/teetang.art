@@ -1,286 +1,16 @@
 /**
- * Well-known places as 3D models of our own. Where they stand, their outlines and
- * the way they face are from OpenStreetMap; heights are the published ones where there are any.
+ * Well-known places as 3D models of our own, made after photographs of them. Where they stand,
+ * their outlines and the way they face are from OpenStreetMap; heights are the published ones
+ * where there are any.
  */
-import { CAPITAL } from "./capital";
-import { prang, stupa, vihara, type Landmark } from "./khmer";
+import { angkorWat, bayon } from "./angkor";
+import { arc, centralMarket, peacePalace, postOffice, stadium, station } from "./city";
 import { independence } from "./independence";
-import { GLASS, khmerRoof, WINDOWS, type Kit } from "./kit";
-import { PROVINCES } from "./provinces";
-
-function watPhnom(kit: Kit) {
-  // The hill the city is named after.
-  const hill: [number, number][] = [
-    [50, 0],
-    [44, 4],
-    [34, 12],
-    [26, 17],
-    [22, 18],
-    [0, 18],
-  ];
-  kit.turned(hill, [9, 0, -4], "#6f9d58", 28);
-  for (let i = 0; i < 46; i++) {
-    const turn = i * 2.4;
-    const part = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
-    const out = 27 + part * 20;
-    // The stairs on the east side stay free.
-    if (Math.cos(turn) > 0.88) continue;
-    const y = 16 - ((out - 27) / 20) * 14;
-    const [x, z] = [9 + Math.cos(turn) * out, -4 - Math.sin(turn) * out];
-    kit.box([0.6, 4, 0.6], [x, y, z], "#6b5138");
-    kit.turned(
-      [
-        [0.1, 0],
-        [2.8, 1.4],
-        [3, 3.2],
-        [1.6, 5.4],
-        [0, 6],
-      ],
-      [x, y + 3, z],
-      part < 0.5 ? "#4f7f45" : "#5f9150",
-      7,
-    );
-  }
-  kit.inside([15, 18, -4], -5, () => {
-    vihara(kit, 26, 14);
-    kit.inside([-20, 0, 0], 0, () => stupa(kit, 8, 28, 0, "#ece9e0"));
-    // The stairs up from the east.
-    for (let i = 0; i < 12; i++)
-      kit.box([2.8, 1.5, 8], [16 + i * 2.5, -1.4 - i * 1.5, 0], i % 2 ? "#d8cfbd" : "#e6dece");
-  });
-}
-
-function centralMarket(kit: Kit) {
-  const wall = "#f0d48a";
-  const trim = "#fff3cf";
-  kit.inside([-7, 0, 0], 0, () => {
-    // Steps of the dome, each with a row of openings under it.
-    const steps: [number, number, number][] = [
-      [23, 0, 9],
-      [19.5, 9, 4],
-      [16.5, 13, 3.6],
-      [13, 16.6, 3.2],
-      [9, 19.8, 2.6],
-    ];
-    for (const [r, y, high] of steps) {
-      kit.turned(
-        [
-          [r, 0],
-          [r, high],
-        ],
-        [0, y, 0],
-        wall,
-        24,
-        WINDOWS,
-      );
-      kit.turned(
-        [
-          [r + 0.8, 0],
-          [r + 0.8, 0.7],
-          [0, 0.9],
-        ],
-        [0, y + high - 0.7, 0],
-        trim,
-        24,
-      );
-    }
-    kit.turned(
-      [
-        [6, 0],
-        [4.6, 1.8],
-        [1.4, 2.8],
-        [0.3, 3.2],
-        [0.05, 6],
-      ],
-      [0, 22.4, 0],
-      trim,
-      20,
-    );
-    for (const turn of [57, 147, 237, 327]) {
-      kit.inside([0, 0, 0], turn, () => {
-        kit.box([46, 6, 24], [41, 0, 0], wall, WINDOWS);
-        kit.box([46.6, 0.6, 25], [41, 6, 0], trim);
-        kit.box([45, 3.2, 15], [40, 6.6, 0], wall, WINDOWS);
-        kit.box([45.6, 0.5, 15.8], [40, 9.8, 0], trim);
-        kit.box([44, 2.2, 7], [39, 10.3, 0], wall, WINDOWS);
-        kit.box([44.6, 0.5, 7.8], [39, 12.5, 0], trim);
-        // The gate at the end.
-        kit.box([4, 11.5, 13], [63, 0, 0], wall);
-        kit.box([0.4, 7, 6], [65, 0, 0], "#6b5a34");
-        kit.box([4.6, 0.7, 14], [63, 11.5, 0], trim);
-      });
-    }
-  });
-}
-
-function vattanac(kit: Kit) {
-  kit.inside([-13, 0, -10], 8.6, () => {
-    kit.box([152, 20, 60], [0, 0, 0], "#7fa3b5", GLASS);
-    kit.box([150, 1, 58], [0, 20, 0], "#d6dde0");
-    kit.box([40, 62, 40], [-38, 21, 0], "#86aabd", GLASS);
-    kit.inside([50, 0, 2], 0, () => {
-      // The dragon's back: the west side swells, then bows over to the east.
-      const west = Array.from({ length: 19 }, (_, i): [number, number] => {
-        const t = i / 18;
-        return [-22 - Math.sin(t * Math.PI * 0.8) * 5 + t ** 4 * 26, 20 + t * 167];
-      });
-      kit.slab(
-        [[20, 20], [20, 128], [25, 134], [25, 158], [19, 166], ...west.reverse()],
-        40,
-        "#4d86a8",
-        GLASS,
-      );
-      kit.box([1, 150, 41], [20.2, 20, 0], "#cfe0e8");
-      for (const z of [-20.4, 20.4]) kit.box([1.2, 118, 1.2], [0, 20, z], "#dcebf2");
-    });
-  });
-}
-
-function canadia(kit: Kit) {
-  kit.inside([-9, 0, 5], 9.5, () => {
-    kit.box([75, 16, 62], [0, 0, 0], "#c9cfc9", WINDOWS);
-    kit.box([36, 92, 36], [0, 16, 0], "#5f8f86", GLASS);
-    for (const x of [-18, 18])
-      for (const z of [-18, 18]) kit.box([4, 94, 4], [x, 16, z], "#e9ece6");
-    kit.box([28, 7, 28], [0, 108, 0], "#5f8f86", GLASS);
-    kit.box([30, 1, 30], [0, 115, 0], "#e9ece6");
-    kit.cone(1, 12, [0, 116, 0], "#e9ece6");
-  });
-}
-
-function throneHall(kit: Kit) {
-  const gold = "#f0c04a";
-  kit.inside([-1, 0, 2], 32.4, () => {
-    kit.box([84, 2.4, 34], [0, 0, 0], "#e8dfcd");
-    kit.inside([0, 2.4, 0], 0, () => {
-      vihara(kit, 62, 22, { wall: 8, tiers: 4, main: "#e2a53a", edge: "#3f7f4f" });
-      kit.inside([0, 0, 0], 90, () => {
-        vihara(kit, 34, 18, { wall: 8, tiers: 3, main: "#e2a53a", edge: "#3f7f4f" });
-      });
-      prang(kit, 4, 20, 20, gold, 5);
-      // The white faces of Brahma, and the spire over them.
-      kit.box([3.4, 3.6, 3.4], [0, 36.5, 0], "#f8f4ea");
-      kit.cone(1.5, 16.5, [0, 40.1, 0], gold);
-      for (const x of [-20, 20]) kit.inside([x, 0, 0], 0, () => prang(kit, 2, 13, 19, gold, 4));
-    });
-  });
-}
-
-function silverPagoda(kit: Kit) {
-  kit.inside([0, 0, 0], 32, () => {
-    kit.box([50, 2, 32], [0, 0, 0], "#ece6da");
-    kit.inside([0, 2, 0], 0, () =>
-      vihara(kit, 44, 25, { wall: 9, tiers: 4, main: "#e2a53a", edge: "#3f7f4f" }),
-    );
-  });
-}
-
-function museum(kit: Kit) {
-  const roof = { main: "#b4532f", edge: "#8c3a22", tip: "#a8452b" };
-  const hall = (long: number, wide: number, wall: number, tiers: number) => {
-    kit.box([long * 0.96, wall, wide * 0.8], [0, 0, 0], "#b9553a", WINDOWS);
-    khmerRoof(kit, long, wide, wall, { tiers, ...roof });
-  };
-  // Three halls round the garden, and the long front that faces the river.
-  kit.inside([-36, 0, 11], 23.3, () => {
-    kit.box([34, 0.3, 28], [0, 0, 0], "#7fae66");
-    kit.inside([0, 0, -22], 0, () => hall(56, 13, 6, 2));
-    kit.inside([0, 0, 22], 0, () => hall(56, 13, 6, 2));
-    kit.inside([-22, 0, 0], 90, () => hall(56, 13, 6, 2));
-  });
-  kit.inside([-2, 0, -8], 113.3, () => {
-    hall(84, 17, 7, 3);
-    kit.inside([0, 0, 0], 90, () => hall(30, 17, 9, 3));
-    prang(kit, 2.4, 14, 20, "#a8452b", 5);
-  });
-}
-
-function stadium(kit: Kit) {
-  const [cx, cz] = [-10, 5];
-  const rows = 9;
-  const spots = 40;
-  const point = (row: number, i: number): [number, number] => {
-    // All round but for the west, where the hall is.
-    const turn = ((-140 + (280 * i) / spots) * Math.PI) / 180;
-    const out = row / rows;
-    return [cx + Math.cos(turn) * (64 + out * 31), cz - Math.sin(turn) * (102 + out * 33)];
-  };
-  for (let i = 0; i < spots; i++) {
-    for (let row = 0; row < rows; row++) {
-      const y = 1 + row * 1.5;
-      const ring = [point(row, i), point(row, i + 1), point(row + 1, i + 1), point(row + 1, i)];
-      const [a, b, c, d] = ring.map(([x, z]): [number, number, number] => [x, y, z]);
-      kit.quad(a!, b!, c!, d!, row % 2 ? "#d8d3c6" : "#c9c2b2");
-      kit.quad([a![0], y - 1.5, a![2]], [b![0], y - 1.5, b![2]], b!, a!, "#b3ab9a");
-      if (row === rows - 1) kit.quad([d![0], 0, d![2]], [c![0], 0, c![2]], c!, d!, "#c4bba8");
-    }
-  }
-  const pitch = Array.from({ length: 28 }, (_, i): [number, number, number] => {
-    const turn = (i / 28) * Math.PI * 2;
-    return [cx + Math.cos(turn) * 58, 0.2, cz + Math.sin(turn) * 96];
-  });
-  pitch.forEach((p, i) => kit.triangle([[cx, 0.2, cz], p, pitch[(i + 1) % 28]!], "#b5603f"));
-  kit.box([68, 0.2, 105], [cx, 0.2, cz], "#6faa55");
-  for (const [x, z] of [
-    [84, 92],
-    [84, -82],
-    [-52, 128],
-    [-52, -118],
-  ] as const) {
-    kit.box([1.4, 44, 1.4], [x, 0, z], "#aeb4ba");
-    kit.box([7, 5, 1], [x, 44, z], "#f5f3e2");
-  }
-  // The indoor hall: four roofs that spread from four columns, with light between them.
-  kit.inside([-125, 0, 11], 1, () => {
-    kit.box([98, 3, 98], [0, 0, 0], "#cfc7b6");
-    kit.box([72, 11, 72], [0, 3, 0], "#a9a18f", WINDOWS);
-    for (const x of [-19, 19])
-      for (const z of [-19, 19])
-        kit.turned(
-          [
-            [2.5, 0],
-            [18, 5],
-            [18, 7],
-            [0, 7],
-          ],
-          [x, 14, z],
-          "#e2dccd",
-          4,
-        );
-  });
-}
-
-function angkorWat(kit: Kit) {
-  const stone = "#a39a86";
-  const roof = "#8b8371";
-  const gallery = (wide: number, deep: number, y: number, high: number) => {
-    for (const side of [-1, 1]) {
-      kit.box([wide, high, 6], [0, y, (side * deep) / 2], stone, WINDOWS);
-      kit.box([wide, 1.6, 4], [0, y + high, (side * deep) / 2], roof);
-      kit.box([6, high, deep], [(side * wide) / 2, y, 0], stone, WINDOWS);
-      kit.box([4, 1.6, deep], [(side * wide) / 2, y + high, 0], roof);
-    }
-  };
-  kit.inside([12, 0, 4], 0, () => {
-    kit.box([200, 3, 170], [0, 0, 0], "#b4a995");
-    gallery(190, 160, 3, 5);
-  });
-  kit.inside([18, 0, 4], 0, () => {
-    kit.box([122, 8, 106], [0, 0, 0], "#aa9f8b");
-    gallery(110, 94, 8, 5);
-    for (const x of [-55, 55])
-      for (const z of [-47, 47]) kit.inside([x, 0, z], 0, () => prang(kit, 5, 14, 12, stone, 4));
-  });
-  kit.inside([26, 0, 6], 0, () => {
-    for (let i = 0; i < 4; i++) kit.box([72 - i * 4, 4, 72 - i * 4], [0, 8 + i * 3.8, 0], stone);
-    gallery(52, 52, 23, 4);
-    for (const x of [-26, 26])
-      for (const z of [-26, 26]) kit.inside([x, 0, z], 0, () => prang(kit, 6, 24, 24, stone, 6));
-    kit.box([48, 5, 8], [0, 23, 0], stone);
-    kit.box([8, 5, 48], [0, 23, 0], stone);
-    prang(kit, 8.5, 41, 24, stone, 7);
-  });
-}
+import type { Landmark } from "./khmer";
+import { friendship, shakyamuni, sihanouk, winWin } from "./memorials";
+import { museum, ounalom, silverPagoda, throneHall, watPhnom } from "./palace";
+import { crab, durian, goldenLions, taDambong } from "./statues";
+import { canadia, naga2, nagaWorld, sorya, theBridge, vattanac } from "./towers";
 
 export const LANDMARKS: Landmark[] = [
   {
@@ -303,7 +33,13 @@ export const LANDMARKS: Landmark[] = [
     name: "Central Market",
     lon: 104.92108,
     lat: 11.569586,
-    clear: [[-7, 0, 25]],
+    clear: [
+      [-7, 0, 25],
+      [-17, 51, 16],
+      [44, 10, 20],
+      [3, -51, 16],
+      [-58, -10, 20],
+    ],
     floodlit: true,
     build: centralMarket,
   },
@@ -355,7 +91,147 @@ export const LANDMARKS: Landmark[] = [
     ],
     build: stadium,
   },
-  { name: "Angkor Wat", lon: 103.8667, lat: 13.4125, clear: [[12, -4, 45]], build: angkorWat },
-  ...CAPITAL,
-  ...PROVINCES,
+  {
+    name: "Angkor Wat",
+    lon: 103.8667,
+    lat: 13.4125,
+    clear: [
+      [12, -4, 125],
+      [-131, -4, 12],
+    ],
+    build: angkorWat,
+  },
+  {
+    name: "Norodom Sihanouk Memorial",
+    lon: 104.93004,
+    lat: 11.55649,
+    clear: [[-4.5, 1.5, 6]],
+    floodlit: true,
+    build: sihanouk,
+  },
+  {
+    name: "Phnom Penh Railway Station",
+    lon: 104.9163,
+    lat: 11.5725,
+    clear: [[66, 3, 16]],
+    floodlit: true,
+    build: station,
+  },
+  {
+    name: "Central Post Office",
+    lon: 104.925646,
+    lat: 11.575209,
+    clear: [[-13, 9, 15]],
+    floodlit: true,
+    build: postOffice,
+  },
+  {
+    name: "Wat Ounalom",
+    lon: 104.929637,
+    lat: 11.567946,
+    clear: [[24, 8, 10]],
+    floodlit: true,
+    build: ounalom,
+  },
+  {
+    name: "Cambodia-Vietnam Friendship Monument",
+    lon: 104.93277,
+    lat: 11.558702,
+    clear: [[0, 0, 6]],
+    floodlit: true,
+    build: friendship,
+  },
+  {
+    name: "NagaWorld",
+    lon: 104.9369,
+    lat: 11.555801,
+    clear: [[2, -30, 40]],
+    floodlit: true,
+    build: nagaWorld,
+  },
+  {
+    name: "NagaWorld 2",
+    lon: 104.934669,
+    lat: 11.555916,
+    clear: [
+      [-6, -20, 22],
+      [18, -37, 12],
+    ],
+    build: naga2,
+  },
+  {
+    name: "Arc de Triomphe, Koh Pich",
+    lon: 104.940333,
+    lat: 11.544753,
+    // The second is a sliver that the map has inside the arch's own base.
+    clear: [
+      [0, 2, 20],
+      [-8, -21, 8],
+    ],
+    floodlit: true,
+    build: arc,
+  },
+  { name: "Sorya Mall", lon: 104.920898, lat: 11.567515, clear: [[6, 38, 24]], build: sorya },
+  { name: "The Bridge", lon: 104.936144, lat: 11.552101, clear: [[26, -16, 24]], build: theBridge },
+  {
+    name: "Peace Palace",
+    lon: 104.914911,
+    lat: 11.570432,
+    clear: [[0, 3, 25]],
+    floodlit: true,
+    build: peacePalace,
+  },
+  {
+    name: "Preah Shakyamuni Stupa",
+    lon: 104.917599,
+    lat: 11.57266,
+    clear: [[0, 0, 6]],
+    floodlit: true,
+    build: shakyamuni,
+  },
+  {
+    name: "Win-Win Memorial",
+    lon: 104.885257,
+    lat: 11.678646,
+    clear: [[0, 0, 50]],
+    floodlit: true,
+    build: winWin,
+  },
+  {
+    name: "Bayon",
+    lon: 103.859366,
+    lat: 13.4412,
+    clear: [
+      [-50, 2, 62],
+      [74, 6, 25],
+      [0, -34, 6],
+      [-3, 48, 6],
+    ],
+    build: bayon,
+  },
+  {
+    name: "Golden Lions",
+    lon: 103.523644,
+    lat: 10.610637,
+    clear: [],
+    floodlit: true,
+    build: goldenLions,
+  },
+  {
+    name: "Kampot Durian",
+    lon: 104.181515,
+    lat: 10.610601,
+    clear: [],
+    floodlit: true,
+    build: durian,
+  },
+  { name: "Kep Crab", lon: 104.29935, lat: 10.476429, clear: [], floodlit: true, build: crab },
+  {
+    name: "Lok Ta Dambong",
+    lon: 103.208501,
+    lat: 13.090639,
+    clear: [],
+    floodlit: true,
+    build: taDambong,
+  },
 ];

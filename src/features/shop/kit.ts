@@ -48,6 +48,8 @@ export class Kit {
   private faces: number[] = [];
   private frame = new Matrix4();
   private paints = new Map<string, Color>();
+  /** Which way a corner of something round looks, where that is not straight out of its face. */
+  private bends = new Map<number, Three>();
 
   /** Corners so far, to know which part of the mesh is whose. */
   get corners() {
@@ -105,6 +107,25 @@ export class Kit {
         marks,
       );
     }
+    loose.dispose();
+    geometry.dispose();
+  }
+
+  /** Like `shape`, but its faces run into each other: for bodies and whatever else is round. */
+  round(geometry: BufferGeometry, colour: string) {
+    const loose = geometry.index ? geometry.toNonIndexed() : geometry;
+    const [at, looks] = [loose.getAttribute("position"), loose.getAttribute("normal")];
+    const way = new Vector3();
+    for (let i = 0; i < at.count; i++)
+      this.bends.set(
+        this.corners + i,
+        way.fromBufferAttribute(looks, i).transformDirection(this.frame).toArray() as Three,
+      );
+    for (let i = 0; i < at.count; i += 3)
+      this.triangle(
+        [0, 1, 2].map((k) => [at.getX(i + k), at.getY(i + k), at.getZ(i + k)]),
+        colour,
+      );
     loose.dispose();
     geometry.dispose();
   }
@@ -188,42 +209,10 @@ export class Kit {
     geometry.setAttribute("color", new Float32BufferAttribute(this.colours, 3));
     geometry.setAttribute("face", new Float32BufferAttribute(this.faces, 3));
     geometry.computeVertexNormals();
+    const looks = geometry.getAttribute("normal");
+    for (const [corner, way] of this.bends) looks.setXYZ(corner, ...way);
     return geometry;
   }
-}
-
-/** How steep it is, for its width. */
-const RISE = 0.5;
-
-/** The roof of a Khmer hall along x: gables over gables, with their curled tips. */
-export function khmerRoof(
-  kit: Kit,
-  long: number,
-  wide: number,
-  y: number,
-  { tiers = 3, main = "#d98a2b", edge = "#2f7a4d", tip = "#f0c04a" } = {},
-) {
-  for (let i = 0; i < tiers; i++) {
-    const length = long * (1 - i * 0.17);
-    const half = (wide / 2) * (1 - i * 0.1);
-    const high = wide * RISE;
-    const lift = y + i * wide * 0.075;
-    const gable = (grow: number): Flat[] => [
-      [-half * grow, lift],
-      [-half * 0.55 * grow, lift + high * 0.3 * grow],
-      [0, lift + high * grow],
-      [half * 0.55 * grow, lift + high * 0.3 * grow],
-      [half * grow, lift],
-    ];
-    kit.inside([0, 0, 0], 90, () => kit.slab(gable(1), length, main));
-    for (const end of [-1, 1]) {
-      const x = (end * length) / 2;
-      kit.inside([x, 0, 0], 90, () => kit.slab(gable(1.05), 0.7, edge));
-      kit.inside([x + end * 0.36, 0, 0], 90, () => kit.slab(gable(0.8), 0.2, tip));
-      kit.cone(0.3, wide * 0.22, [x, lift + high, 0], tip, 5);
-    }
-  }
-  return y + (tiers - 1) * wide * 0.075 + wide * RISE;
 }
 
 /**
