@@ -1,5 +1,41 @@
 [
   {
+    "version": "2.13.0",
+    "date": "2026-12-30",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "Landmarks remodelled from photos",
+      "titleKm": "ទីសម្គាល់ធ្វើឡើងវិញតាមរូបថត",
+      "image": "/assets/updates/landmarks.webp",
+      "link": "/town",
+      "linkLabel": "Open Town Studio",
+      "linkLabelKm": "បើកស្ទូឌីយោទីក្រុង",
+      "points": [
+        {
+          "type": "new",
+          "text": "All 28 landmarks in 3D now follow real photos, from the Royal Palace and Wat Phnom to Angkor Wat, Bayon and the Kep crab.",
+          "km": "ទីសម្គាល់ទាំង 28 ជា 3D ឥឡូវធ្វើតាមរូបថតពិត ចាប់ពីព្រះបរមរាជវាំង និងវត្តភ្នំ រហូតដល់អង្គរវត្ត បាយ័ន និងក្ដាមកែប។"
+        },
+        {
+          "type": "new",
+          "text": "See them on the way to your shop and in Town Studio.",
+          "km": "មើលវានៅតាមផ្លូវទៅហាងរបស់អ្នក និងក្នុងស្ទូឌីយោទីក្រុង។"
+        },
+        {
+          "type": "fixed",
+          "text": "Plain blocks no longer stand inside Central Market, Angkor Wat, Bayon and the arch on Koh Pich.",
+          "km": "លែងមានប្លុកធម្មតាឈរនៅក្នុងផ្សារធំថ្មី អង្គរវត្ត បាយ័ន និងក្លោងទ្វារនៅកោះពេជ្រ។"
+        }
+      ]
+    },
+    "steps": []
+  },
+  {
     "version": "2.12.0",
     "date": "2026-12-29",
     "labels": {

@@ -2,28 +2,16 @@
  * The Independence Monument, after photographs of it from the street: four stepped corner
  * piers, five storeys that close like a lotus, and a hundred nagas at their edges.
  */
+import { CORNER, PLAN, rings, type Flat, type Paint } from "./khmer";
 import { PLAIN, type Kit, type Three } from "./kit";
-
-type Flat = [x: number, y: number];
 
 const STONE = "#ad6f5e";
 const LIT = "#c4806d";
 const DEEP = "#7b4b42";
 const INNER = "#b3a9a0";
 const STAIR = "#b9aa9e";
+const PAINT: Paint = { main: STONE, lit: LIT, deep: DEEP };
 
-/** Half as wide as it is at 1; the corners go back in three steps. */
-const CORNER: Flat[] = [
-  [1, 0.52],
-  [0.9, 0.52],
-  [0.9, 0.7],
-  [0.8, 0.7],
-  [0.8, 0.8],
-  [0.7, 0.8],
-  [0.7, 0.9],
-  [0.52, 0.9],
-  [0.52, 1],
-];
 /** Where the five nagas of a corner stand, and the way each one looks, in degrees. */
 const NAGAS: [x: number, z: number, looks: number][] = [
   [0.97, 0.5, 0],
@@ -32,38 +20,6 @@ const NAGAS: [x: number, z: number, looks: number][] = [
   [0.67, 0.87, 72],
   [0.5, 0.97, 90],
 ];
-
-/** All the way round, a quarter at a time. */
-const PLAN = [0, 1, 2, 3].flatMap((quarter) =>
-  CORNER.map(([x, z]): Flat => {
-    const [cos, sin] = [
-      [1, 0],
-      [0, 1],
-      [-1, 0],
-      [0, -1],
-    ][quarter] as Flat;
-    return [x * cos - z * sin, x * sin + z * cos];
-  }),
-);
-
-/** Rings of the plan, one over the other: half widths and heights. */
-function rings(kit: Kit, plan: Flat[], profile: Flat[], closed = true) {
-  for (let i = 1; i < profile.length; i++) {
-    const [[r, y], [s, h]] = [profile[i - 1]!, profile[i]!];
-    // What hangs over is in its own shade, and what looks up is in the light.
-    const colour = s > r + 0.05 ? DEEP : h - y < 0.12 ? LIT : STONE;
-    plan.forEach(([x, z], k) => {
-      const [u, w] = plan[(k + 1) % plan.length]!;
-      kit.quad([x * r, y, z * r], [u * r, y, w * r], [u * s, h, w * s], [x * s, h, z * s], colour);
-    });
-  }
-  if (!closed) return;
-  const [r, y] = profile[profile.length - 1]!;
-  plan.forEach(([x, z], k) => {
-    const [u, w] = plan[(k + 1) % plan.length]!;
-    kit.triangle([[0, y, 0], [x * r, y, z * r], [u * r, y, w * r]], LIT); // prettier-ignore
-  });
-}
 
 /** A hood of heads like a leaf, on a neck that leans out. */
 function naga(kit: Kit, [x, y, z]: Three, looks: number, high: number) {
@@ -133,15 +89,20 @@ export function independence(kit: Kit) {
       [10.6, 1.2, 1.2],
       [8.4, 2.4, 1.2],
     ] as const) {
-      rings(kit, PLAN, [
-        [half, y],
-        [half, y + 0.25],
-        [half - 0.3, y + 0.35],
-        [half - 0.3, y + high - 0.3],
-        [half, y + high - 0.2],
-        [half, y + high],
-        [half - 0.1, y + high + 0.01],
-      ]);
+      rings(
+        kit,
+        PLAN,
+        [
+          [half, y],
+          [half, y + 0.25],
+          [half - 0.3, y + 0.35],
+          [half - 0.3, y + high - 0.3],
+          [half, y + high - 0.2],
+          [half, y + high],
+          [half - 0.1, y + high + 0.01],
+        ],
+        PAINT,
+      );
     }
     stairs(kit);
 
@@ -201,7 +162,7 @@ export function independence(kit: Kit) {
       [7.25, 18.25],
       [6.9, 18.28],
     ];
-    rings(kit, PLAN, body);
+    rings(kit, PLAN, body, PAINT);
     // The ceiling under it.
     PLAN.forEach(([x, z], k) => {
       const [u, w] = PLAN[(k + 1) % PLAN.length]!;
@@ -218,7 +179,7 @@ export function independence(kit: Kit) {
     ];
     edges.forEach(([edge, y, wall, high], i) => {
       const next = edges[i + 1];
-      if (next) rings(kit, PLAN, storey(wall, next[0], y, next[1]));
+      if (next) rings(kit, PLAN, storey(wall, next[0], y, next[1]), PAINT);
       for (let quarter = 0; quarter < 4; quarter++)
         kit.inside([0, y, 0], quarter * 90, () => {
           for (const [x, z, looks] of NAGAS)

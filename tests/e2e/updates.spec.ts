@@ -29,8 +29,8 @@ test.describe("what's new", () => {
     const releases = page.locator("#whats-new .home-whats-new__release");
     await expect(releases).toHaveCount(2);
     for (const [k, version, link, points] of [
-      [0, "2.12.0", "/town", 6],
-      [1, "2.11.0", "/town", 4],
+      [0, "2.13.0", "/town", 3],
+      [1, "2.12.0", "/town", 6],
     ] as const) {
       const release = releases.nth(k);
       await expect(release).toHaveAttribute("data-version", version);
