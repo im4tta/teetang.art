@@ -1,6 +1,6 @@
 /** Builds each thing of a town out of simple shapes. */
 import { ShapeUtils, Vector2, type BufferGeometry } from "three";
-import { Kit, LAMP, PLAIN, TILED, WINDOWS, type Three } from "@/features/shop/kit";
+import { GLASS, HOUSE, Kit, LAMP, PLAIN, TILED, WINDOWS, type Three } from "@/features/shop/kit";
 import { LANDMARKS } from "@/features/shop/landmarks";
 import { broadTree, sugarPalm } from "@/features/shop/trees";
 import type { Flat, Shape, Style, Thing } from "./plan";
@@ -9,8 +9,9 @@ const WALLS = ["#f4ecdb", "#f5e2b8", "#eccfb8", "#dbe7d9", "#d6e2ea", "#ebe8e3",
 const TOWERS = ["#c3d2e0", "#d6dee6", "#adc1d4", "#e4e2dc", "#b9cbd6"];
 const HALL = "#e2dfd6";
 const TILES = ["#c4603a", "#b9532f", "#cf7a48", "#5f8dab", "#5c9a76"];
-const ROOF = "#d3cfc5";
-const GARDEN = "#9cc873";
+const ROOFS = ["#cdc8bc", "#bdbab2", "#d6cfc0", "#b3afa8", "#c9b9a6"];
+const GARDEN = "#8fb56c";
+const STEEL = "#dfe4e8";
 const CONCRETE = "#cfc9bc";
 const ASPHALT = "#5b5e64";
 
@@ -47,7 +48,11 @@ export function paints(thing: Thing) {
     wall: thing.wall ?? (hall ? HALL : pick(tower ? TOWERS : WALLS, luck(thing, 1))),
     roof:
       thing.roof ??
-      (pitched ? pick(TILES, luck(thing, 2)) : tower && luck(thing, 4) < 0.4 ? GARDEN : ROOF),
+      (pitched
+        ? pick(TILES, luck(thing, 2))
+        : tower && luck(thing, 4) < 0.3
+          ? GARDEN
+          : pick(ROOFS, luck(thing, 5))),
   };
 }
 
@@ -59,6 +64,8 @@ function building(kit: Kit, thing: Thing, size: { wide: number; deep: number }) 
     box(wide, deep),
   ];
   const { pitched, wall, roof } = paints(thing);
+  // Shops and shutters below, or a tower all of glass.
+  const front = high > 26 ? (luck(thing, 6) < 0.45 ? GLASS : WINDOWS) : HOUSE;
   for (const ring of rings)
     ring.forEach((a, i) => {
       const b = ring[(i + 1) % ring.length]!;
@@ -66,7 +73,7 @@ function building(kit: Kit, thing: Thing, size: { wide: number; deep: number }) 
       if (long < 0.05) return;
       // Whole windows only, and none on a wall too short for one.
       const count = Math.round(long / 3.2);
-      kit.quad([a[0], base, a[1]], [b[0], base, b[1]], [b[0], high, b[1]], [a[0], high, a[1]], wall, count ? WINDOWS : PLAIN, [[0, base], [count * 3.2, base], [count * 3.2, high], [0, high]]); // prettier-ignore
+      kit.quad([a[0], base, a[1]], [b[0], base, b[1]], [b[0], high, b[1]], [a[0], high, a[1]], wall, count ? front : PLAIN, [[0, base], [count * 3.2, base], [count * 3.2, high], [0, high]]); // prettier-ignore
     });
   if (pitched) {
     // Along the longer side, sloping on all four.
@@ -93,14 +100,38 @@ function building(kit: Kit, thing: Thing, size: { wide: number; deep: number }) 
   }
   const flat = rings.map((ring) => ring.map(([x, z]) => new Vector2(x, z)));
   const points = flat.flat();
-  for (const corners of ShapeUtils.triangulateShape(flat[0]!, flat.slice(1)))
+  // The walls go on a little above a flat roof.
+  const top = high - base > 5 ? high - 0.9 : high;
+  const spots: { x: number; z: number; room: number }[] = [];
+  for (const corners of ShapeUtils.triangulateShape(flat[0]!, flat.slice(1))) {
+    const [a, b, c] = corners.map((n) => points[n]!) as [Vector2, Vector2, Vector2];
     kit.triangle(
-      corners.map((n): Three => [points[n]!.x, high, points[n]!.y]),
+      [a, b, c].map(({ x, y }): Three => [x, top, y]),
       roof,
     );
-  // The room of the lift and the water tank.
-  if (high > 26 && Math.min(wide, deep) > 14)
-    kit.box([wide * 0.3, 3.4, deep * 0.3], [0, high, 0], wall);
+    const sides = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)];
+    // As far as the nearest side of the triangle.
+    const room = Math.abs(ShapeUtils.area([a, b, c]) * 2) / (sides[0]! + sides[1]! + sides[2]!);
+    const at = (p: "x" | "y") =>
+      (a[p] * sides[1]! + b[p] * sides[2]! + c[p] * sides[0]!) /
+      (sides[0]! + sides[1]! + sides[2]!);
+    spots.push({ x: at("x"), z: at("y"), room });
+  }
+  if (top === high) return;
+  // The room of the stairs or lift on the roof, water tanks, and the cooling of a hall.
+  spots.sort((a, b) => b.room - a.room);
+  spots.slice(0, 5).forEach(({ x, z, room }, i) => {
+    if (room < 1.7) return;
+    const size = Math.min(room * 1.1, high > 26 ? 9 : 4);
+    if (!i) return kit.box([size, high > 26 ? 4.2 : 3, size], [x, top, z], wall);
+    if (high <= 26 && wide * deep < 900 && luck(thing, 6 + i) < 0.7) {
+      const r = Math.min(1.1, room * 0.5);
+      kit.box([r * 1.6, 1, r * 1.6], [x, top, z], "#8b8f94");
+      return kit.turned([[0, 2.6], [r * 0.8, 2.4], [r, 2], [r, 0]], [x, top + 1, z], STEEL, 8); // prettier-ignore
+    }
+    for (const side of [-1, 1])
+      kit.box([size * 0.8, 1.5, size * 0.4], [x, top, z + side * size * 0.35], STEEL);
+  });
 }
 
 /** Metres above the ground along a bridge: up a ramp, level, and down again. */

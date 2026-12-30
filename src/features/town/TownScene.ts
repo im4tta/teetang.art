@@ -270,6 +270,8 @@ export class TownScene {
     this.look.night.value = night;
     this.look.top.value.set(sky[0]);
     this.look.low.value.set(sky[2]);
+    this.land?.colour.value.set(sky[1]).lerp(this.look.low.value, 0.6);
+    this.land?.sun.value.copy(towards);
     this.sky = sky;
     this.renderer.shadowMap.needsUpdate = true;
     this.draw();

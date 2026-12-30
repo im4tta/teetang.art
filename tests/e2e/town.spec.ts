@@ -12,6 +12,7 @@ import {
 } from "../../src/features/town/plan";
 import { keyOf, pack, unpack } from "../../src/features/town/parcel";
 import { PROJECTS, workOf } from "../../src/features/town/projects";
+import { survey } from "../../src/features/town/survey";
 import { auditTouchSizes, expect, test } from "./fixtures";
 import { serveBuilding } from "./vectorTiles";
 
@@ -62,6 +63,30 @@ test("an address holds the place, the size and the name", () => {
   expect(readTown(townQuery(town!))).toEqual(town);
   for (const wrong of ["", "?c=abc", "?c=95,10&r=500", "?c=11.5"])
     expect(readTown(wrong)).toBeNull();
+});
+
+test("whatever is at the edge stands on the ground whole", async () => {
+  const real = globalThis.fetch;
+  // A map with nothing on it but the landmarks.
+  globalThis.fetch = (address) =>
+    Promise.resolve(
+      String(address).endsWith("/planet")
+        ? Response.json({ tiles: ["https://map.test/{z}/{x}/{y}"] })
+        : new Response(null, { status: 404 }),
+    );
+  try {
+    const { signal } = new AbortController();
+    const { radius, things } = await survey({ lat: 11.5552, lon: 104.933 }, 500, "en", signal);
+    expect(things.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["The Bridge", "NagaWorld", "NagaWorld 2"]),
+    );
+    for (const thing of things)
+      for (const x of [-0.5, 0.5])
+        for (const z of [-0.5, 0.5])
+          expect(Math.hypot(...outward(thing, [thing.wide * x, thing.deep * z]))).toBeLessThan(radius); // prettier-ignore
+  } finally {
+    globalThis.fetch = real;
+  }
 });
 
 test("changes stay in bounds, and lie over what the map says", () => {
