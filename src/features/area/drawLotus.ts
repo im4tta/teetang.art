@@ -232,7 +232,7 @@ export function drawLotus(ctx: Context, picture: Picture, project: Project): Gri
         ctx.font = `700 ${px}px ${SANS}`;
         const gap = px * 1.14;
         const small = Math.min(16, px * 0.86);
-        const top = -((lines.length - 1) * gap + small * 1.3) / 2;
+        const top = -((lines.length - 1) * gap + (place.far ? small * 1.3 : 0)) / 2;
         lines.forEach((line, row) => ctx.fillText(line, 0, top + row * gap));
         ctx.font = `500 ${small}px ${SANS}`;
         ctx.fillStyle = "#b01f5b";

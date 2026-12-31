@@ -226,9 +226,20 @@
     height: calc(100dvh - 65px);
   }
 
+  /* The page is as high as the screen here, so a long form scrolls by itself. */
+  .shop-main {
+    min-height: 0;
+  }
+
   .shop-panel {
     width: 380px;
     box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .shop-panel > * {
+    flex-shrink: 0;
   }
 }
 

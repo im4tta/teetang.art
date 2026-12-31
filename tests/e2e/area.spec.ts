@@ -134,6 +134,60 @@ test.describe("area map", () => {
     });
   }
 
+  test("kinds of places and parts of the map can be hidden, and stay so in the link", async ({
+    page,
+  }) => {
+    await open(page);
+    const parts = page.getByRole("group", { name: "Show and hide" });
+    const button = (name: string) => parts.getByRole("button", { name, exact: true });
+    await expect(button("Malls")).toHaveAttribute("aria-pressed", "true");
+    for (const name of ["Malls", "Distance rings", "Street names", "Houses"]) {
+      const before = await picture(page);
+      await button(name).click();
+      await expect(button(name)).toHaveAttribute("aria-pressed", "false");
+      // Houses are part of the ground, which is a canvas of its own.
+      if (name !== "Houses") await expect.poll(() => picture(page)).not.toBe(before);
+    }
+    await expect(page.getByRole("checkbox", { name: "Central Mall" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Main places (1)" })).toBeVisible();
+    await expect(page).toHaveURL(/hide=mall%2Crings%2Cstreets%2Cbuildings/);
+
+    await page.reload();
+    await expect(button("Malls")).toHaveAttribute("aria-pressed", "false");
+    await button("Malls").click();
+    await expect(page.getByRole("checkbox", { name: "Central Mall" })).toBeChecked();
+    await expect(page).toHaveURL(/hide=rings%2Cstreets%2Cbuildings/);
+  });
+
+  test("a kind that is off by itself is shown at a tap", async ({ page }) => {
+    await serveCity(page, [
+      place("Vue Test Hotel", "hotel", 2048, 2060),
+      place("Other Hotel", "hotel", 2900, 2500),
+    ]);
+    await open(page);
+    const hotels = page.getByRole("button", { name: "Hotels", exact: true });
+    await expect(hotels).toHaveAttribute("aria-pressed", "false");
+    await hotels.click();
+    await expect(hotels).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("checkbox", { name: "Other Hotel" })).toBeChecked();
+  });
+
+  for (const path of ["/area", "/shop"]) {
+    test(`the menu of ${path} scrolls to its end beside the map on a computer`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1000, height: 560 });
+      await page.goto(path);
+      const panel = page.locator(".shop-panel");
+      await expect(panel).toBeVisible();
+      await panel.hover({ position: { x: 190, y: 20 } });
+      await page.mouse.wheel(0, 20_000);
+      const past = () =>
+        panel.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom - innerHeight);
+      await expect.poll(past).toBeLessThanOrEqual(0);
+    });
+  }
+
   test("a code for directions can be left out, and stays out in the link", async ({ page }) => {
     await open(page, "krama");
     const box = page.getByRole("checkbox", { name: "QR code for directions" });

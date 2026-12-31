@@ -21,14 +21,14 @@ import {
   type Box,
   type Context,
 } from "./pen";
-import type { Edit, Look } from "./areaLink";
+import type { Edit, Look, Part } from "./areaLink";
 import type { Kind } from "./mainPlaces";
 
 export interface ShownPlace {
   id: string;
   name: string;
   kind: Kind;
-  /** How far it is, in words. */
+  /** How far it is, in words; empty when it is not to be said. */
   far: string;
   metres: number;
   lat: number;
@@ -56,6 +56,8 @@ export interface Picture {
   script: string;
   banner: string;
   look: Look;
+  /** Parts of the ground that are left out. */
+  hide: readonly Part[];
   groupText: (group: Group) => string;
   /** The picture of a QR code, and what it is for. */
   code: string;

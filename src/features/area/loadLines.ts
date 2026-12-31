@@ -11,6 +11,7 @@ type Spot = NamedLine["spots"][number];
 export interface FoundLine {
   names: { en: string; km: string };
   kind: NamedLine["kind"];
+  bridge: boolean;
   spots: Spot[];
 }
 
@@ -69,6 +70,7 @@ export async function loadLines(
         const line = found.get(en) ?? {
           names: { en, km: short(String(p["name:km"] || p["name:nonlatin"] || en)) },
           kind,
+          bridge: BRIDGE.test(en),
           spots: [],
           length: 0,
         };
@@ -100,12 +102,12 @@ export async function loadLines(
   }
   const off = ({ lat, lon }: Spot) => metresApart(lat, lon, center.lat, center.lon);
   const lines = [...found.values()].sort((a, b) => b.length - a.length);
-  const isBridge = (line: FoundLine) => BRIDGE.test(line.names.en);
+  const isBridge = ({ bridge }: FoundLine) => bridge;
   return [
     ...lines.filter(({ kind }) => kind === "water").slice(0, 3),
     ...lines.filter(isBridge).slice(0, 4),
     ...lines.filter((line) => line.kind === "road" && !isBridge(line)).slice(0, 9),
-  ].map(({ names, kind, spots }) => {
+  ].map(({ names, kind, bridge, spots }) => {
     const kept: Spot[] = [];
     for (const spot of spots.sort((a, b) => off(a) - off(b))) {
       if (kept.length >= MOST_SPOTS) break;
@@ -113,6 +115,6 @@ export async function loadLines(
         kept.push(spot);
       }
     }
-    return { names, kind, spots: kept };
+    return { names, kind, bridge, spots: kept };
   });
 }

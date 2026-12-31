@@ -1,7 +1,7 @@
 /** The ground of the area map: land, bright water and pale streets. */
 import type maplibregl from "maplibre-gl";
 import type { StyleSpecification } from "maplibre-gl";
-import type { Look } from "./areaLink";
+import type { Look, Part } from "./areaLink";
 
 const COLORS = {
   lotus: {
@@ -65,7 +65,18 @@ export const TILES = "https://tiles.openfreemap.org/planet";
 export const BIG = ["motorway", "trunk", "primary", "secondary"];
 const SMALL = ["tertiary", "minor"];
 
-export const groundStyle = (look: Look) => styleOf(COLORS[look], look === "light");
+/** The layers that go when a part of the map is left out. */
+const LAYERS: Partial<Record<Part, string[]>> = {
+  roads: ["small", "big", "glow"],
+  buildings: ["building"],
+  green: ["green"],
+};
+
+export function groundStyle(look: Look, hide: readonly Part[] = []): StyleSpecification {
+  const style = styleOf(COLORS[look], look === "light");
+  const gone = hide.flatMap((part) => LAYERS[part] ?? []);
+  return { ...style, layers: style.layers.filter(({ id }) => !gone.includes(id)) };
+}
 
 export type Ground = Record<keyof (typeof COLORS)[Look], string>;
 

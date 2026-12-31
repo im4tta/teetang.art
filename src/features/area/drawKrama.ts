@@ -156,7 +156,7 @@ export function drawKrama(ctx: Context, picture: Picture, project: Project): Gri
     ctx.font = `700 21px ${SANS}`;
     const lines = inLines(ctx, place.name, 190);
     const w = Math.max(...lines.map((line) => ctx.measureText(line).width), 60);
-    const h = lines.length * 24 + 20;
+    const h = lines.length * 24 + (place.far ? 20 : 0);
     const options = [
       { box: { x: x + r + 7, y: y - h / 2, w, h }, align: "left" },
       { box: { x: x - r - 7 - w, y: y - h / 2, w, h }, align: "right" },

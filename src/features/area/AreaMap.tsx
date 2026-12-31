@@ -34,10 +34,10 @@ export default function AreaMap(props: AreaMapProps) {
   });
 
   useEffect(() => {
-    const { center, look } = latest.current.picture;
+    const { center, look, hide } = latest.current.picture;
     const map = new maplibregl.Map({
       container: boxRef.current!,
-      style: groundStyle(look),
+      style: groundStyle(look, hide),
       center: [center.lon, center.lat],
       zoom: 12,
       // The credit is in the picture itself.
@@ -122,8 +122,8 @@ export default function AreaMap(props: AreaMapProps) {
 
   useEffect(() => {
     // The first style was given when the map was made; this one is then the same.
-    mapRef.current?.setStyle(groundStyle(picture.look));
-  }, [mapRef, picture.look]);
+    mapRef.current?.setStyle(groundStyle(picture.look, picture.hide));
+  }, [mapRef, picture.look, picture.hide]);
 
   // The whole circle is in view, with a little to spare.
   useEffect(() => {

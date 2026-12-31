@@ -14,7 +14,7 @@ test.describe("what's new", () => {
     // The pop-up waits for the editor and then fetches the notes.
     await expect(modal).toBeVisible({ timeout: 15_000 });
     await expect(modal).toContainText("អ្វីថ្មី");
-    await expect(modal.locator(".updates-try-link").first()).toHaveAttribute("href", "/town");
+    await expect(modal.locator(".updates-try-link").first()).toHaveAttribute("href", "/area");
 
     await modal.getByRole("button", { name: "យល់ហើយ" }).click();
     await expect(modal).toHaveCount(0);
@@ -29,8 +29,8 @@ test.describe("what's new", () => {
     const releases = page.locator("#whats-new .home-whats-new__release");
     await expect(releases).toHaveCount(2);
     for (const [k, version, link, points] of [
-      [0, "2.14.0", "/town", 3],
-      [1, "2.13.0", "/town", 3],
+      [0, "2.15.0", "/area", 3],
+      [1, "2.14.0", "/town", 3],
     ] as const) {
       const release = releases.nth(k);
       await expect(release).toHaveAttribute("data-version", version);

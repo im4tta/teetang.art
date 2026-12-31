@@ -176,7 +176,7 @@ export function drawLight(ctx: Context, picture: Picture, project: Project): Gri
       const lines = inLines(ctx, tag.place.name, 190);
       const lead = tag.photo ? 62 : 38;
       const w = lead + Math.max(...lines.map((line) => ctx.measureText(line).width));
-      const h = Math.max(tag.photo ? 56 : 0, lines.length * 25 + 22);
+      const h = Math.max(tag.photo ? 56 : 0, lines.length * 25 + (tag.place.far ? 22 : 2));
       const options = [false, true].flatMap((left) => {
         const out = [];
         for (let up = 26; tag.y - up - h > SKY || up === 26; up += 8) {
