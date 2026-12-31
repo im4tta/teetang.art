@@ -1,14 +1,15 @@
 /** Area map: a project and the main places around it, as a picture to post. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { Map as MaplibreMap } from "maplibre-gl";
-import { Download, ImagePlus, MapPin, Shapes, Share2, Trash2 } from "lucide-react";
+import { Download, Eye, EyeOff, ImagePlus, MapPin, Shapes, Share2, Trash2 } from "lucide-react";
 import Toaster from "@/components/ui/Toaster";
 import { AppProviders } from "@/context/AppProviders";
 import { useI18n } from "@/context/i18n/context";
 import {
   areaQuery,
   areaUrl,
+  detailsOf,
   keepChanges,
   LOOKS,
   NO_CHANGES,
@@ -19,6 +20,7 @@ import {
   type Area,
   type Changes,
   type Edit,
+  type Part,
 } from "@/features/area/areaLink";
 import AreaMap from "@/features/area/AreaMap";
 import {
@@ -44,6 +46,7 @@ import {
   metresApart,
   rivalKind,
   type AreaPlace,
+  type Kind,
   type RawPlace,
 } from "@/features/area/mainPlaces";
 import { CREDIT, SIDE } from "@/features/area/pen";
@@ -118,6 +121,16 @@ function PhotoButton({ label, onPhoto }: { label: string; onPhoto: (file: File) 
   );
 }
 
+/** Shows or hides one part of the picture. */
+function PartButton(props: { label: string; on: boolean; onToggle: () => void }) {
+  const Sign = props.on ? Eye : EyeOff;
+  return (
+    <button type="button" aria-pressed={props.on} onClick={props.onToggle}>
+      <Sign size={18} aria-hidden="true" /> <span>{props.label}</span>
+    </button>
+  );
+}
+
 function AreaDesigner() {
   const { t, lang, toggleLang } = useI18n();
   const navigate = useNavigate();
@@ -185,45 +198,49 @@ function AreaDesigner() {
     () => (raw ? rivalKind(raw, { lat, lon }, area.name) : undefined),
     [raw, lat, lon, area.name],
   );
-  const { title, script, banner, look } = area;
-  const first = useMemo(() => {
-    // The rest can still be ticked.
-    const friends = offered.filter(({ kind }) => kind !== rivals);
-    const words = { title, script, banner, look };
-    const { y: middle, r } = frame(words);
-    const perMetre = r / (radius * 1000);
-    const spotOf = (place: AreaPlace): [number, number] | null => {
-      const east = metresApart(lat, lon, lat, place.lon) * Math.sign(place.lon - lon);
-      const north = metresApart(lat, lon, place.lat, lon) * Math.sign(place.lat - lat);
-      const [x, y] = [SIDE / 2 + east * perMetre, middle - north * perMetre];
-      return isCovered(words, x, y) ? null : [x, y];
-    };
-    if (look === "lotus") {
-      // Petals open all round, so the places had better lie all round too.
-      const angle = ([x, y]: [number, number]) => Math.atan2(y - middle, x - SIDE / 2);
-      return firstChoice(friends, spotOf, 11, (a, b) => {
-        const turn = Math.abs(angle(a) - angle(b));
-        return Math.min(turn, Math.PI * 2 - turn) < 0.17;
-      });
-    }
-    // Stems lift names off the ground, but there is only so much sky.
-    if (look === "romdoul") {
-      // A few for each petal; numbers need little room.
-      return new Set(
-        GROUPS.flatMap((group) => [
-          ...firstChoice(
-            friends.filter(({ kind }) => groupOf(kind) === group),
-            spotOf,
-            4,
-            (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 14,
-          ),
-        ]),
-      );
-    }
-    if (look === "krama") return firstChoice(friends, spotOf, 9);
-    if (look === "light") return firstChoice(friends, spotOf, 10);
-    return firstChoice(friends, spotOf);
-  }, [offered, rivals, lat, lon, radius, title, script, banner, look]);
+  const { title, script, banner, look, hide } = area;
+  const choose = useCallback(
+    (hide: readonly Part[]) => {
+      // The rest can still be ticked. What is hidden leaves its room to others.
+      const friends = offered.filter(({ kind }) => kind !== rivals && !hide.includes(kind));
+      const words = { title, script, banner, look };
+      const { y: middle, r } = frame(words);
+      const perMetre = r / (radius * 1000);
+      const spotOf = (place: AreaPlace): [number, number] | null => {
+        const east = metresApart(lat, lon, lat, place.lon) * Math.sign(place.lon - lon);
+        const north = metresApart(lat, lon, place.lat, lon) * Math.sign(place.lat - lat);
+        const [x, y] = [SIDE / 2 + east * perMetre, middle - north * perMetre];
+        return isCovered(words, x, y) ? null : [x, y];
+      };
+      if (look === "lotus") {
+        // Petals open all round, so the places had better lie all round too.
+        const angle = ([x, y]: [number, number]) => Math.atan2(y - middle, x - SIDE / 2);
+        return firstChoice(friends, spotOf, 11, (a, b) => {
+          const turn = Math.abs(angle(a) - angle(b));
+          return Math.min(turn, Math.PI * 2 - turn) < 0.17;
+        });
+      }
+      // Stems lift names off the ground, but there is only so much sky.
+      if (look === "romdoul") {
+        // A few for each petal; numbers need little room.
+        return new Set(
+          GROUPS.flatMap((group) => [
+            ...firstChoice(
+              friends.filter(({ kind }) => groupOf(kind) === group),
+              spotOf,
+              4,
+              (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 14,
+            ),
+          ]),
+        );
+      }
+      if (look === "krama") return firstChoice(friends, spotOf, 9);
+      if (look === "light") return firstChoice(friends, spotOf, 10);
+      return firstChoice(friends, spotOf);
+    },
+    [offered, rivals, lat, lon, radius, title, script, banner, look],
+  );
+  const first = useMemo(() => choose(hide), [choose, hide]);
   const all = useMemo(
     () => [
       ...changes.added
@@ -234,18 +251,32 @@ function AreaDesigner() {
     [changes.added, offered, lat, lon, radius],
   );
   const added = useMemo(() => new Set(changes.added.map(({ id }) => id)), [changes.added]);
-  const isOn = (id: string) => changes.edits[id]?.on ?? (first.has(id) || added.has(id));
-  const shown: ShownPlace[] = all
-    .filter(({ id }) => isOn(id))
-    .map((place) => {
-      const its = changes.edits[place.id];
-      return {
-        ...place,
-        name: its?.name ?? place.name,
-        far: distanceText(place.metres),
-        edit: its,
-      };
-    });
+  const isOn = (id: string, chosen = first) =>
+    changes.edits[id]?.on ?? (chosen.has(id) || added.has(id));
+  const isShown = (place: { id: string; kind: Kind }) =>
+    !hide.includes(place.kind) && isOn(place.id);
+  const togglePart = (part: Part) =>
+    change({ hide: hide.includes(part) ? hide.filter((p) => p !== part) : [...hide, part] });
+  const toggleKind = (kind: Kind) => {
+    const its = all.filter((place) => place.kind === kind);
+    if (its.some(isShown)) return change({ hide: [...hide, kind] });
+    const rest = hide.filter((part) => part !== kind);
+    change({ hide: rest });
+    // Rivals, or places that found no room, are off by themselves: show the best of them.
+    const chosen = choose(rest);
+    if (!its.some(({ id }) => isOn(id, chosen))) {
+      for (const { id } of its.slice(0, 3)) edit(id, { on: true });
+    }
+  };
+  const shown: ShownPlace[] = all.filter(isShown).map((place) => {
+    const its = changes.edits[place.id];
+    return {
+      ...place,
+      name: its?.name ?? place.name,
+      far: hide.includes("far") ? "" : distanceText(place.metres),
+      edit: its,
+    };
+  });
 
   const [code, setCode] = useState("");
   const wantsCode = area.code && WITH_CODE.includes(look);
@@ -273,17 +304,24 @@ function AreaDesigner() {
     center: { lat, lon },
     name,
     me: changes.edits.me,
-    rings: RINGS[radius] ?? [radius],
+    rings: hide.includes("rings") ? [] : (RINGS[radius] ?? [radius]),
     ringText: (km) => `${km} ${t("area.km")}`,
     places: shown,
     lines:
       lines?.key === key
-        ? lines.lines.map(({ names, ...line }) => ({ ...line, name: names[lang] }))
+        ? lines.lines
+            .filter(({ kind, bridge }) =>
+              kind === "water"
+                ? !hide.includes("rivers")
+                : !hide.includes("streets") && !(bridge && hide.includes("bridge")),
+            )
+            .map(({ names, kind, spots }) => ({ kind, spots, name: names[lang] }))
         : [],
     title: area.title,
     script: area.script,
     banner: area.banner,
     look: area.look,
+    hide,
     groupText: (group) => t(`area.group.${group}`),
     code: wantsCode ? code : "",
     codeText: t("area.scan"),
@@ -459,6 +497,27 @@ function AreaDesigner() {
             ))}
           </div>
 
+          <h2>{t("area.show")}</h2>
+          <p className="shop-hint">{t("area.showHint")}</p>
+          <div className="shop-tabs area-parts" role="group" aria-label={t("area.show")}>
+            {KINDS.filter((kind) => all.some((place) => place.kind === kind)).map((kind) => (
+              <PartButton
+                key={kind}
+                label={t(`area.kind.${kind}`)}
+                on={all.some((place) => place.kind === kind && isShown(place))}
+                onToggle={() => toggleKind(kind)}
+              />
+            ))}
+            {detailsOf(look, radius).map((part) => (
+              <PartButton
+                key={part}
+                label={t(`area.part.${part}`)}
+                on={!hide.includes(part)}
+                onToggle={() => togglePart(part)}
+              />
+            ))}
+          </div>
+
           <h2>{t("area.words")}</h2>
           {(["title", "script", "banner"] as const).map((field) => (
             <label key={field} className="shop-field">
@@ -509,6 +568,8 @@ function AreaDesigner() {
                 name: label?.split(",")[0] ?? t("area.newPlace"),
                 kind: "market" as const,
               };
+              // What was just added is meant to be seen.
+              change({ hide: hide.filter((part) => part !== place.kind) });
               setChanges((old) => ({
                 edits: { ...old.edits, [id]: { on: true } },
                 added: [place, ...old.added.filter((other) => other.id !== id)],
@@ -524,7 +585,7 @@ function AreaDesigner() {
           </p>
           {KINDS.map((kind) => {
             const its = all.filter((place) => place.kind === kind);
-            if (!its.length) return null;
+            if (!its.length || hide.includes(kind)) return null;
             return (
               <fieldset key={kind} className="area-kind">
                 <legend>{t(`area.kind.${kind}`)}</legend>

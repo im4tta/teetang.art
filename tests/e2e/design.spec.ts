@@ -230,4 +230,21 @@ test.describe("design studio", () => {
     await expect(layers(page)).toHaveText(["Photo or logo"]);
     await expect(page.getByRole("button", { name: "Unlock: Photo or logo" })).toBeVisible();
   });
+
+  test("templates and panel scroll to their end on a computer", async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 480 });
+    await page.goto(LINK);
+    for (const selector of [".design-start", ".design-panel"]) {
+      const list = page.locator(selector);
+      await expect(list).toBeVisible();
+      await list.hover({ position: { x: 100, y: 20 } });
+      await page.mouse.wheel(0, 20_000);
+      const past = () =>
+        list.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom - innerHeight);
+      await expect.poll(past).toBeLessThanOrEqual(0);
+      if (selector === ".design-start") {
+        await page.getByRole("button", { name: "Shop, krama" }).click();
+      }
+    }
+  });
 });

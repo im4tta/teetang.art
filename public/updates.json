@@ -1,5 +1,41 @@
 [
   {
+    "version": "2.15.0",
+    "date": "2026-12-31",
+    "labels": {
+      "summaryTitle": "What's new",
+      "summaryTitleKm": "អ្វីថ្មី",
+      "detailsTitle": "Update details",
+      "detailsTitleKm": "ព័ត៌មានលម្អិត"
+    },
+    "summary": {
+      "title": "Area map: choose what to show",
+      "titleKm": "ផែនទីជុំវិញ៖ ជ្រើសអ្វីដែលចង់បង្ហាញ",
+      "image": "/assets/updates/area-show-hide.webp",
+      "link": "/area",
+      "linkLabel": "Open the area map",
+      "linkLabelKm": "បើកផែនទីជុំវិញ",
+      "points": [
+        {
+          "type": "new",
+          "text": "Show or hide hotels, malls, schools, cafés and other kinds of places inside the radius at one tap.",
+          "km": "ចុចម្ដងដើម្បីបង្ហាញ ឬលាក់សណ្ឋាគារ ផ្សារទំនើប សាលារៀន ហាងកាហ្វេ និងកន្លែងប្រភេទផ្សេងទៀតក្នុងរង្វង់។"
+        },
+        {
+          "type": "new",
+          "text": "Distance rings, names of streets and rivers, streets, houses and green areas can be hidden too. The link keeps your choice.",
+          "km": "អាចលាក់រង្វង់ចម្ងាយ ឈ្មោះផ្លូវ និងទន្លេ ផ្លូវ ផ្ទះ និងតំបន់បៃតងបានដែរ។ តំណរក្សាទុកជម្រើសរបស់អ្នក។"
+        },
+        {
+          "type": "fixed",
+          "text": "On a computer, the menus of the area map, shop directions and Design Studio scroll to their end again.",
+          "km": "នៅលើកុំព្យូទ័រ ម៉ឺនុយផែនទីជុំវិញ ផ្លូវទៅហាង និងស្ទូឌីយោរចនា អាចរំកិលដល់ចុងវិញហើយ។"
+        }
+      ]
+    },
+    "steps": []
+  },
+  {
     "version": "2.14.0",
     "date": "2026-12-30",
     "labels": {

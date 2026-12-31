@@ -154,6 +154,28 @@
   grid-template-columns: 1fr 1fr;
 }
 
+.area-page .area-parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.area-page .area-parts button {
+  justify-content: flex-start;
+  padding: 6px 10px;
+  text-align: left;
+  line-height: 1.35;
+}
+
+.area-parts svg {
+  flex: none;
+}
+
+.area-page .area-parts button[aria-pressed="false"] {
+  border-style: dashed;
+  background: none;
+  color: var(--plate-muted);
+}
+
 .area-code {
   display: flex;
   align-items: center;

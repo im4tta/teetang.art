@@ -578,9 +578,17 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  /* The templates scroll with the window, as on a phone. */
+  .design-page:has(.design-start) {
+    height: auto;
+    overflow: visible;
+  }
+
+  /* The studio is as high as the screen, so its panel scrolls by itself. */
   .design-main {
     flex-direction: row;
     align-items: flex-start;
+    min-height: 0;
   }
 
   .design-stage {
@@ -597,5 +605,13 @@
 
   .design-panel {
     width: 400px;
+    box-sizing: border-box;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .design-panel > * {
+    flex-shrink: 0;
   }
 }
